@@ -93,6 +93,8 @@ void Agent::observe(const QString &phase, bool force) {
     if (m_cancelled) return;
     const auto now=m_clock.isValid() ? m_clock.elapsed() : 0;
     const auto stream=[](const QString &p) { return p=="processing" || p=="responding" || p=="receiving_edit"; };
+    // Diagnostics describe the latest observation even when its caption is coalesced.
+    if (phase!="failed" && phase!="complete") m_lastActivePhase=phase;
     const auto since=now-m_lastPublishedMs;
     if (!force && phase!=m_phase && stream(phase) && stream(m_phase) && since<450) {
         m_pendingStreamPhase=phase;
@@ -103,7 +105,6 @@ void Agent::observe(const QString &phase, bool force) {
     // Keep quiet-time feedback fresh without broadcasting the project for every second of deltas.
     if (!force && phase==m_phase && since<10000) return;
     m_phase=phase; m_lastPublishedMs=now;
-    if (phase!="failed" && phase!="complete") m_lastActivePhase=phase;
     emit progress(diagnostics());
 }
 
