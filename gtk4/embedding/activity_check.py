@@ -9,11 +9,14 @@ def check_activity(driver,folder,hs,hw,gs,gw,click,message,control,reply_file):
     before=len(hs()['project']['messages'])
     reply_file.write_text(json.dumps({'kind':'question','message':'Controlled progress complete.','fixtureProgressGate':str(gate)}))
     message(hs,hw,'@centaur A controlled progress request')
-    until(lambda:hs().get('activity',{}).get('phase')=='processing','OMP processing event did not reach inline activity')
+    until(lambda:hs().get('activity',{}).get('caption')=='Thinking…','OMP processing event did not reach inline activity')
+    until(lambda:gs().get('activity',{}).get('caption')=='Thinking…','Guest missed the observed processing phase')
     initial=hs();activity=initial['activity'];request=activity['requestId'];widget=activity['widget']
     epoch=activity['animationEpoch']
-    assert activity['inConversation'] and 'preparing a response' in activity['caption']
+    assert activity['inConversation'] and activity['caption']=='Thinking…'
     assert len(initial['project']['messages'])==before+1,'Progress inserted persistent message clutter'
+    host_timing=initial['requestTiming']
+    assert 0<=host_timing['ackFrameMs']<=host_timing['dispatchMs'],host_timing
     assert initial['workingAnimation']['running']
     tile=target(hs,'activity-tile');viewport=target(hs,'chat-scroller')
     assert tile[1]>=viewport[1] and tile[1]+tile[3]<=viewport[1]+viewport[3]+1,(tile,viewport)
@@ -90,9 +93,12 @@ def check_activity(driver,folder,hs,hw,gs,gw,click,message,control,reply_file):
     until(lambda:hs()['chatScroll']['value']>=hs()['chatScroll']['upper']-hs()['chatScroll']['pageSize']-2,'Could not return to current conversation')
     gate.write_text('')
     reply_file.write_text(json.dumps({'kind':'question','message':'Controlled failure.','fixtureProgressGate':str(gate)}))
-    message(hs,hw,'@centaur A controlled failing request')
+    message(gs,gw,'@centaur A controlled failing request')
     until(lambda:hs()['activity']['phase']=='processing','Second request did not start independently')
     assert hs()['activity']['requestId']!=request
+    until(lambda:gs().get('activity',{}).get('caption')=='Thinking…','Guest submission lost its activity')
+    guest_timing=gs()['requestTiming']
+    assert 0<=guest_timing['ackFrameMs']<=guest_timing['dispatchMs']<=guest_timing['hostEchoMs'],guest_timing
     gate.write_text('fail')
     until(lambda:any(m.get('agentDiagnostics') for m in hs()['project']['messages']),'Failed request has no in-app diagnostic record')
     failure=next(m for m in reversed(hs()['project']['messages']) if m.get('agentDiagnostics'))
@@ -118,5 +124,5 @@ def check_activity(driver,folder,hs,hw,gs,gw,click,message,control,reply_file):
     until(lambda:any(m.get('text')==copied for m in hs()['project']['messages']),'Request details could not be copied and pasted')
     assert 'SECRET_' not in copied and 'PRIVATE_ACTIVITY_CANARY' not in copied
     checks.append('failure-resolves-inline-activity-and-public-correlated-diagnostics-copy-without-provider-secrets')
-    (folder/'activity-metrics.json').write_text(json.dumps({'initialTile':tile,'scroller':viewport,'requestId':request,'nativeScrollDelta':delta,'diagnosticCode':details['code'],'sourceUnchanged':details['sourceUnchanged'],'copiedDetails':True},indent=2))
+    (folder/'activity-metrics.json').write_text(json.dumps({'initialTile':tile,'scroller':viewport,'requestId':request,'nativeScrollDelta':delta,'diagnosticCode':details['code'],'sourceUnchanged':details['sourceUnchanged'],'copiedDetails':True,'hostTiming':host_timing,'guestTiming':guest_timing,'previewTiming':hs()['previewTiming']},indent=2))
     return checks

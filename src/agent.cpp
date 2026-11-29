@@ -21,6 +21,8 @@
 #endif
 
 Agent::Agent(QObject *parent, int deadlineMs, QString designSocket) : QObject(parent), m_designSocketPath(std::move(designSocket)), m_deadlineMs(std::clamp(deadlineMs,1,180000)) {
+    m_streamCaptionTimer.setSingleShot(true);
+    connect(&m_streamCaptionTimer,&QTimer::timeout,this,[this] { observe(m_pendingStreamPhase,true); });
     m_timeout.setSingleShot(true);
     m_timeout.setTimerType(Qt::PreciseTimer);
     m_timeout.setInterval(m_deadlineMs);
@@ -28,6 +30,7 @@ Agent::Agent(QObject *parent, int deadlineMs, QString designSocket) : QObject(pa
     m_process.setUnixProcessParameters(QProcess::UnixProcessFlag::CreateNewSession);
 #endif
     connect(&m_process, &QProcess::started, this, [this] {
+        m_timings["processStarted"]=m_clock.elapsed();
         m_started=true; m_processGroup=m_process.processId(); observe("waiting",true);
     });
     connect(&m_process, &QProcess::readyReadStandardOutput, this, &Agent::readOutput);
@@ -67,6 +70,7 @@ Agent::Agent(QObject *parent, int deadlineMs, QString designSocket) : QObject(pa
             }
             QString error;
             const auto reply = parseReply(m_structuredOutput ? m_replyOutput : m_textOutput, &error, &m_issue, &m_reportedConflict);
+            m_timings["replyParsed"]=m_clock.elapsed();
             if (reply.isEmpty()) { m_failureCode="agent_response_invalid"; observe("failed",true); emit failed(error); emit failureReady(m_runId,error,diagnostics()); }
             else { observe("complete",true); emit completed(reply); emit resultReady(m_runId,reply); }
         });
@@ -80,7 +84,7 @@ QJsonObject Agent::diagnostics() const {
         {"events",m_eventCount},{"streamUpdates",m_deltaCount},{"retries",m_retryCount},
         {"textUpdates",m_textUpdates},{"thinkingUpdates",m_thinkingUpdates},{"responseTextBytes",m_responseTextBytes},
         {"turns",m_turnCount},{"ompToolExecutions",m_nativeToolStarts},
-        {"lastEvent",m_lastEvent},{"lastEventMs",m_lastEventMs},{"lastProviderActivityMs",m_lastProviderMs},
+        {"timingsMs",m_timings},{"lastEvent",m_lastEvent},{"lastEventMs",m_lastEventMs},{"lastProviderActivityMs",m_lastProviderMs},
         {"agentEndObserved",m_agentEnded},{"providerOutcome",m_providerOutcome},
         {"model",m_reportedModel.isEmpty() ? m_requestedModel : m_reportedModel}};
 }
@@ -88,7 +92,16 @@ QJsonObject Agent::diagnostics() const {
 void Agent::observe(const QString &phase, bool force) {
     if (m_cancelled) return;
     const auto now=m_clock.isValid() ? m_clock.elapsed() : 0;
-    if (!force && phase==m_phase && now-m_lastPublishedMs<1000) return;
+    const auto stream=[](const QString &p) { return p=="processing" || p=="responding" || p=="receiving_edit"; };
+    const auto since=now-m_lastPublishedMs;
+    if (!force && phase!=m_phase && stream(phase) && stream(m_phase) && since<450) {
+        m_pendingStreamPhase=phase;
+        if (!m_streamCaptionTimer.isActive()) m_streamCaptionTimer.start(int(450-since));
+        return;
+    }
+    m_streamCaptionTimer.stop();
+    // Keep quiet-time feedback fresh without broadcasting the project for every second of deltas.
+    if (!force && phase==m_phase && since<10000) return;
     m_phase=phase; m_lastPublishedMs=now;
     if (phase!="failed" && phase!="complete") m_lastActivePhase=phase;
     emit progress(diagnostics());
@@ -157,6 +170,7 @@ void Agent::readLine(const QByteArray &line) {
         "tool_execution_start","tool_execution_end"};
     ++m_eventCount;
     if (known.contains(type)) { m_lastEvent=type; m_lastEventMs=m_clock.elapsed(); }
+    if (type=="session" && !m_timings.contains("ompSession")) m_timings["ompSession"]=m_clock.elapsed();
     if (type=="turn_start") ++m_turnCount;
     if (type=="tool_execution_start") ++m_nativeToolStarts;
     if (type=="agent_start" || type=="turn_start") observe("waiting");
@@ -174,13 +188,18 @@ void Agent::readLine(const QByteArray &line) {
         } else if (subtype=="thinking_delta") ++m_thinkingUpdates;
         if (subtype=="text_delta" || subtype=="thinking_delta" || subtype=="text_start" || subtype=="thinking_start") {
             if (subtype.endsWith("_delta")) ++m_deltaCount;
-            m_lastProviderMs=m_clock.elapsed(); observe(subtype.startsWith("thinking_") ? "processing" : m_streamIsPatch ? "receiving_edit" : "responding");
+            m_lastProviderMs=m_clock.elapsed();
+            if (!m_timings.contains("firstProvider")) m_timings["firstProvider"]=m_lastProviderMs;
+            const auto milestone=subtype.startsWith("thinking_") ? "firstThinking" : "firstAnswer";
+            if (!m_timings.contains(milestone)) m_timings[milestone]=m_lastProviderMs;
+            observe(subtype.startsWith("thinking_") ? "processing" : m_streamIsPatch ? "receiving_edit" : "responding");
         }
     } else if (type=="auto_retry_start") { ++m_retryCount; observe("retrying",true); }
     else if (type=="auto_retry_end") observe("waiting",true);
     if (type == "message_start") readMessage(event["message"].toObject(), false);
     else if (type == "message_end" || type == "turn_end") readMessage(event["message"].toObject(), true);
     else if (type == "agent_end") {
+        m_timings["agentEnded"]=m_clock.elapsed();
         m_agentEnded=true; observe("finishing",true);
         const auto messages = event["messages"].toArray();
         for (int i = messages.size() - 1; i >= 0; --i) {
@@ -223,7 +242,7 @@ bool Agent::busy() const { return m_resolving || m_designSocket || m_process.sta
 void Agent::cancel() {
     closeDesignSocket();
     m_failureCode="cancelled"; m_phase="cancelled";
-    m_cancelled = true; m_timeout.stop();
+    m_cancelled = true; m_timeout.stop(); m_streamCaptionTimer.stop();
     if (m_process.state() != QProcess::NotRunning) {
         stopProcess(); m_process.waitForFinished(1000);
     }
@@ -427,7 +446,7 @@ QJsonObject Agent::prepareContext(QJsonObject state) {
 void Agent::ask(const QString &projectPath, const QJsonObject &state, const QString &source,
                 const QString &imagePath, const QString &runId) {
     if (busy()) { emit failed("The agent is already working on this project."); return; }
-    m_cancelled=false; m_started=false; m_agentEnded=false; m_clock.start();
+    m_cancelled=false; m_started=false; m_agentEnded=false; m_clock.start(); m_timings={};
     m_runId=runId.isEmpty() ? QUuid::createUuid().toString(QUuid::WithoutBraces) : runId;
     m_issue={}; m_reportedConflict=QJsonValue::Undefined; m_phase.clear(); m_lastActivePhase.clear(); m_failureCode.clear(); m_lastEvent.clear(); m_providerOutcome.clear();
     m_lastEventMs=m_lastProviderMs=-1; m_lastPublishedMs=-1000;
@@ -465,16 +484,21 @@ void Agent::prepareVisuals(const QString &project, QJsonObject state, const QStr
     for (qsizetype i=0; i<references.size(); ++i) {
         auto ref=references[i].toObject();
         if (ref["type"]=="figma") { urls.append(ref["url"]); continue; }
+        if (!m_timings.contains("imageReadStart")) {
+            m_timings["imageReadStart"]=m_clock.elapsed(); observe("preparing_images",true);
+        }
         const auto bytes=Attachments::read(project,ref);
         QFile file(m_visualDir->filePath(QString::number(i)+"."+ref["format"].toString()));
         if (ref["type"]!="image" || bytes.isEmpty() || !file.open(QIODevice::WriteOnly) || file.write(bytes)!=bytes.size()) {
             failRun("reference_unavailable","A referenced image could not be read. Please attach it again."); return;
         }
+        m_timings["imagesReady"]=m_clock.elapsed();
         images.append(file.fileName()); ref["imageNumber"]=images.size(); references[i]=ref;
     }
     state["visualReferences"]=references;
     if (urls.isEmpty()) { startPrepared(project,state,source,images); return; }
 
+    m_timings["figmaStart"]=m_clock.elapsed();
     observe("reading_design",true);
     auto *socket=new QLocalSocket(this); m_designSocket=socket;
     constexpr int maxReply=5*1024*1024;
@@ -514,6 +538,7 @@ void Agent::prepareVisuals(const QString &project, QJsonObject state, const QStr
             ref["imageNumber"]=images.size(); ref["figma"]=result; references[i]=ref;
         }
         state["visualReferences"]=references;
+        m_timings["figmaReady"]=m_clock.elapsed();
         closeDesignSocket();
         startPrepared(project,state,source,images);
     });
@@ -702,6 +727,7 @@ void Agent::startPrepared(const QString &projectPath,const QJsonObject &state,co
     for (const auto &key:environment.keys())
         if (key.startsWith("FIGMA_") || key=="CREDENTIALS_DIRECTORY") environment.remove(key);
     m_process.setProcessEnvironment(environment);
+    m_timings["promptReady"]=m_clock.elapsed();
     m_process.start(executable(), args);
     m_timeout.start();
 }

@@ -201,15 +201,17 @@ void Session::importJob(const QString &id, const QString &mode, QJsonObject payl
     auto observedPhase=mode=="inspect" && (operation=="runtime_version" || operation=="validate_manifest" || operation=="diagnostics" || operation=="source_facts") ? operation : QString(phase);
     if (mode=="inspect" && operation=="read") {
         const auto paths=payload.value("tool").toObject().value("paths").toArray();
+        if (paths.size()==1 && paths.first().toString().section('/',-1)=="style.css") observedPhase="reading_stylesheet";
         for (const auto &path:paths) if (path.toString().endsWith("/mic_on.svg") || path.toString().endsWith("/mic_muted.svg")) observedPhase="reading_microphone_icon";
     }
-    advanceActivity(id,observedPhase);
     if (payload.contains("hostResult")) {
+        if (payload["hostResult"].toObject()["ok"].toBool()) advanceActivity(id,observedPhase);
         importResult(id,mode,{{"ok",true},{"toolResult",payload["hostResult"]}},epoch,attempt,operationId); return;
     }
     const auto executable = qEnvironmentVariable("CENTAUR_GTK_IMPORT_TOOL");
     if (executable.isEmpty()) { importResult(id,mode,{{"ok",false},{"message","The source importer is unavailable. Update Centaur and retry."}},epoch,attempt,operationId); return; }
     auto *process = new QProcess(this); m_imports[id] = process;
+    connect(process,&QProcess::started,this,[this,id,observedPhase] { advanceActivity(id,observedPhase); });
     auto output = std::make_shared<QByteArray>();
     auto done = std::make_shared<bool>(false);
     auto finish = [this,id,mode,process,output,done,epoch,attempt,operationId](bool started) {

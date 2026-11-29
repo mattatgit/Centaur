@@ -1,4 +1,5 @@
 #include "session.h"
+#include "activitytiming.h"
 #include "attachments.h"
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -231,6 +232,7 @@ Session::Session(const QString &root, QObject *parent, int agentDeadlineMs, int 
         [this](int code, QProcess::ExitStatus status) {
             const auto id = m_validatingProject;
             if (id.isEmpty()) { QTimer::singleShot(0, this, &Session::nextRequest); return; }
+            activityTiming("validationEnd",m_activities.value(id)["runId"].toString());
             m_validatingProject.clear();
             auto state = m_workspace.load(id);
             QString error;
@@ -274,6 +276,8 @@ Session::Session(const QString &root, QObject *parent, int agentDeadlineMs, int 
                 state["proposal"] = QJsonObject();
             } else {
                 const auto proposal = state["proposal"].toObject();
+                activityTiming("saveStart",m_activities.value(id)["runId"].toString());
+                advanceActivity(id,"saving");
                 const auto archivePath = m_workspace.projectPath(id) + "/.centaur/annotations-v"
                     + QString::number(state["revision"].toInt()) + ".json";
                 if (!Workspace::writeFile(archivePath, QJsonDocument(state["annotations"].toArray()).toJson(), &error)) {
@@ -325,8 +329,10 @@ Session::Session(const QString &root, QObject *parent, int agentDeadlineMs, int 
                 }
                 attachDiagnostics(state,details,candidate["inlineConflict"].toBool() && committedHere ? candidate["id"].toString() : QString());
             }
+            const auto finishedRun=m_activities.value(id)["runId"].toString();
             endActivity(id);
             persist(id, state);
+            activityTiming("validationSettled",finishedRun);
             publish(id);
             QTimer::singleShot(0, this, &Session::nextRequest);
         });
@@ -496,7 +502,8 @@ void Session::send(QJsonObject command) {
 
 void Session::publish(const QString &id) {
     QJsonArray states;
-    for (const auto &project : m_workspace.projects()) {
+    const auto projects=m_workspace.projects();
+    for (const auto &project : projects) {
         auto state = m_workspace.load(project.toMap()["id"].toString());
         state["sharing"] = m_network ? m_network->sharing(state["id"].toString()) : QJsonObject();
         state["queueCount"] = state["agentQueue"].toArray().size();
@@ -507,7 +514,7 @@ void Session::publish(const QString &id) {
         if (m_activities.contains(state["id"].toString())) state["agentActivity"]=m_activities.value(state["id"].toString());
         states.append(state);
     }
-    QJsonObject data{{"type", "snapshot"}, {"projects", QJsonArray::fromVariantList(m_workspace.projects())},
+    QJsonObject data{{"type", "snapshot"}, {"projects", QJsonArray::fromVariantList(projects)},
         {"states", states}, {"agentAvailable", m_agent.available()}, {"agentExecutable", m_agent.executable()},
         {"busyProject", m_agent.busy() ? m_agentProject : m_validatingProject}, {"changedProject", id},
         {"updateBlocked", updateBlocked()}, {"updateHeld", !m_updateToken.isEmpty()}, {"localWindows", m_peers.size()}};
@@ -568,6 +575,7 @@ void Session::handle(const QJsonObject &command, QIODevice *sender) {
     auto fail = [this, sender, strokeId](const QString &message) {
         reply(sender, {{"type", strokeId.isEmpty() ? "error" : "annotationRejected"}, {"message", message}, {"annotationId", strokeId}});
     };
+    if (type=="message") activityTiming("hostReceived",command["clientId"].toString());
     if (type == "ownerDisplayName") {
         const auto name = command["name"].toString().trimmed().left(50);
         if ((!sender || m_peers.contains(qobject_cast<QLocalSocket *>(sender))) && m_network && !name.isEmpty()
@@ -1150,6 +1158,7 @@ void Session::validationFailed(const EditIssue &issue, const QString &fallback, 
     }
     m_expectedAgentRun=uid();
     auto &activity=m_activities[id]; activity["runId"]=m_expectedAgentRun;
+    activityTiming("correctionStart",m_expectedAgentRun);
     advanceActivity(id,"correcting");
     // The previous process must finish emitting its signals before starting another.
     const auto run=m_expectedAgentRun;
@@ -1212,6 +1221,7 @@ void Session::applyProposal(const QString &id, QJsonObject state) {
     auto env = QProcessEnvironment::systemEnvironment();
     if (!gtk) { env.insert("QT_QPA_PLATFORM", "offscreen"); env.insert("QT_QUICK_BACKEND", "software"); }
     m_validator.setProcessEnvironment(env);
+    activityTiming("validationStart",m_activities.value(id)["runId"].toString());
     m_validator.start(runner(gtk), {"--check", candidate});
     advanceActivity(id,"validating");
     const auto proposalId=m_validatingProposal["id"];
@@ -1332,6 +1342,7 @@ void Session::nextRequest() {
         if (!persist(id, state)) return;
         m_agentProject = id; m_agentAuthor = m_activeRequest["author"].toString(); m_agentEpoch = state["epoch"].toInt();
         beginActivity(id,m_activeRequest);
+        activityTiming("contextStart",m_expectedAgentRun);
         auto request = state; request.remove("networkAcks"); request.remove("agentQueue"); request.remove("activeRequest");
         request.remove("directions");
         m_runDirections = activeDirections(state, m_activeRequest, m_network->sharing(id));
@@ -1377,6 +1388,7 @@ void Session::nextRequest() {
             m_requestContext=request; m_requestImage=image; m_requestRevision=state["revision"].toInt();
             m_requestDigest=QCryptographicHash::hash(source.toUtf8(),QCryptographicHash::Sha256);
         }
+        activityTiming("contextReady",m_expectedAgentRun);
         m_agent.ask(m_workspace.projectPath(id),request,source,image,m_expectedAgentRun);
         publish(id); return;
     }

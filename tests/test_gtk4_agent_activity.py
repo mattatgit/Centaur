@@ -12,8 +12,8 @@ class AgentActivityTest(unittest.TestCase):
         value={'phase':'waiting','startedAt':'2026-11-18T00:00:00Z','updatedAt':'2026-11-18T00:00:00Z'}
         from datetime import datetime
         now=datetime.fromisoformat('2026-11-18T00:00:00+00:00').timestamp()
-        self.assertEqual(activity.caption(value,now+10),'Waiting for agent response…')
-        self.assertEqual(activity.caption(value,now+65),'Still waiting for the agent… · 1m 05s')
+        self.assertEqual(activity.caption(value,now+10),'Waiting for response…')
+        self.assertEqual(activity.caption(value,now+65),'Waiting for response… · 1m 05s')
         self.assertNotIn('stall',activity.caption(value,now+180))
         value.update(phase='searching',updatedAt='2026-11-18T00:01:04Z')
         self.assertEqual(activity.caption(value,now+65),'Searching project files… · 1m 05s')

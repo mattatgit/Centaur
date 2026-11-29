@@ -2,6 +2,7 @@
 // implementation while the frontend and generated apps move to GTK4.
 #include "controller.h"
 #include "attachments.h"
+#include "activitytiming.h"
 #include <QCoreApplication>
 #include <QCommandLineParser>
 #include <QSocketNotifier>
@@ -91,6 +92,7 @@ int main(int argc, char **argv) {
             else if (type == "author") controller.setAuthor(command["name"].toString());
             else if (type == "agentDefaults") settingsValid = controller.setAgentDefaults(command);
             else if (type == "message") {
+                activityTiming("bridgeReceived",command["clientId"].toString());
                 QJsonArray attachments;
                 QString reason;
                 const auto path = controller.dataRoot() + (controller.remoteProject() ? "/shared/" : "/projects/") + controller.projectId();
@@ -99,6 +101,7 @@ int main(int argc, char **argv) {
                     output({{"type","error"}, {"message",reason.isEmpty() ? QString("The active project changed. Your draft was kept.") : reason}});
                 } else if (controller.sendMessage(command["text"].toString(), command["image"].toString(),
                                command["imageRevision"].toInt(), command["comment"].toObject(), attachments, command["clientId"].toString())) {
+                    activityTiming("bridgeDispatched",command["clientId"].toString());
                     output({{"type","sent"}, {"text",command["text"]}});
                 }
             }

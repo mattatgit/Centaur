@@ -1,5 +1,6 @@
 #include "collaboration.h"
 #include "attachments.h"
+#include "activitytiming.h"
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
@@ -568,11 +569,13 @@ void CollaborationHost::receive(QSslSocket *socket, QJsonObject data) {
     data["projectId"] = peer.project; data["author"] = peer.name; data["_memberId"] = peer.member;
     if (type=="message" && data.contains("attachments")) {
         const auto wire=data.take("attachmentData").toObject();
+        if (!wire.isEmpty()) activityTiming("guestImagesReceived",data["clientId"].toString());
         QJsonArray clean; QString error;
         if (!Attachments::prepare(m_workspace.projectPath(peer.project),data.value("attachments"),clean,error,&wire)) {
             write(socket,{{"type","error"},{"message",error}});
             acknowledge(socket,sequence); return;
         }
+        if (!wire.isEmpty()) activityTiming("guestImagesStored",data["clientId"].toString());
         data["attachments"]=clean;
     }
     data.remove("image");
@@ -877,6 +880,7 @@ void SharedProject::receive(const QJsonObject &data) {
     } else if (type == "ack") {
         if (!m_outbox.isEmpty() && m_outbox.first().toObject()["sequence"] == data["sequence"]) {
             const auto done = m_outbox.takeAt(0).toObject();
+            if (done["type"]=="message") activityTiming("hostAcknowledged",done["clientId"].toString());
             const auto project = state();
             if (project["sharing"].toObject()["annotationIds"].toInt() == 1 && done["type"] == "annotation") {
                 const auto id = done["annotation"].toObject()["id"].toString();
@@ -1027,4 +1031,10 @@ bool SharedProject::send(QJsonObject command) {
     if (m_outbox.size() == 1) flush();
     return true;
 }
-void SharedProject::flush() { if (writable() && !m_inflight && !m_outbox.isEmpty()) { m_inflight = true; write(&m_socket, m_outbox.first().toObject()); } }
+void SharedProject::flush() {
+    if (!writable() || m_inflight || m_outbox.isEmpty()) return;
+    m_inflight=true;
+    const auto command=m_outbox.first().toObject();
+    if (command["type"]=="message") activityTiming("guestTransmit",command["clientId"].toString());
+    write(&m_socket,command);
+}

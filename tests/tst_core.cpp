@@ -1090,6 +1090,11 @@ private slots:
         QCOMPARE(details["layer"].toString(),QString("centaur.agent"));
         QCOMPARE(details["deadlineMs"].toInt(),350); QVERIFY(details["streamUpdates"].toInt()>0);
         QVERIFY(details["stderrBytes"].toInt()>0); QVERIFY(details["lastProviderActivityMs"].toInt(-1)>=0);
+        const auto timings=details["timingsMs"].toObject();
+        QVERIFY(timings.contains("firstThinking"));
+        QVERIFY(!timings.contains("firstAnswer"));
+        QVERIFY(timings["promptReady"].toInt() <= timings["processStarted"].toInt());
+        QVERIFY(timings["processStarted"].toInt() <= timings["firstProvider"].toInt());
         QVERIFY(!QJsonDocument(details).toJson().contains("SECRET"));
         for (const auto &event:progress) QVERIFY(!QJsonDocument(event.first().toJsonObject()).toJson().contains("DO_NOT_PUBLISH"));
 #ifdef Q_OS_LINUX

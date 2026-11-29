@@ -59,7 +59,8 @@ private:
     EditIssue m_issue;
     QJsonValue m_reportedConflict;
     QProcess m_process;
-    QTimer m_timeout;
+    QTimer m_timeout, m_streamCaptionTimer;
+    QString m_pendingStreamPhase;
     bool m_cancelled = false;
     QString m_promptFile;
     QByteArray m_pendingOutput;
@@ -70,6 +71,7 @@ private:
     QString m_selectedModel, m_requestedModel;
     bool m_structuredOutput = false;
     QElapsedTimer m_clock;
+    QJsonObject m_timings; // Monotonic offsets within this OMP attempt, in milliseconds.
     QString m_runId, m_phase, m_lastActivePhase, m_failureCode, m_lastEvent, m_providerOutcome;
     qint64 m_lastEventMs = -1, m_lastProviderMs = -1, m_lastPublishedMs = -1000;
     qint64 m_stdoutBytes = 0, m_stderrBytes = 0, m_promptBytes = 0;

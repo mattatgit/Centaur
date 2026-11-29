@@ -2,7 +2,7 @@ name: GTK4 Centaur integration
 
 on:
   push:
-    branches: [main, 'codex/composer-collaboration', 'codex/agent-recovery']
+    branches: [main, 'codex/composer-collaboration', 'codex/agent-recovery', 'codex/agent-responsiveness']
     paths:
       - 'src/**'
       - 'integrations/figma/**'

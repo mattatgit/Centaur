@@ -64,6 +64,10 @@ class Centaur(Gtk.Application):
         self.closing = False
         self.pending_message = None
         self.project_pending = {}
+        self.caption_key = None
+        self.caption_since = 0
+        self.request_timing = {}
+        self.preview_timing = {}
         self.drafts = {}
         self.active_form = None
         self.reviewed_shares = set()
@@ -356,7 +360,7 @@ class Centaur(Gtk.Application):
         message_overlay.add_overlay(self.empty_chat); chat.append(message_overlay)
         self.busy=box(spacing=8,css='busy'); self.working_mark=WorkingMark(); self.busy.append(self.working_mark); self.busy_text=label('Centaur is working…','chat-status muted'); self.busy_text.set_hexpand(True); self.busy.append(self.busy_text)
         self.busy_text.set_ellipsize(Pango.EllipsizeMode.END)
-        self.stop_button=button('Stop',lambda:self.service.send('cancel'),tone='plain'); self.busy.append(self.stop_button); self.busy.set_visible(False)
+        self.stop_button=button('Stop',self.stop_request,tone='plain'); self.busy.append(self.stop_button); self.busy.set_visible(False)
         self.targets['activity-tile']=self.busy; self.targets['activity-text']=self.busy_text
         self.targets['stop-agent']=self.stop_button
         self.import_actions=box(spacing=8); chat.append(self.import_actions); self.import_actions.set_visible(False)
@@ -684,7 +688,7 @@ class Centaur(Gtk.Application):
             if data.get('code')=='local_service_disconnected':
                 self.project.pop('agentActivity',None); self.data['busy']=False
                 self.message_key=None; self.refresh_messages(); self.working_mark.set_working(False); self.update_send()
-            self.pending_message=None; self.update_send()
+            self.clear_preparation()
             reason=data.get('message','Could not complete that action.')
             if self.active_form and self.active_form is getattr(self,'join_dialog',None) and data.get('code')=='local_service_disconnected':
                 self.join_submitted=False; self.join_problem.set(reason,False); self.update_join()
@@ -710,7 +714,7 @@ class Centaur(Gtk.Application):
             self.cancel_comment()
             if old_id:
                 self.drafts[old_id]=buffer.get_text(buffer.get_start_iter(),buffer.get_end_iter(),False)
-                if self.pending_message: self.project_pending[old_id]=self.pending_message
+                if self.pending_message and not self.pending_message.get('preparing'): self.project_pending[old_id]=self.pending_message
             buffer.set_text(self.drafts.get(new_id,'')); self.pending_message=self.project_pending.pop(new_id,None)
             self.composer_input.refresh()
         pending=self.pending_message
@@ -718,6 +722,8 @@ class Centaur(Gtk.Application):
                            and (m.get('clientId')==pending['clientId'] if 'clientId' in m else m.get('attachments',[])==pending['attachments'])
                            and (pending.get('comment') is None or m.get('comment')==pending['comment']) for m in self.project.get('messages',[])):
             if buffer.get_text(buffer.get_start_iter(),buffer.get_end_iter(),False)==pending['text']: buffer.set_text('')
+            if self.reports and pending.get('activity'):
+                self.request_timing['hostEchoMs']=round((time.monotonic()-pending['submitted'])*1000)
             self.pending_message=None
             self.composer_input.confirmed(pending['attachments'])
             if self.comment.clear(pending.get('commentToken')):
@@ -742,9 +748,8 @@ class Centaur(Gtk.Application):
             self.chat_status.set_text(status+' · '+(model or 'Model not reported yet') if data.get('agentAvailable') else status+' · Agent unavailable')
             self.composer.placeholder.set_text('Message, or ask @'+self.composer_input.name())
             self.update_send()
-            queued=self.project.get('queueCount',0)
             activity=self.current_activity()
-            self.busy_text.set_text(activity_caption(activity)+(' · '+str(queued)+' queued' if queued else ''))
+            self.update_activity_caption(activity)
             remote=data.get('remote',False); button_text(self.invite_button,'Shared' if remote else 'Invite'); self.invite_button.set_sensitive(not remote)
             self.deploy_button.set_sensitive(not remote)
             self.undo_button.set_sensitive(self.can_undo())
@@ -948,7 +953,31 @@ class Centaur(Gtk.Application):
 
     def current_activity(self):
         if self.data.get('remote') and not self.data.get('connected'): return {}
-        return self.project.get('agentActivity') or {}
+        return self.project.get('agentActivity') or (self.pending_message or {}).get('activity') or {}
+
+    def update_activity_caption(self,activity):
+        key=activity.get('requestId')
+        now=time.monotonic()
+        text=activity_caption(activity)
+        queued=self.project.get('queueCount',0)
+        if queued: text+=f' · {queued} queued'
+        if key!=self.caption_key or (text!=self.busy_text.get_text() and now-self.caption_since>=0.45):
+            self.busy_text.set_text(text)
+            self.caption_key=key
+            self.caption_since=now
+
+    def stop_request(self):
+        if self.pending_message and self.pending_message.get('preparing') and not self.project.get('agentActivity'):
+            self.clear_preparation()
+        else:
+            self.service.send('cancel')
+
+    def clear_preparation(self):
+        self.pending_message=None
+        self.message_key=None
+        self.refresh_messages()
+        self.working_mark.set_working(bool(self.current_activity()))
+        self.update_send()
 
     def settle_chat_bottom(self,key,generation):
         if self.chat_follow and generation==self.chat_scroll_generation and key==self.message_key:
@@ -1135,32 +1164,81 @@ class Centaur(Gtk.Application):
             if self.comment.phase=='placed': fields['comment']=self.comment.target
             self.pending_message={'text':text,'clientId':fields['clientId'],'attachments':fields['attachments'],'seen':{m['id'] for m in self.project.get('messages',[])},'commentToken':self.comment.token,'comment':fields.get('comment')}
             self.update_send()
-            if mentions_agent(text,self.project.get('agentName','centaur')) and self.viewport:
-                try:
-                    # Capture only the canvas, including aligned annotations;
-                    # the conversation and other application windows stay out.
-                    snapshot=Gtk.Snapshot.new()
-                    width,height=self.overlay.get_width(),self.overlay.get_height()
-                    snapshot.append_color(Gdk.RGBA(red=1,green=1,blue=1,alpha=1),Graphene.Rect().init(0,0,width,height))
-                    # Canvas controls now float over the preview. Keep them out
-                    # of agent context, just as when they lived outside it.
-                    for layer in (self.preview_holder,self.ink):
-                        Gtk.WidgetPaintable.new(layer).snapshot(snapshot,width,height)
-                    if self.comment.phase=='placed':
-                        cr=snapshot.append_cairo(Graphene.Rect().init(0,0,width,height))
-                        cr.rectangle(0,0,width,height); cr.clip()
-                        bounds=self.ink.compute_bounds(self.root_overlay)[1]
-                        cr.translate(-bounds.get_x(),-bounds.get_y()); paint_arrow(cr,*self.comment_points(),self.draft_pointer_color()); del cr
-                    node=snapshot.to_node()
-                    texture=self.window.get_renderer().render_texture(node,None)
-                    target=Path(self.data['sourcePath']).parent/'.centaur'/('context-'+uuid.uuid4().hex+'.png')
-                    target.parent.mkdir(exist_ok=True)
-                    if not texture.save_to_png(str(target)): raise RuntimeError('PNG export failed')
-                    fields.update(image=str(target),imageRevision=self.project['revision'])
-                except Exception as error:
-                    self.show_error('Could not attach the canvas image. Drawing coordinates are included. '+str(error))
-            if not self.service.send('message',**fields):
-                self.pending_message=None; self.update_send()
+            if not mentions_agent(text,self.project.get('agentName','centaur')):
+                if not self.service.send('message',**fields): self.clear_preparation()
+                return
+            pending=self.pending_message
+            messages=self.project.get('messages',[])
+            pending.update(submitted=time.monotonic(),preparing=True,activity={
+                'requestId':fields['clientId'],'phase':'starting',
+                'startedAt':datetime.now().astimezone().isoformat(),
+                'afterMessage':messages[-1]['id'] if messages else ''})
+            self.update_activity_caption(self.current_activity())
+            self.refresh_messages()
+            self.working_mark.set_working(True)
+            if self.reports: self.request_timing={'clientId':fields['clientId']}
+            # Freeze the submit-time scene before allowing canvas navigation or edits.
+            node=None
+            try:
+                if self.viewport: node=self.canvas_snapshot()
+            except Exception:
+                self.show_error('Could not attach the canvas image. Drawing coordinates are included.')
+            if self.reports: self.request_timing['sceneReadyMs']=round((time.monotonic()-pending['submitted'])*1000)
+            revision=self.project.get('revision')
+            directory=Path(self.data['sourcePath']).parent/'.centaur'
+            clock=self.window.get_frame_clock()
+            painted=None
+            def submit():
+                nonlocal painted
+                if painted is not None:
+                    clock.disconnect(painted)
+                    painted=None
+                if self.closing or self.pending_message is not pending or not pending['preparing']: return False
+                pending['preparing']=False
+                started=time.monotonic()
+                if node is not None:
+                    try:
+                        texture=self.window.get_renderer().render_texture(node,None)
+                        target=directory/('context-'+uuid.uuid4().hex+'.png')
+                        directory.mkdir(exist_ok=True)
+                        if not texture.save_to_png(str(target)): raise RuntimeError('PNG export failed')
+                        fields.update(image=str(target),imageRevision=revision)
+                    except Exception:
+                        self.show_error('Could not attach the canvas image. Drawing coordinates are included.')
+                if self.reports:
+                    self.request_timing['renderAndEncodeMs']=round((time.monotonic()-started)*1000)
+                    self.request_timing['dispatchMs']=round((time.monotonic()-pending['submitted'])*1000)
+                if not self.service.send('message',**fields): self.clear_preparation()
+                return False
+            def after_paint(frame):
+                nonlocal painted
+                clock.disconnect(painted)
+                painted=None
+                if self.reports and self.pending_message is pending:
+                    self.request_timing['ackFrameMs']=round((time.monotonic()-pending['submitted'])*1000)
+                GLib.idle_add(submit)
+            if clock:
+                painted=clock.connect('after-paint',after_paint)
+                self.window.queue_draw()
+            # Unmapped windows may have no frame clock. Never strand their draft.
+            GLib.timeout_add(250 if clock else 0,submit)
+
+    def canvas_snapshot(self):
+        # Capture only the canvas, including aligned annotations;
+        # the conversation and other application windows stay out.
+        snapshot=Gtk.Snapshot.new()
+        width,height=self.overlay.get_width(),self.overlay.get_height()
+        snapshot.append_color(Gdk.RGBA(red=1,green=1,blue=1,alpha=1),Graphene.Rect().init(0,0,width,height))
+        # Canvas controls now float over the preview. Keep them out
+        # of agent context, just as when they lived outside it.
+        for layer in (self.preview_holder,self.ink):
+            Gtk.WidgetPaintable.new(layer).snapshot(snapshot,width,height)
+        if self.comment.phase=='placed':
+            cr=snapshot.append_cairo(Graphene.Rect().init(0,0,width,height))
+            cr.rectangle(0,0,width,height); cr.clip()
+            bounds=self.ink.compute_bounds(self.root_overlay)[1]
+            cr.translate(-bounds.get_x(),-bounds.get_y()); paint_arrow(cr,*self.comment_points(),self.draft_pointer_color()); del cr
+        return snapshot.to_node()
 
     def editor_key(self,controller,keyval,keycode,state):
         if self.composer_input.key(keyval,state): return True
@@ -1480,6 +1558,7 @@ class Centaur(Gtk.Application):
         if key==self.preview_key and not force: return False
         if not self.overlay.get_realized(): return False
         try:
+            if self.reports: self.preview_timing={'started':time.monotonic(),'revision':key[1]}
             path=Path(self.data['sourcePath']); bundle=load_bundle(path)
             self.stop_preview()
             backend=self.backend=CasildaBackend()
@@ -1590,9 +1669,7 @@ class Centaur(Gtk.Application):
         self.updates.tick()
         activity=self.current_activity()
         self.working_mark.set_working(bool(activity))
-        if activity:
-            queued=self.project.get('queueCount',0)
-            self.busy_text.set_text(activity_caption(activity)+(' · '+str(queued)+' queued' if queued else ''))
+        if activity: self.update_activity_caption(activity)
         comment_geometry=self.comment_points()
         shared_geometry=self.shared_comment_points()
         geometry_pair=(comment_geometry,shared_geometry,self.shared_pointer_color())
@@ -1620,6 +1697,8 @@ class Centaur(Gtk.Application):
         if self.backend and self.backend.process:
             if self.backend.process.poll() is not None: self.preview_status='App stopped · Restart app to try again'
             elif self.child_report.exists():
+                if self.reports and 'started' in self.preview_timing and 'readyObservedMs' not in self.preview_timing:
+                    self.preview_timing['readyObservedMs']=round((time.monotonic()-self.preview_timing['started'])*1000)
                 self.preview_status=''; self.capture_thumbnail()
         self.preview_label.set_text('' if self.import_working.get_visible() else self.preview_status)
         geometry=self.viewport.describe() if self.viewport else None
@@ -1682,6 +1761,8 @@ class Centaur(Gtk.Application):
                            'imageError':self.composer_input.notice.caption.get_text(),
                            'suggestion':self.composer_input.suffix,'canSend':self.send_button.get_sensitive(),
                            'attachments':[r['type'] for r in self.composer_input.refs]}
+            data['requestTiming']=self.request_timing
+            data['previewTiming']={k:v for k,v in self.preview_timing.items() if k!='started'}
             data['activity']={'inConversation':self.busy.get_parent()==self.messages,
                 'widget':id(self.busy),'caption':self.busy_text.get_text(),
                 'animationEpoch':getattr(self.working_mark,'epoch',None),

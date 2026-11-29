@@ -2,18 +2,19 @@
 from datetime import datetime,timezone
 
 PHASES={
-    'starting':'Starting agent…', 'waiting':'Waiting for agent response…',
-    'reading_design':'Reading the referenced Figma design…', 'processing':'Agent is preparing a response…', 'responding':'Receiving agent response…',
-    'retrying':'Agent is retrying its response…', 'finishing':'Finishing agent request…',
+    'starting':'Preparing request…', 'waiting':'Waiting for response…',
+    'reading_design':'Reading the referenced Figma design…', 'processing':'Thinking…', 'responding':'Responding…',
+    'retrying':'Trying again…', 'finishing':'Finishing up…',
     'inspecting':'Inspecting project files…', 'searching':'Searching project files…',
-    'acquiring':'Copying the selected source…', 'saving':'Saving the prepared change…',
-    'validating':'Checking the proposed app…', 'complete':'Finishing agent request…',
+    'acquiring':'Copying the selected source…', 'saving':'Saving changes…',
+    'validating':'Testing changes…', 'complete':'Finishing up…',
     'runtime_version':'Checking the diagnostic runtime…', 'validate_manifest':'Checking a manifest…',
     'diagnostics':'Reviewing recorded diagnostics…', 'source_facts':'Reviewing recorded source facts…',
+    'preparing_images':'Preparing attached images…', 'reading_stylesheet':'Reading style.css…',
     'reading_microphone_icon':'Reading the microphone artwork…',
-    'receiving_edit':'Receiving a focused app change…',
-    'correcting':"Checking the code and trying again…",
-    'failed':'Resolving agent request…',
+    'receiving_edit':'Preparing changes…',
+    'correcting':"Correcting changes…",
+    'failed':'Finishing up…',
 }
 
 
@@ -28,7 +29,7 @@ def caption(activity,now=None):
     text=PHASES.get(phase,PHASES['waiting'])
     if seconds>=60:
         if phase in ('starting','waiting','processing','responding','receiving_edit') and age(activity.get('updatedAt'),now)>=60:
-            text='Still waiting for the agent…'
+            text='Waiting for response…'
         text+=' · '+str(seconds//60)+'m '+str(seconds%60).zfill(2)+'s'
     return text
 
