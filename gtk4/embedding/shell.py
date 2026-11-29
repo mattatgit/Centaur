@@ -967,10 +967,10 @@ class Centaur(Gtk.Application):
             self.caption_since=now
 
     def stop_request(self):
-        if self.pending_message and self.pending_message.get('preparing') and not self.project.get('agentActivity'):
+        if self.pending_message and self.pending_message.get('preparing'):
             self.clear_preparation()
-        else:
-            self.service.send('cancel')
+            if not self.project.get('agentActivity'): return
+        self.service.send('cancel')
 
     def clear_preparation(self):
         self.pending_message=None
