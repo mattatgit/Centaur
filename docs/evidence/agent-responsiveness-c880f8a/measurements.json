@@ -1,0 +1,1870 @@
+{
+  "acceptedBaseline": "625687281c377e3951960b14b01046a93d21c433",
+  "reviewRevision": "c880f8ac78b1eede9413e269a5f33095e76cffb5",
+  "benchmarkHost": "ARM64 macOS, pinned Nix compiler, real native GTK checker",
+  "providerModel": "openai-codex/gpt-6.1-sol",
+  "editor": "Disposable 600 \u00d7 842 Inkpad copy",
+  "editorSha256": "44ee77597c39eb2634478d7d5c4dddfc32fb76e91c562b097b2d74ec00e3f96d",
+  "method": "Each task starts with a clean project. Each direct invocation replays the prompt and visual bytes passed to OMP with the same flags and working directory. The direct replay follows its matched integrated call. Coordinator time runs from bridge submission through the settled result. Edit completion requires exact equality with the original bundle after changing only its width. Direct edits are proposals and do not perform the native check or commit.",
+  "revisionsDuringSampling": "First review commit 4a8d804 and diagnostic follow-up fb7bd78 used the same provider and edit path. The last commit c880f8a changed only Stop during pending GTK submission. The unwrapped cross-check used the final coordinator code.",
+  "limit": "Three pairs per class per build. Provider variation, cache warming and private observer startup can affect the result. These are local observations, not an estimate of user-wide latency.",
+  "paired": {
+    "baseline": [
+      {
+        "task": "info",
+        "coordinatorMs": 1832,
+        "spansMs": {},
+        "verified": true,
+        "snapshots": 10,
+        "phases": [
+          [
+            "starting",
+            21
+          ],
+          [
+            "waiting",
+            21
+          ],
+          [
+            "responding",
+            1804
+          ],
+          [
+            "finishing",
+            1806
+          ],
+          [
+            "complete",
+            1832
+          ]
+        ],
+        "observedMs": {},
+        "attempts": [
+          {
+            "integrated": {
+              "sessionMs": 245,
+              "firstActivityMs": 1565,
+              "firstTextMs": 1565,
+              "modelMatches": true,
+              "kind": "question",
+              "expectedDetail": true,
+              "totalMs": 1588,
+              "exitCode": 0
+            },
+            "direct": {
+              "sessionMs": 237,
+              "firstActivityMs": 1752,
+              "firstTextMs": 5561,
+              "modelMatches": true,
+              "kind": "question",
+              "expectedDetail": true,
+              "totalMs": 5591,
+              "exitCode": 0
+            }
+          }
+        ],
+        "round": 1
+      },
+      {
+        "task": "edit",
+        "coordinatorMs": 6570,
+        "spansMs": {},
+        "verified": true,
+        "snapshots": 15,
+        "phases": [
+          [
+            "starting",
+            22
+          ],
+          [
+            "waiting",
+            22
+          ],
+          [
+            "processing",
+            1796
+          ],
+          [
+            "responding",
+            6102
+          ],
+          [
+            "receiving_edit",
+            6102
+          ],
+          [
+            "finishing",
+            6149
+          ],
+          [
+            "complete",
+            6179
+          ],
+          [
+            "validating",
+            6180
+          ]
+        ],
+        "observedMs": {},
+        "attempts": [
+          {
+            "integrated": {
+              "sessionMs": 239,
+              "firstActivityMs": 1693,
+              "firstTextMs": 5998,
+              "modelMatches": true,
+              "kind": "patch",
+              "expectedDetail": true,
+              "totalMs": 6067,
+              "exitCode": 0
+            },
+            "direct": {
+              "sessionMs": 238,
+              "firstActivityMs": 1505,
+              "firstTextMs": 6567,
+              "modelMatches": true,
+              "kind": "patch",
+              "expectedDetail": true,
+              "totalMs": 6896,
+              "exitCode": 0
+            }
+          }
+        ],
+        "round": 1
+      },
+      {
+        "task": "visual",
+        "coordinatorMs": 2092,
+        "spansMs": {},
+        "verified": true,
+        "snapshots": 10,
+        "phases": [
+          [
+            "starting",
+            27
+          ],
+          [
+            "waiting",
+            27
+          ],
+          [
+            "responding",
+            1987
+          ],
+          [
+            "finishing",
+            2069
+          ],
+          [
+            "complete",
+            2092
+          ]
+        ],
+        "observedMs": {},
+        "attempts": [
+          {
+            "integrated": {
+              "sessionMs": 243,
+              "firstActivityMs": 1886,
+              "firstTextMs": 1886,
+              "modelMatches": true,
+              "kind": "question",
+              "expectedDetail": true,
+              "totalMs": 1986,
+              "exitCode": 0
+            },
+            "direct": {
+              "sessionMs": 253,
+              "firstActivityMs": 1773,
+              "firstTextMs": 1773,
+              "modelMatches": true,
+              "kind": "question",
+              "expectedDetail": true,
+              "totalMs": 1800,
+              "exitCode": 0
+            }
+          }
+        ],
+        "round": 1
+      },
+      {
+        "task": "info",
+        "coordinatorMs": 5646,
+        "spansMs": {},
+        "verified": true,
+        "snapshots": 11,
+        "phases": [
+          [
+            "starting",
+            21
+          ],
+          [
+            "waiting",
+            22
+          ],
+          [
+            "processing",
+            2112
+          ],
+          [
+            "responding",
+            5327
+          ],
+          [
+            "finishing",
+            5624
+          ],
+          [
+            "complete",
+            5646
+          ]
+        ],
+        "observedMs": {},
+        "attempts": [
+          {
+            "integrated": {
+              "sessionMs": 242,
+              "firstActivityMs": 1704,
+              "firstTextMs": 4921,
+              "modelMatches": true,
+              "kind": "question",
+              "expectedDetail": true,
+              "totalMs": 5234,
+              "exitCode": 0
+            },
+            "direct": {
+              "sessionMs": 240,
+              "firstActivityMs": 2136,
+              "firstTextMs": 4813,
+              "modelMatches": true,
+              "kind": "question",
+              "expectedDetail": true,
+              "totalMs": 4834,
+              "exitCode": 0
+            }
+          }
+        ],
+        "round": 2
+      },
+      {
+        "task": "edit",
+        "coordinatorMs": 3945,
+        "spansMs": {},
+        "verified": true,
+        "snapshots": 14,
+        "phases": [
+          [
+            "starting",
+            21
+          ],
+          [
+            "waiting",
+            22
+          ],
+          [
+            "responding",
+            1904
+          ],
+          [
+            "receiving_edit",
+            1904
+          ],
+          [
+            "finishing",
+            3532
+          ],
+          [
+            "complete",
+            3559
+          ],
+          [
+            "validating",
+            3560
+          ]
+        ],
+        "observedMs": {},
+        "attempts": [
+          {
+            "integrated": {
+              "sessionMs": 239,
+              "firstActivityMs": 1806,
+              "firstTextMs": 1806,
+              "modelMatches": true,
+              "kind": "patch",
+              "expectedDetail": true,
+              "totalMs": 3451,
+              "exitCode": 0
+            },
+            "direct": {
+              "sessionMs": 235,
+              "firstActivityMs": 1670,
+              "firstTextMs": 1670,
+              "modelMatches": true,
+              "kind": "patch",
+              "expectedDetail": true,
+              "totalMs": 3251,
+              "exitCode": 0
+            }
+          }
+        ],
+        "round": 2
+      },
+      {
+        "task": "visual",
+        "coordinatorMs": 1989,
+        "spansMs": {},
+        "verified": true,
+        "snapshots": 10,
+        "phases": [
+          [
+            "starting",
+            26
+          ],
+          [
+            "waiting",
+            27
+          ],
+          [
+            "responding",
+            1961
+          ],
+          [
+            "finishing",
+            1964
+          ],
+          [
+            "complete",
+            1988
+          ]
+        ],
+        "observedMs": {},
+        "attempts": [
+          {
+            "integrated": {
+              "sessionMs": 243,
+              "firstActivityMs": 1857,
+              "firstTextMs": 1857,
+              "modelMatches": true,
+              "kind": "question",
+              "expectedDetail": true,
+              "totalMs": 1879,
+              "exitCode": 0
+            },
+            "direct": {
+              "sessionMs": 238,
+              "firstActivityMs": 2005,
+              "firstTextMs": 2005,
+              "modelMatches": true,
+              "kind": "question",
+              "expectedDetail": true,
+              "totalMs": 2099,
+              "exitCode": 0
+            }
+          }
+        ],
+        "round": 2
+      },
+      {
+        "task": "info",
+        "coordinatorMs": 2032,
+        "spansMs": {},
+        "verified": true,
+        "snapshots": 10,
+        "phases": [
+          [
+            "starting",
+            21
+          ],
+          [
+            "waiting",
+            21
+          ],
+          [
+            "responding",
+            2006
+          ],
+          [
+            "finishing",
+            2012
+          ],
+          [
+            "complete",
+            2032
+          ]
+        ],
+        "observedMs": {},
+        "attempts": [
+          {
+            "integrated": {
+              "sessionMs": 235,
+              "firstActivityMs": 1773,
+              "firstTextMs": 1773,
+              "modelMatches": true,
+              "kind": "question",
+              "expectedDetail": true,
+              "totalMs": 1793,
+              "exitCode": 0
+            },
+            "direct": {
+              "sessionMs": 267,
+              "firstActivityMs": 1791,
+              "firstTextMs": 5146,
+              "modelMatches": true,
+              "kind": "question",
+              "expectedDetail": true,
+              "totalMs": 5191,
+              "exitCode": 0
+            }
+          }
+        ],
+        "round": 3
+      },
+      {
+        "task": "edit",
+        "coordinatorMs": 8235,
+        "spansMs": {},
+        "verified": true,
+        "snapshots": 14,
+        "phases": [
+          [
+            "starting",
+            20
+          ],
+          [
+            "waiting",
+            21
+          ],
+          [
+            "processing",
+            1844
+          ],
+          [
+            "responding",
+            7788
+          ],
+          [
+            "receiving_edit",
+            7789
+          ],
+          [
+            "finishing",
+            7823
+          ],
+          [
+            "complete",
+            7852
+          ],
+          [
+            "validating",
+            7853
+          ]
+        ],
+        "observedMs": {},
+        "attempts": [
+          {
+            "integrated": {
+              "sessionMs": 235,
+              "firstActivityMs": 1747,
+              "firstTextMs": 7692,
+              "modelMatches": true,
+              "kind": "patch",
+              "expectedDetail": true,
+              "totalMs": 7746,
+              "exitCode": 0
+            },
+            "direct": {
+              "sessionMs": 245,
+              "firstActivityMs": 1909,
+              "firstTextMs": 1909,
+              "modelMatches": true,
+              "kind": "patch",
+              "expectedDetail": true,
+              "totalMs": 3465,
+              "exitCode": 0
+            }
+          }
+        ],
+        "round": 3
+      },
+      {
+        "task": "visual",
+        "coordinatorMs": 1861,
+        "spansMs": {},
+        "verified": true,
+        "snapshots": 10,
+        "phases": [
+          [
+            "starting",
+            26
+          ],
+          [
+            "waiting",
+            27
+          ],
+          [
+            "responding",
+            1814
+          ],
+          [
+            "finishing",
+            1841
+          ],
+          [
+            "complete",
+            1861
+          ]
+        ],
+        "observedMs": {},
+        "attempts": [
+          {
+            "integrated": {
+              "sessionMs": 242,
+              "firstActivityMs": 1715,
+              "firstTextMs": 1715,
+              "modelMatches": true,
+              "kind": "question",
+              "expectedDetail": true,
+              "totalMs": 1757,
+              "exitCode": 0
+            },
+            "direct": {
+              "sessionMs": 245,
+              "firstActivityMs": 2184,
+              "firstTextMs": 2184,
+              "modelMatches": true,
+              "kind": "question",
+              "expectedDetail": true,
+              "totalMs": 3035,
+              "exitCode": 0
+            }
+          }
+        ],
+        "round": 3
+      }
+    ],
+    "candidate": [
+      {
+        "task": "info",
+        "coordinatorMs": 7510,
+        "spansMs": {
+          "clientToHost": [
+            0
+          ],
+          "context": [
+            19
+          ]
+        },
+        "verified": true,
+        "snapshots": 11,
+        "phases": [
+          [
+            "starting",
+            23
+          ],
+          [
+            "waiting",
+            24
+          ],
+          [
+            "processing",
+            2148
+          ],
+          [
+            "responding",
+            7452
+          ],
+          [
+            "finishing",
+            7490
+          ],
+          [
+            "complete",
+            7510
+          ]
+        ],
+        "observedMs": {
+          "processStarted": 1,
+          "promptReady": 0,
+          "firstProvider": 2125,
+          "firstThinking": 2125,
+          "ompSession": 410,
+          "firstAnswer": 7430,
+          "agentEnded": 7468,
+          "replyParsed": 7487
+        },
+        "attempts": [
+          {
+            "integrated": {
+              "sessionMs": 240,
+              "firstActivityMs": 1953,
+              "firstTextMs": 7259,
+              "modelMatches": true,
+              "kind": "question",
+              "expectedDetail": true,
+              "totalMs": 7312,
+              "exitCode": 0
+            },
+            "direct": {
+              "sessionMs": 246,
+              "firstActivityMs": 1786,
+              "firstTextMs": 5678,
+              "modelMatches": true,
+              "kind": "question",
+              "expectedDetail": true,
+              "totalMs": 5699,
+              "exitCode": 0
+            }
+          }
+        ],
+        "round": 1
+      },
+      {
+        "task": "edit",
+        "coordinatorMs": 4848,
+        "spansMs": {
+          "clientToHost": [
+            0
+          ],
+          "context": [
+            15
+          ],
+          "nativeValidation": [
+            346
+          ],
+          "save": [
+            40
+          ]
+        },
+        "verified": true,
+        "snapshots": 14,
+        "phases": [
+          [
+            "starting",
+            18
+          ],
+          [
+            "waiting",
+            19
+          ],
+          [
+            "processing",
+            1762
+          ],
+          [
+            "responding",
+            4431
+          ],
+          [
+            "finishing",
+            4436
+          ],
+          [
+            "complete",
+            4464
+          ],
+          [
+            "validating",
+            4465
+          ],
+          [
+            "saving",
+            4848
+          ]
+        ],
+        "observedMs": {
+          "processStarted": 1,
+          "promptReady": 0,
+          "firstProvider": 1745,
+          "firstThinking": 1745,
+          "ompSession": 313,
+          "firstAnswer": 4410,
+          "agentEnded": 4418,
+          "replyParsed": 4441
+        },
+        "attempts": [
+          {
+            "integrated": {
+              "sessionMs": 238,
+              "firstActivityMs": 1669,
+              "firstTextMs": 4334,
+              "modelMatches": true,
+              "kind": "patch",
+              "expectedDetail": true,
+              "totalMs": 4358,
+              "exitCode": 0
+            },
+            "direct": {
+              "sessionMs": 236,
+              "firstActivityMs": 1600,
+              "firstTextMs": 7558,
+              "modelMatches": true,
+              "kind": "patch",
+              "expectedDetail": true,
+              "totalMs": 7629,
+              "exitCode": 0
+            }
+          }
+        ],
+        "round": 1
+      },
+      {
+        "task": "visual",
+        "coordinatorMs": 2034,
+        "spansMs": {
+          "clientToHost": [
+            4
+          ],
+          "context": [
+            17
+          ]
+        },
+        "verified": true,
+        "snapshots": 11,
+        "phases": [
+          [
+            "starting",
+            27
+          ],
+          [
+            "preparing_images",
+            28
+          ],
+          [
+            "waiting",
+            28
+          ],
+          [
+            "responding",
+            2014
+          ],
+          [
+            "finishing",
+            2015
+          ],
+          [
+            "complete",
+            2033
+          ]
+        ],
+        "observedMs": {
+          "imageReadStart": 0,
+          "imagesReady": 0,
+          "processStarted": 2,
+          "promptReady": 1,
+          "firstAnswer": 1988,
+          "firstProvider": 1988,
+          "ompSession": 313,
+          "agentEnded": 1989,
+          "replyParsed": 2006
+        },
+        "attempts": [
+          {
+            "integrated": {
+              "sessionMs": 238,
+              "firstActivityMs": 1912,
+              "firstTextMs": 1912,
+              "modelMatches": true,
+              "kind": "question",
+              "expectedDetail": true,
+              "totalMs": 1927,
+              "exitCode": 0
+            },
+            "direct": {
+              "sessionMs": 239,
+              "firstActivityMs": 1718,
+              "firstTextMs": 1718,
+              "modelMatches": true,
+              "kind": "question",
+              "expectedDetail": true,
+              "totalMs": 1754,
+              "exitCode": 0
+            }
+          }
+        ],
+        "round": 1
+      },
+      {
+        "task": "info",
+        "coordinatorMs": 2105,
+        "spansMs": {
+          "clientToHost": [
+            0
+          ],
+          "context": [
+            17
+          ]
+        },
+        "verified": true,
+        "snapshots": 10,
+        "phases": [
+          [
+            "starting",
+            21
+          ],
+          [
+            "waiting",
+            21
+          ],
+          [
+            "responding",
+            2004
+          ],
+          [
+            "finishing",
+            2077
+          ],
+          [
+            "complete",
+            2104
+          ]
+        ],
+        "observedMs": {
+          "processStarted": 1,
+          "promptReady": 0,
+          "firstAnswer": 1983,
+          "firstProvider": 1983,
+          "ompSession": 571,
+          "agentEnded": 2056,
+          "replyParsed": 2083
+        },
+        "attempts": [
+          {
+            "integrated": {
+              "sessionMs": 237,
+              "firstActivityMs": 1647,
+              "firstTextMs": 1647,
+              "modelMatches": true,
+              "kind": "question",
+              "expectedDetail": true,
+              "totalMs": 1741,
+              "exitCode": 0
+            },
+            "direct": {
+              "sessionMs": 240,
+              "firstActivityMs": 1541,
+              "firstTextMs": 4375,
+              "modelMatches": true,
+              "kind": "question",
+              "expectedDetail": true,
+              "totalMs": 4401,
+              "exitCode": 0
+            }
+          }
+        ],
+        "round": 2
+      },
+      {
+        "task": "edit",
+        "coordinatorMs": 10310,
+        "spansMs": {
+          "clientToHost": [
+            0
+          ],
+          "context": [
+            17
+          ],
+          "nativeValidation": [
+            346
+          ],
+          "save": [
+            42
+          ]
+        },
+        "verified": true,
+        "snapshots": 14,
+        "phases": [
+          [
+            "starting",
+            22
+          ],
+          [
+            "waiting",
+            22
+          ],
+          [
+            "processing",
+            1698
+          ],
+          [
+            "responding",
+            9889
+          ],
+          [
+            "finishing",
+            9893
+          ],
+          [
+            "complete",
+            9924
+          ],
+          [
+            "validating",
+            9925
+          ],
+          [
+            "saving",
+            10310
+          ]
+        ],
+        "observedMs": {
+          "processStarted": 1,
+          "promptReady": 0,
+          "firstProvider": 1676,
+          "firstThinking": 1676,
+          "ompSession": 323,
+          "firstAnswer": 9865,
+          "agentEnded": 9872,
+          "replyParsed": 9899
+        },
+        "attempts": [
+          {
+            "integrated": {
+              "sessionMs": 243,
+              "firstActivityMs": 1594,
+              "firstTextMs": 9785,
+              "modelMatches": true,
+              "kind": "patch",
+              "expectedDetail": true,
+              "totalMs": 9811,
+              "exitCode": 0
+            },
+            "direct": {
+              "sessionMs": 237,
+              "firstActivityMs": 1525,
+              "firstTextMs": 7482,
+              "modelMatches": true,
+              "kind": "patch",
+              "expectedDetail": true,
+              "totalMs": 7542,
+              "exitCode": 0
+            }
+          }
+        ],
+        "round": 2
+      },
+      {
+        "task": "visual",
+        "coordinatorMs": 2115,
+        "spansMs": {
+          "clientToHost": [
+            3
+          ],
+          "context": [
+            17
+          ]
+        },
+        "verified": true,
+        "snapshots": 11,
+        "phases": [
+          [
+            "starting",
+            27
+          ],
+          [
+            "preparing_images",
+            27
+          ],
+          [
+            "waiting",
+            28
+          ],
+          [
+            "responding",
+            1913
+          ],
+          [
+            "finishing",
+            2089
+          ],
+          [
+            "complete",
+            2115
+          ]
+        ],
+        "observedMs": {
+          "imageReadStart": 0,
+          "imagesReady": 0,
+          "processStarted": 2,
+          "promptReady": 1,
+          "firstAnswer": 1887,
+          "firstProvider": 1887,
+          "ompSession": 319,
+          "agentEnded": 2063,
+          "replyParsed": 2087
+        },
+        "attempts": [
+          {
+            "integrated": {
+              "sessionMs": 239,
+              "firstActivityMs": 1806,
+              "firstTextMs": 1807,
+              "modelMatches": true,
+              "kind": "question",
+              "expectedDetail": true,
+              "totalMs": 1999,
+              "exitCode": 0
+            },
+            "direct": {
+              "sessionMs": 241,
+              "firstActivityMs": 2100,
+              "firstTextMs": 2100,
+              "modelMatches": true,
+              "kind": "question",
+              "expectedDetail": true,
+              "totalMs": 2138,
+              "exitCode": 0
+            }
+          }
+        ],
+        "round": 2
+      },
+      {
+        "task": "info",
+        "coordinatorMs": 2081,
+        "spansMs": {
+          "clientToHost": [
+            1
+          ],
+          "context": [
+            17
+          ]
+        },
+        "verified": true,
+        "snapshots": 10,
+        "phases": [
+          [
+            "starting",
+            21
+          ],
+          [
+            "waiting",
+            21
+          ],
+          [
+            "responding",
+            2047
+          ],
+          [
+            "finishing",
+            2054
+          ],
+          [
+            "complete",
+            2080
+          ]
+        ],
+        "observedMs": {
+          "processStarted": 1,
+          "promptReady": 0,
+          "firstAnswer": 2025,
+          "firstProvider": 2025,
+          "ompSession": 459,
+          "agentEnded": 2034,
+          "replyParsed": 2058
+        },
+        "attempts": [
+          {
+            "integrated": {
+              "sessionMs": 240,
+              "firstActivityMs": 1804,
+              "firstTextMs": 1804,
+              "modelMatches": true,
+              "kind": "question",
+              "expectedDetail": true,
+              "totalMs": 1831,
+              "exitCode": 0
+            },
+            "direct": {
+              "sessionMs": 249,
+              "firstActivityMs": 1634,
+              "firstTextMs": 1635,
+              "modelMatches": true,
+              "kind": "question",
+              "expectedDetail": true,
+              "totalMs": 1671,
+              "exitCode": 0
+            }
+          }
+        ],
+        "round": 3
+      },
+      {
+        "task": "edit",
+        "coordinatorMs": 8176,
+        "spansMs": {
+          "clientToHost": [
+            0
+          ],
+          "context": [
+            16
+          ],
+          "nativeValidation": [
+            345
+          ],
+          "save": [
+            42
+          ]
+        },
+        "verified": true,
+        "snapshots": 14,
+        "phases": [
+          [
+            "starting",
+            21
+          ],
+          [
+            "waiting",
+            21
+          ],
+          [
+            "processing",
+            1801
+          ],
+          [
+            "responding",
+            7676
+          ],
+          [
+            "finishing",
+            7757
+          ],
+          [
+            "complete",
+            7791
+          ],
+          [
+            "validating",
+            7792
+          ],
+          [
+            "saving",
+            8176
+          ]
+        ],
+        "observedMs": {
+          "processStarted": 1,
+          "promptReady": 0,
+          "firstProvider": 1780,
+          "firstThinking": 1780,
+          "ompSession": 313,
+          "firstAnswer": 7656,
+          "agentEnded": 7738,
+          "replyParsed": 7767
+        },
+        "attempts": [
+          {
+            "integrated": {
+              "sessionMs": 239,
+              "firstActivityMs": 1703,
+              "firstTextMs": 7582,
+              "modelMatches": true,
+              "kind": "patch",
+              "expectedDetail": true,
+              "totalMs": 7685,
+              "exitCode": 0
+            },
+            "direct": {
+              "sessionMs": 249,
+              "firstActivityMs": 1728,
+              "firstTextMs": 5729,
+              "modelMatches": true,
+              "kind": "patch",
+              "expectedDetail": true,
+              "totalMs": 5786,
+              "exitCode": 0
+            }
+          }
+        ],
+        "round": 3
+      },
+      {
+        "task": "visual",
+        "coordinatorMs": 2065,
+        "spansMs": {
+          "clientToHost": [
+            4
+          ],
+          "context": [
+            17
+          ]
+        },
+        "verified": true,
+        "snapshots": 11,
+        "phases": [
+          [
+            "starting",
+            27
+          ],
+          [
+            "preparing_images",
+            27
+          ],
+          [
+            "waiting",
+            28
+          ],
+          [
+            "responding",
+            2012
+          ],
+          [
+            "finishing",
+            2041
+          ],
+          [
+            "complete",
+            2064
+          ]
+        ],
+        "observedMs": {
+          "imageReadStart": 0,
+          "imagesReady": 0,
+          "processStarted": 2,
+          "promptReady": 1,
+          "firstAnswer": 1986,
+          "firstProvider": 1986,
+          "ompSession": 311,
+          "agentEnded": 2015,
+          "replyParsed": 2036
+        },
+        "attempts": [
+          {
+            "integrated": {
+              "sessionMs": 237,
+              "firstActivityMs": 1908,
+              "firstTextMs": 1908,
+              "modelMatches": true,
+              "kind": "question",
+              "expectedDetail": true,
+              "totalMs": 1954,
+              "exitCode": 0
+            },
+            "direct": {
+              "sessionMs": 243,
+              "firstActivityMs": 1842,
+              "firstTextMs": 1842,
+              "modelMatches": true,
+              "kind": "question",
+              "expectedDetail": true,
+              "totalMs": 1863,
+              "exitCode": 0
+            }
+          }
+        ],
+        "round": 3
+      }
+    ]
+  },
+  "paced12s": {
+    "baseline": {
+      "task": "info",
+      "coordinatorMs": 13489,
+      "spansMs": {},
+      "verified": true,
+      "snapshots": 22,
+      "phases": [
+        [
+          "starting",
+          26
+        ],
+        [
+          "waiting",
+          27
+        ],
+        [
+          "processing",
+          829
+        ],
+        [
+          "finishing",
+          13476
+        ],
+        [
+          "complete",
+          13489
+        ]
+      ],
+      "observedMs": {},
+      "attempts": [
+        {
+          "integrated": {
+            "sessionMs": 401,
+            "firstActivityMs": 401,
+            "modelMatches": true,
+            "kind": "question",
+            "expectedDetail": true,
+            "totalMs": 13050,
+            "exitCode": 0
+          },
+          "direct": {
+            "sessionMs": 38,
+            "firstActivityMs": 38,
+            "modelMatches": true,
+            "kind": "question",
+            "expectedDetail": true,
+            "totalMs": 12682,
+            "exitCode": 0
+          }
+        }
+      ]
+    },
+    "candidate": {
+      "task": "info",
+      "coordinatorMs": 13141,
+      "spansMs": {
+        "clientToHost": [
+          0
+        ],
+        "context": [
+          17
+        ]
+      },
+      "verified": true,
+      "snapshots": 11,
+      "phases": [
+        [
+          "starting",
+          21
+        ],
+        [
+          "waiting",
+          22
+        ],
+        [
+          "processing",
+          493
+        ],
+        [
+          "finishing",
+          13133
+        ],
+        [
+          "complete",
+          13141
+        ]
+      ],
+      "observedMs": {
+        "processStarted": 1,
+        "promptReady": 0,
+        "firstProvider": 473,
+        "firstThinking": 473,
+        "ompSession": 472,
+        "agentEnded": 13113,
+        "replyParsed": 13120
+      },
+      "attempts": [
+        {
+          "integrated": {
+            "sessionMs": 36,
+            "firstActivityMs": 36,
+            "modelMatches": true,
+            "kind": "question",
+            "expectedDetail": true,
+            "totalMs": 12678,
+            "exitCode": 0
+          },
+          "direct": {
+            "sessionMs": 43,
+            "firstActivityMs": 43,
+            "modelMatches": true,
+            "kind": "question",
+            "expectedDetail": true,
+            "totalMs": 12656,
+            "exitCode": 0
+          }
+        }
+      ]
+    }
+  },
+  "unwrapped": [
+    {
+      "task": "info",
+      "coordinatorMs": 1876,
+      "spansMs": {
+        "clientToHost": [
+          0
+        ],
+        "context": [
+          17
+        ]
+      },
+      "verified": true,
+      "snapshots": 10,
+      "phases": [
+        [
+          "starting",
+          21
+        ],
+        [
+          "waiting",
+          21
+        ],
+        [
+          "responding",
+          1844
+        ],
+        [
+          "finishing",
+          1858
+        ],
+        [
+          "complete",
+          1875
+        ]
+      ],
+      "observedMs": {
+        "processStarted": 2,
+        "promptReady": 0,
+        "firstAnswer": 1823,
+        "firstProvider": 1823,
+        "ompSession": 241,
+        "agentEnded": 1838,
+        "replyParsed": 1853
+      },
+      "attempts": [],
+      "trial": 1,
+      "revision": "candidate"
+    },
+    {
+      "task": "edit",
+      "coordinatorMs": 6088,
+      "spansMs": {
+        "clientToHost": [
+          0
+        ],
+        "context": [
+          17
+        ],
+        "nativeValidation": [
+          354
+        ],
+        "save": [
+          41
+        ]
+      },
+      "verified": true,
+      "snapshots": 14,
+      "phases": [
+        [
+          "starting",
+          21
+        ],
+        [
+          "waiting",
+          22
+        ],
+        [
+          "processing",
+          1582
+        ],
+        [
+          "responding",
+          5578
+        ],
+        [
+          "finishing",
+          5673
+        ],
+        [
+          "complete",
+          5694
+        ],
+        [
+          "validating",
+          5695
+        ],
+        [
+          "saving",
+          6088
+        ]
+      ],
+      "observedMs": {
+        "processStarted": 2,
+        "promptReady": 0,
+        "firstProvider": 1561,
+        "firstThinking": 1561,
+        "ompSession": 238,
+        "firstAnswer": 5555,
+        "agentEnded": 5653,
+        "replyParsed": 5669
+      },
+      "attempts": [],
+      "trial": 1,
+      "revision": "candidate"
+    },
+    {
+      "task": "visual",
+      "coordinatorMs": 1847,
+      "spansMs": {
+        "clientToHost": [
+          4
+        ],
+        "context": [
+          17
+        ]
+      },
+      "verified": true,
+      "snapshots": 11,
+      "phases": [
+        [
+          "starting",
+          28
+        ],
+        [
+          "preparing_images",
+          28
+        ],
+        [
+          "waiting",
+          29
+        ],
+        [
+          "responding",
+          1791
+        ],
+        [
+          "finishing",
+          1828
+        ],
+        [
+          "complete",
+          1846
+        ]
+      ],
+      "observedMs": {
+        "imageReadStart": 0,
+        "imagesReady": 0,
+        "processStarted": 2,
+        "promptReady": 1,
+        "firstAnswer": 1764,
+        "firstProvider": 1764,
+        "ompSession": 241,
+        "agentEnded": 1801,
+        "replyParsed": 1818
+      },
+      "attempts": [],
+      "trial": 1,
+      "revision": "candidate"
+    },
+    {
+      "task": "info",
+      "coordinatorMs": 6111,
+      "spansMs": {},
+      "verified": true,
+      "snapshots": 11,
+      "phases": [
+        [
+          "starting",
+          21
+        ],
+        [
+          "waiting",
+          22
+        ],
+        [
+          "processing",
+          1682
+        ],
+        [
+          "responding",
+          6087
+        ],
+        [
+          "finishing",
+          6091
+        ],
+        [
+          "complete",
+          6111
+        ]
+      ],
+      "observedMs": {},
+      "attempts": [],
+      "trial": 1,
+      "revision": "baseline"
+    },
+    {
+      "task": "edit",
+      "coordinatorMs": 6274,
+      "spansMs": {},
+      "verified": true,
+      "snapshots": 15,
+      "phases": [
+        [
+          "starting",
+          21
+        ],
+        [
+          "waiting",
+          22
+        ],
+        [
+          "processing",
+          1606
+        ],
+        [
+          "responding",
+          5824
+        ],
+        [
+          "receiving_edit",
+          5824
+        ],
+        [
+          "finishing",
+          5849
+        ],
+        [
+          "complete",
+          5877
+        ],
+        [
+          "validating",
+          5878
+        ]
+      ],
+      "observedMs": {},
+      "attempts": [],
+      "trial": 1,
+      "revision": "baseline"
+    },
+    {
+      "task": "visual",
+      "coordinatorMs": 2098,
+      "spansMs": {},
+      "verified": true,
+      "snapshots": 10,
+      "phases": [
+        [
+          "starting",
+          27
+        ],
+        [
+          "waiting",
+          28
+        ],
+        [
+          "responding",
+          2064
+        ],
+        [
+          "finishing",
+          2080
+        ],
+        [
+          "complete",
+          2097
+        ]
+      ],
+      "observedMs": {},
+      "attempts": [],
+      "trial": 1,
+      "revision": "baseline"
+    }
+  ],
+  "mediansMs": {
+    "baseline": {
+      "info": {
+        "coordinator": 2032,
+        "direct": 5191
+      },
+      "edit": {
+        "coordinator": 6570,
+        "direct": 3465
+      },
+      "visual": {
+        "coordinator": 1989,
+        "direct": 2099
+      }
+    },
+    "candidate": {
+      "info": {
+        "coordinator": 2105,
+        "direct": 4401
+      },
+      "edit": {
+        "coordinator": 8176,
+        "direct": 7542
+      },
+      "visual": {
+        "coordinator": 2065,
+        "direct": 1863
+      }
+    }
+  },
+  "nativeCI": "https://github.com/mattatgit/Centaur/actions/runs/46318857362",
+  "nativeGTK": {
+    "aarch64-linux": {
+      "hostTiming": {
+        "sceneReadyMs": 1,
+        "ackFrameMs": 19,
+        "renderAndEncodeMs": 26,
+        "dispatchMs": 46,
+        "hostEchoMs": 63
+      },
+      "guestTiming": {
+        "sceneReadyMs": 1,
+        "ackFrameMs": 18,
+        "renderAndEncodeMs": 26,
+        "dispatchMs": 44,
+        "hostEchoMs": 78
+      },
+      "previewTiming": {
+        "revision": 4,
+        "readyObservedMs": 433
+      },
+      "diagnosticCode": "agent_process_exit",
+      "sourceUnchanged": true,
+      "copiedDetails": true,
+      "checksPassed": [
+        "embedded-square-and-rounded-window-silhouettes-on-white-at-two-zooms",
+        "native-decorated-close-button-geometry-pointer-states-and-window-management",
+        "figma-projects-empty-state-layout-artwork-and-compact-width",
+        "pass2-settings-no-initial-or-noop-success-pending-errors-acknowledged-save-ten-second-reset-and-fade",
+        "figma-connected-disconnected-row-and-action-hover-pixels-stable-layout-keyboard-focus-no-tooltips",
+        "native-avatar-chooser-original-bytes-private-persistence-and-saved-status",
+        "settings-live-catalog-selection-and-confirmed-persistence",
+        "numeric-settings-autosave-without-enter-and-concurrent-values-preserved",
+        "native-project-create-and-embedded-gtk-app",
+        "v2-left-chat-canvas-toolbar-original-assets-and-integrated-native-chrome",
+        "unredeemed-project-invitation-does-not-show-owner-avatar",
+        "two-independent-profiles-invite-join-and-attributed-chat",
+        "comment-original-ink-when-idle-white-on-blue-when-selected",
+        "build-mode-keeps-chat-visible-and-drawing-undo-synchronise",
+        "cross-app-draw-and-temporary-connected-comment-at-six-zooms-with-placement-focus-send-sync-and-undo",
+        "guest-agent-request-native-validation-and-live-update-without-approval-or-duplicates",
+        "canvas-image-attached-from-guest-includes-outside-ink-without-chat-or-controls",
+        "invalid-css-leaves-current-source-and-both-previews-intact",
+        "only-genuine-conflict-waits-for-both-affected-authors",
+        "exact-history-restore-propagates-to-both-profiles",
+        "pass2-chat-scrollbar-input-only-reveal-inactivity-hide-native-hold-and-stable-width",
+        "inline-chronological-stable-progress-observed-events-no-clutter-natural-scroll-and-reader-position",
+        "failure-resolves-inline-activity-and-public-correlated-diagnostics-copy-without-provider-secrets",
+        "active-agent-card-visible-native-animation-and-contextual-import-controls",
+        "stop-cancels-current-request-preserves-work-and-allows-immediate-next-prompt",
+        "workspaces-slide-in-both-directions-with-live-host-and-guest-app-chat-and-viewport",
+        "mode-indicator-two-directions-rapid-toggles-keyboard-and-figma-geometry",
+        "actual-host-and-connected-guest-avatars-hover-only-with-unobstructed-project-menu",
+        "pass2-cached-project-screenshot-24px-padding-and-original-aspect-ratio",
+        "pass2-project-hover-elevation-without-text-fill-or-layout-change",
+        "pass2-sidebar-avatar-no-block-hover-click-and-native-keyboard-focus",
+        "unshared-project-hover-never-displays-collaborators",
+        "responsive-project-grid-original-menu-rename-and-cancelled-delete",
+        "sharing-host-and-guest-roles-switch-with-projects-and-live-hover-rosters-follow-membership",
+        "host-scoped-stop-sharing-confirmation-and-cancellation-preserve-app-and-other-share",
+        "online-guest-creates-a-runnable-independent-app-and-offline-guest-can-decline-after-restart",
+        "completed-conflict-followed-by-independent-guest-and-host-edits",
+        "reopened-guest-draft-enables-on-verified-reconnect-without-a-host-message",
+        "ordinary-chat-png-jpeg-and-mpo-provider-bytes-recalled-across-both-participants",
+        "host-and-guest-recall-uploaded-image-and-build-after-figma-failure",
+        "editable-same-name-profiles-preserve-distinct-authorship-through-repeated-rejoins",
+        "used-invitation-dismissal-and-successful-retry",
+        "draft-pointers-use-the-assigned-colour",
+        "remote-original-sized-and-alpha-avatars-update-and-survive-reconnect-and-rejoin",
+        "optimistic-strokes-render-continuously-on-both-profiles-and-keep-participant-colours",
+        "human-message-pointer-tracks-scroll-and-zoom-and-clears-on-the-other-participants-reply",
+        "inline-conflict-vote-survives-reconnect-closes-on-stalemate-and-applies-a-new-unanimous-choice-once",
+        "figma-import-modal-and-credential-url-validation",
+        "local-managed-copy-name-persistence-no-starter-and-explicit-native-run",
+        "source-inspection-contextual-project-menu-opens-exact-managed-copy-and-stays-out-of-chat",
+        "controlled-source-inspection-after-preview-without-restarting-app",
+        "unsupported-source-preserved-normal-chat-clarification-css-js-output-and-versioned-edits-with-inspection",
+        "public-github-history-optional-prompt-and-private-locator-not-published",
+        "landline-linux-nix-url-preselection-verified-commit-and-linux-agent-context",
+        "pass2-create-prompt-real-agent-queue-canvas-state-native-completion-cancel-failure-retry",
+        "pass2-import-canvas-state-acquisition-failure-retry-question-and-explicit-native-run",
+        "pass2-successful-imported-agent-edit-no-stray-composer-source-actions-menu-management-retained",
+        "clean-frontend-child-and-test-host-shutdown"
+      ]
+    },
+    "x86_64-linux": {
+      "hostTiming": {
+        "sceneReadyMs": 1,
+        "ackFrameMs": 19,
+        "renderAndEncodeMs": 28,
+        "dispatchMs": 47,
+        "hostEchoMs": 105
+      },
+      "guestTiming": {
+        "sceneReadyMs": 1,
+        "ackFrameMs": 17,
+        "renderAndEncodeMs": 27,
+        "dispatchMs": 45,
+        "hostEchoMs": 99
+      },
+      "previewTiming": {
+        "revision": 4,
+        "readyObservedMs": 561
+      },
+      "diagnosticCode": "agent_process_exit",
+      "sourceUnchanged": true,
+      "copiedDetails": true,
+      "checksPassed": [
+        "embedded-square-and-rounded-window-silhouettes-on-white-at-two-zooms",
+        "native-decorated-close-button-geometry-pointer-states-and-window-management",
+        "figma-projects-empty-state-layout-artwork-and-compact-width",
+        "pass2-settings-no-initial-or-noop-success-pending-errors-acknowledged-save-ten-second-reset-and-fade",
+        "figma-connected-disconnected-row-and-action-hover-pixels-stable-layout-keyboard-focus-no-tooltips",
+        "native-avatar-chooser-original-bytes-private-persistence-and-saved-status",
+        "settings-live-catalog-selection-and-confirmed-persistence",
+        "numeric-settings-autosave-without-enter-and-concurrent-values-preserved",
+        "native-project-create-and-embedded-gtk-app",
+        "v2-left-chat-canvas-toolbar-original-assets-and-integrated-native-chrome",
+        "unredeemed-project-invitation-does-not-show-owner-avatar",
+        "two-independent-profiles-invite-join-and-attributed-chat",
+        "comment-original-ink-when-idle-white-on-blue-when-selected",
+        "build-mode-keeps-chat-visible-and-drawing-undo-synchronise",
+        "cross-app-draw-and-temporary-connected-comment-at-six-zooms-with-placement-focus-send-sync-and-undo",
+        "guest-agent-request-native-validation-and-live-update-without-approval-or-duplicates",
+        "canvas-image-attached-from-guest-includes-outside-ink-without-chat-or-controls",
+        "invalid-css-leaves-current-source-and-both-previews-intact",
+        "only-genuine-conflict-waits-for-both-affected-authors",
+        "exact-history-restore-propagates-to-both-profiles",
+        "pass2-chat-scrollbar-input-only-reveal-inactivity-hide-native-hold-and-stable-width",
+        "inline-chronological-stable-progress-observed-events-no-clutter-natural-scroll-and-reader-position",
+        "failure-resolves-inline-activity-and-public-correlated-diagnostics-copy-without-provider-secrets",
+        "active-agent-card-visible-native-animation-and-contextual-import-controls",
+        "stop-cancels-current-request-preserves-work-and-allows-immediate-next-prompt",
+        "workspaces-slide-in-both-directions-with-live-host-and-guest-app-chat-and-viewport",
+        "mode-indicator-two-directions-rapid-toggles-keyboard-and-figma-geometry",
+        "actual-host-and-connected-guest-avatars-hover-only-with-unobstructed-project-menu",
+        "pass2-cached-project-screenshot-24px-padding-and-original-aspect-ratio",
+        "pass2-project-hover-elevation-without-text-fill-or-layout-change",
+        "pass2-sidebar-avatar-no-block-hover-click-and-native-keyboard-focus",
+        "unshared-project-hover-never-displays-collaborators",
+        "responsive-project-grid-original-menu-rename-and-cancelled-delete",
+        "sharing-host-and-guest-roles-switch-with-projects-and-live-hover-rosters-follow-membership",
+        "host-scoped-stop-sharing-confirmation-and-cancellation-preserve-app-and-other-share",
+        "online-guest-creates-a-runnable-independent-app-and-offline-guest-can-decline-after-restart",
+        "completed-conflict-followed-by-independent-guest-and-host-edits",
+        "reopened-guest-draft-enables-on-verified-reconnect-without-a-host-message",
+        "ordinary-chat-png-jpeg-and-mpo-provider-bytes-recalled-across-both-participants",
+        "host-and-guest-recall-uploaded-image-and-build-after-figma-failure",
+        "editable-same-name-profiles-preserve-distinct-authorship-through-repeated-rejoins",
+        "used-invitation-dismissal-and-successful-retry",
+        "draft-pointers-use-the-assigned-colour",
+        "remote-original-sized-and-alpha-avatars-update-and-survive-reconnect-and-rejoin",
+        "optimistic-strokes-render-continuously-on-both-profiles-and-keep-participant-colours",
+        "human-message-pointer-tracks-scroll-and-zoom-and-clears-on-the-other-participants-reply",
+        "inline-conflict-vote-survives-reconnect-closes-on-stalemate-and-applies-a-new-unanimous-choice-once",
+        "figma-import-modal-and-credential-url-validation",
+        "local-managed-copy-name-persistence-no-starter-and-explicit-native-run",
+        "source-inspection-contextual-project-menu-opens-exact-managed-copy-and-stays-out-of-chat",
+        "controlled-source-inspection-after-preview-without-restarting-app",
+        "unsupported-source-preserved-normal-chat-clarification-css-js-output-and-versioned-edits-with-inspection",
+        "public-github-history-optional-prompt-and-private-locator-not-published",
+        "landline-linux-nix-url-preselection-verified-commit-and-linux-agent-context",
+        "pass2-create-prompt-real-agent-queue-canvas-state-native-completion-cancel-failure-retry",
+        "pass2-import-canvas-state-acquisition-failure-retry-question-and-explicit-native-run",
+        "pass2-successful-imported-agent-edit-no-stray-composer-source-actions-menu-management-retained",
+        "clean-frontend-child-and-test-host-shutdown"
+      ]
+    }
+  },
+  "coverage": {
+    "linux": "Both GitHub native architectures passed all three core/network/Iroh suites and the two-profile GTK integration. Linux Python suites discovered 112 tests per runner, three skipped. These were Nix builds on Linux CI.",
+    "ownerDevices": "The UTM and Framework sessions were not exercised. The UTM VM was returned to its original stopped state.",
+    "macOS": "The 350 ms subprocess timeout fixture intermittently missed its first stream update on both revisions. Of four isolated comparison rounds, this occurred twice on the accepted baseline and once on the candidate. The macOS Python run also encountered a Linux /proc dependency and a short-deadline Git fixture.",
+    "figma": "Private Figma behavior and permissions were covered by the existing controlled reader regression. Live Figma service latency was not sampled."
+  }
+}
