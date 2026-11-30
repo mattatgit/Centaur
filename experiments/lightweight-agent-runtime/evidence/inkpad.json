@@ -1,0 +1,2553 @@
+{
+  "coreRegression": {
+    "failed": 0,
+    "passed": 20,
+    "skipped": 0
+  },
+  "designFixture": [
+    {
+      "client": "omp",
+      "elapsedMs": 1377,
+      "figmaReady": true,
+      "readerRequests": 1,
+      "source": "scripted",
+      "verified": true
+    },
+    {
+      "client": "pi",
+      "elapsedMs": 716,
+      "figmaReady": true,
+      "readerRequests": 1,
+      "source": "scripted",
+      "verified": true
+    },
+    {
+      "client": "adapter",
+      "elapsedMs": 461,
+      "figmaReady": true,
+      "readerRequests": 1,
+      "source": "scripted",
+      "verified": true
+    }
+  ],
+  "designLocalModel": [
+    {
+      "client": "omp",
+      "elapsedMs": 90005,
+      "figmaReady": true,
+      "readerRequests": 1,
+      "source": "local-model",
+      "verified": false
+    },
+    {
+      "client": "pi",
+      "elapsedMs": 88899,
+      "figmaReady": true,
+      "readerRequests": 1,
+      "source": "local-model",
+      "verified": false
+    },
+    {
+      "client": "adapter",
+      "elapsedMs": 20336,
+      "figmaReady": true,
+      "readerRequests": 1,
+      "source": "local-model",
+      "verified": false
+    }
+  ],
+  "pairedLocalModel": [
+    {
+      "client": "omp",
+      "endToEndMs": 15953,
+      "phases": [
+        [
+          "starting",
+          21
+        ],
+        [
+          "waiting",
+          22
+        ],
+        [
+          "responding",
+          11591
+        ],
+        [
+          "finishing",
+          15117
+        ],
+        [
+          "complete",
+          15140
+        ],
+        [
+          "validating",
+          15140
+        ]
+      ],
+      "revision": 1,
+      "task": "info",
+      "timings": [
+        [
+          "bridgeReceived",
+          258636874
+        ],
+        [
+          "bridgeDispatched",
+          258636874
+        ],
+        [
+          "hostReceived",
+          258636874
+        ],
+        [
+          "contextStart",
+          258636876
+        ],
+        [
+          "contextReady",
+          258636892
+        ],
+        [
+          "validationStart",
+          258652012
+        ],
+        [
+          "validationEnd",
+          258652824
+        ],
+        [
+          "validationSettled",
+          258652825
+        ]
+      ],
+      "trial": 1,
+      "unchanged": true,
+      "verified": true
+    },
+    {
+      "client": "adapter",
+      "endToEndMs": 7972,
+      "phases": [
+        [
+          "starting",
+          21
+        ],
+        [
+          "waiting",
+          21
+        ],
+        [
+          "responding",
+          7468
+        ],
+        [
+          "finishing",
+          7959
+        ],
+        [
+          "complete",
+          7971
+        ]
+      ],
+      "revision": 1,
+      "task": "info",
+      "timings": [
+        [
+          "bridgeReceived",
+          258653235
+        ],
+        [
+          "bridgeDispatched",
+          258653235
+        ],
+        [
+          "hostReceived",
+          258653235
+        ],
+        [
+          "contextStart",
+          258653237
+        ],
+        [
+          "contextReady",
+          258653253
+        ]
+      ],
+      "trial": 1,
+      "unchanged": true,
+      "verified": true
+    },
+    {
+      "client": "pi",
+      "endToEndMs": 11058,
+      "phases": [
+        [
+          "starting",
+          20
+        ],
+        [
+          "waiting",
+          21
+        ],
+        [
+          "responding",
+          8423
+        ],
+        [
+          "finishing",
+          10592
+        ],
+        [
+          "complete",
+          10597
+        ],
+        [
+          "validating",
+          10597
+        ]
+      ],
+      "revision": 1,
+      "task": "info",
+      "timings": [
+        [
+          "bridgeReceived",
+          258661591
+        ],
+        [
+          "bridgeDispatched",
+          258661592
+        ],
+        [
+          "hostReceived",
+          258661592
+        ],
+        [
+          "contextStart",
+          258661593
+        ],
+        [
+          "contextReady",
+          258661610
+        ],
+        [
+          "validationStart",
+          258672187
+        ],
+        [
+          "validationEnd",
+          258672648
+        ],
+        [
+          "validationSettled",
+          258672648
+        ]
+      ],
+      "trial": 1,
+      "unchanged": true,
+      "verified": true
+    },
+    {
+      "client": "omp",
+      "endToEndMs": 14165,
+      "phases": [
+        [
+          "starting",
+          20
+        ],
+        [
+          "waiting",
+          21
+        ],
+        [
+          "responding",
+          10729
+        ],
+        [
+          "finishing",
+          13789
+        ],
+        [
+          "complete",
+          13815
+        ],
+        [
+          "validating",
+          13815
+        ]
+      ],
+      "revision": 1,
+      "task": "edit",
+      "timings": [
+        [
+          "bridgeReceived",
+          258672989
+        ],
+        [
+          "bridgeDispatched",
+          258672990
+        ],
+        [
+          "hostReceived",
+          258672990
+        ],
+        [
+          "contextStart",
+          258672991
+        ],
+        [
+          "contextReady",
+          258673007
+        ],
+        [
+          "validationStart",
+          258686803
+        ],
+        [
+          "validationEnd",
+          258687152
+        ],
+        [
+          "validationSettled",
+          258687153
+        ]
+      ],
+      "trial": 1,
+      "unchanged": true,
+      "verified": false
+    },
+    {
+      "client": "adapter",
+      "endToEndMs": 20705,
+      "phases": [
+        [
+          "starting",
+          20
+        ],
+        [
+          "waiting",
+          20
+        ],
+        [
+          "responding",
+          7616
+        ],
+        [
+          "failed",
+          20704
+        ]
+      ],
+      "revision": 1,
+      "task": "edit",
+      "timings": [
+        [
+          "bridgeReceived",
+          258687499
+        ],
+        [
+          "bridgeDispatched",
+          258687499
+        ],
+        [
+          "hostReceived",
+          258687499
+        ],
+        [
+          "contextStart",
+          258687500
+        ],
+        [
+          "contextReady",
+          258687517
+        ]
+      ],
+      "trial": 1,
+      "unchanged": true,
+      "verified": false
+    },
+    {
+      "client": "pi",
+      "endToEndMs": 88177,
+      "phases": [
+        [
+          "starting",
+          21
+        ],
+        [
+          "waiting",
+          22
+        ],
+        [
+          "responding",
+          8285
+        ],
+        [
+          "finishing",
+          87755
+        ],
+        [
+          "complete",
+          87762
+        ],
+        [
+          "validating",
+          87763
+        ],
+        [
+          "saving",
+          88176
+        ]
+      ],
+      "revision": 2,
+      "task": "edit",
+      "timings": [
+        [
+          "bridgeReceived",
+          258708496
+        ],
+        [
+          "bridgeDispatched",
+          258708496
+        ],
+        [
+          "hostReceived",
+          258708496
+        ],
+        [
+          "contextStart",
+          258708497
+        ],
+        [
+          "contextReady",
+          258708514
+        ],
+        [
+          "validationStart",
+          258796255
+        ],
+        [
+          "validationEnd",
+          258796627
+        ],
+        [
+          "saveStart",
+          258796627
+        ],
+        [
+          "validationSettled",
+          258796670
+        ]
+      ],
+      "trial": 1,
+      "unchanged": false,
+      "verified": false
+    },
+    {
+      "client": "omp",
+      "endToEndMs": 180034,
+      "phases": [
+        [
+          "starting",
+          26
+        ],
+        [
+          "preparing_images",
+          26
+        ],
+        [
+          "waiting",
+          27
+        ],
+        [
+          "responding",
+          11995
+        ],
+        [
+          "retrying",
+          127760
+        ],
+        [
+          "finishing",
+          128181
+        ],
+        [
+          "waiting",
+          128182
+        ],
+        [
+          "responding",
+          128517
+        ],
+        [
+          "retrying",
+          130167
+        ],
+        [
+          "finishing",
+          131110
+        ],
+        [
+          "waiting",
+          131111
+        ],
+        [
+          "responding",
+          131401
+        ],
+        [
+          "retrying",
+          133012
+        ],
+        [
+          "finishing",
+          134958
+        ],
+        [
+          "waiting",
+          134958
+        ],
+        [
+          "responding",
+          135302
+        ],
+        [
+          "retrying",
+          136881
+        ],
+        [
+          "finishing",
+          140430
+        ],
+        [
+          "waiting",
+          140431
+        ],
+        [
+          "responding",
+          140770
+        ],
+        [
+          "retrying",
+          143450
+        ],
+        [
+          "finishing",
+          150198
+        ],
+        [
+          "waiting",
+          150198
+        ],
+        [
+          "responding",
+          150540
+        ],
+        [
+          "retrying",
+          155385
+        ],
+        [
+          "finishing",
+          162332
+        ],
+        [
+          "waiting",
+          162333
+        ],
+        [
+          "responding",
+          162675
+        ],
+        [
+          "retrying",
+          167080
+        ],
+        [
+          "finishing",
+          173493
+        ],
+        [
+          "waiting",
+          173494
+        ],
+        [
+          "responding",
+          173843
+        ],
+        [
+          "retrying",
+          178333
+        ],
+        [
+          "failed",
+          180034
+        ]
+      ],
+      "revision": 1,
+      "task": "visual",
+      "timings": [
+        [
+          "bridgeReceived",
+          258797019
+        ],
+        [
+          "bridgeDispatched",
+          258797022
+        ],
+        [
+          "hostReceived",
+          258797022
+        ],
+        [
+          "contextStart",
+          258797026
+        ],
+        [
+          "contextReady",
+          258797042
+        ]
+      ],
+      "trial": 1,
+      "unchanged": true,
+      "verified": false
+    },
+    {
+      "client": "adapter",
+      "endToEndMs": 9461,
+      "phases": [
+        [
+          "starting",
+          26
+        ],
+        [
+          "preparing_images",
+          26
+        ],
+        [
+          "waiting",
+          27
+        ],
+        [
+          "responding",
+          7746
+        ],
+        [
+          "finishing",
+          8977
+        ],
+        [
+          "complete",
+          8994
+        ],
+        [
+          "validating",
+          8994
+        ]
+      ],
+      "revision": 1,
+      "task": "visual",
+      "timings": [
+        [
+          "bridgeReceived",
+          258977400
+        ],
+        [
+          "bridgeDispatched",
+          258977404
+        ],
+        [
+          "hostReceived",
+          258977404
+        ],
+        [
+          "contextStart",
+          258977407
+        ],
+        [
+          "contextReady",
+          258977424
+        ],
+        [
+          "validationStart",
+          258986392
+        ],
+        [
+          "validationEnd",
+          258986859
+        ],
+        [
+          "validationSettled",
+          258986860
+        ]
+      ],
+      "trial": 1,
+      "unchanged": true,
+      "verified": false
+    },
+    {
+      "client": "pi",
+      "endToEndMs": 9973,
+      "phases": [
+        [
+          "starting",
+          26
+        ],
+        [
+          "preparing_images",
+          26
+        ],
+        [
+          "waiting",
+          27
+        ],
+        [
+          "responding",
+          8686
+        ],
+        [
+          "finishing",
+          9617
+        ],
+        [
+          "complete",
+          9622
+        ],
+        [
+          "validating",
+          9622
+        ]
+      ],
+      "revision": 1,
+      "task": "visual",
+      "timings": [
+        [
+          "bridgeReceived",
+          258987212
+        ],
+        [
+          "bridgeDispatched",
+          258987215
+        ],
+        [
+          "hostReceived",
+          258987215
+        ],
+        [
+          "contextStart",
+          258987219
+        ],
+        [
+          "contextReady",
+          258987235
+        ],
+        [
+          "validationStart",
+          258996832
+        ],
+        [
+          "validationEnd",
+          258997183
+        ],
+        [
+          "validationSettled",
+          258997184
+        ]
+      ],
+      "trial": 1,
+      "unchanged": true,
+      "verified": true
+    },
+    {
+      "client": "omp",
+      "endToEndMs": 13834,
+      "phases": [
+        [
+          "starting",
+          21
+        ],
+        [
+          "waiting",
+          21
+        ],
+        [
+          "responding",
+          11505
+        ],
+        [
+          "finishing",
+          13183
+        ],
+        [
+          "complete",
+          13212
+        ],
+        [
+          "validating",
+          13212
+        ]
+      ],
+      "revision": 1,
+      "task": "style",
+      "timings": [
+        [
+          "bridgeReceived",
+          258997542
+        ],
+        [
+          "bridgeDispatched",
+          258997542
+        ],
+        [
+          "hostReceived",
+          258997542
+        ],
+        [
+          "contextStart",
+          258997543
+        ],
+        [
+          "contextReady",
+          258997560
+        ],
+        [
+          "validationStart",
+          259010750
+        ],
+        [
+          "validationEnd",
+          259011373
+        ],
+        [
+          "validationSettled",
+          259011374
+        ]
+      ],
+      "trial": 1,
+      "unchanged": true,
+      "verified": false
+    },
+    {
+      "client": "adapter",
+      "endToEndMs": 10214,
+      "phases": [
+        [
+          "starting",
+          26
+        ],
+        [
+          "waiting",
+          27
+        ],
+        [
+          "responding",
+          8220
+        ],
+        [
+          "finishing",
+          9846
+        ],
+        [
+          "complete",
+          9862
+        ],
+        [
+          "validating",
+          9863
+        ]
+      ],
+      "revision": 1,
+      "task": "style",
+      "timings": [
+        [
+          "bridgeReceived",
+          259011754
+        ],
+        [
+          "bridgeDispatched",
+          259011755
+        ],
+        [
+          "hostReceived",
+          259011755
+        ],
+        [
+          "contextStart",
+          259011756
+        ],
+        [
+          "contextReady",
+          259011778
+        ],
+        [
+          "validationStart",
+          259021615
+        ],
+        [
+          "validationEnd",
+          259021967
+        ],
+        [
+          "validationSettled",
+          259021967
+        ]
+      ],
+      "trial": 1,
+      "unchanged": true,
+      "verified": false
+    },
+    {
+      "client": "pi",
+      "endToEndMs": 10138,
+      "phases": [
+        [
+          "starting",
+          20
+        ],
+        [
+          "waiting",
+          21
+        ],
+        [
+          "responding",
+          8305
+        ],
+        [
+          "finishing",
+          9781
+        ],
+        [
+          "complete",
+          9786
+        ],
+        [
+          "validating",
+          9786
+        ]
+      ],
+      "revision": 1,
+      "task": "style",
+      "timings": [
+        [
+          "bridgeReceived",
+          259022316
+        ],
+        [
+          "bridgeDispatched",
+          259022316
+        ],
+        [
+          "hostReceived",
+          259022316
+        ],
+        [
+          "contextStart",
+          259022318
+        ],
+        [
+          "contextReady",
+          259022334
+        ],
+        [
+          "validationStart",
+          259032100
+        ],
+        [
+          "validationEnd",
+          259032452
+        ],
+        [
+          "validationSettled",
+          259032453
+        ]
+      ],
+      "trial": 1,
+      "unchanged": true,
+      "verified": false
+    },
+    {
+      "client": "pi",
+      "endToEndMs": 10120,
+      "phases": [
+        [
+          "starting",
+          20
+        ],
+        [
+          "waiting",
+          21
+        ],
+        [
+          "responding",
+          8013
+        ],
+        [
+          "finishing",
+          9764
+        ],
+        [
+          "complete",
+          9768
+        ],
+        [
+          "validating",
+          9768
+        ]
+      ],
+      "revision": 1,
+      "task": "info",
+      "timings": [
+        [
+          "bridgeReceived",
+          259032786
+        ],
+        [
+          "bridgeDispatched",
+          259032786
+        ],
+        [
+          "hostReceived",
+          259032786
+        ],
+        [
+          "contextStart",
+          259032787
+        ],
+        [
+          "contextReady",
+          259032804
+        ],
+        [
+          "validationStart",
+          259042552
+        ],
+        [
+          "validationEnd",
+          259042903
+        ],
+        [
+          "validationSettled",
+          259042904
+        ]
+      ],
+      "trial": 2,
+      "unchanged": true,
+      "verified": true
+    },
+    {
+      "client": "adapter",
+      "endToEndMs": 8014,
+      "phases": [
+        [
+          "starting",
+          20
+        ],
+        [
+          "waiting",
+          21
+        ],
+        [
+          "responding",
+          7512
+        ],
+        [
+          "finishing",
+          8001
+        ],
+        [
+          "complete",
+          8013
+        ]
+      ],
+      "revision": 1,
+      "task": "info",
+      "timings": [
+        [
+          "bridgeReceived",
+          259043255
+        ],
+        [
+          "bridgeDispatched",
+          259043255
+        ],
+        [
+          "hostReceived",
+          259043255
+        ],
+        [
+          "contextStart",
+          259043256
+        ],
+        [
+          "contextReady",
+          259043272
+        ]
+      ],
+      "trial": 2,
+      "unchanged": true,
+      "verified": true
+    },
+    {
+      "client": "omp",
+      "endToEndMs": 126248,
+      "phases": [
+        [
+          "starting",
+          20
+        ],
+        [
+          "waiting",
+          21
+        ],
+        [
+          "responding",
+          10576
+        ],
+        [
+          "retrying",
+          125142
+        ],
+        [
+          "finishing",
+          125636
+        ],
+        [
+          "waiting",
+          125636
+        ],
+        [
+          "responding",
+          125888
+        ],
+        [
+          "waiting",
+          126211
+        ],
+        [
+          "finishing",
+          126218
+        ],
+        [
+          "complete",
+          126247
+        ]
+      ],
+      "revision": 1,
+      "task": "info",
+      "timings": [
+        [
+          "bridgeReceived",
+          259051611
+        ],
+        [
+          "bridgeDispatched",
+          259051611
+        ],
+        [
+          "hostReceived",
+          259051611
+        ],
+        [
+          "contextStart",
+          259051613
+        ],
+        [
+          "contextReady",
+          259051629
+        ]
+      ],
+      "trial": 2,
+      "unchanged": true,
+      "verified": false
+    },
+    {
+      "client": "pi",
+      "endToEndMs": 88167,
+      "phases": [
+        [
+          "starting",
+          20
+        ],
+        [
+          "waiting",
+          21
+        ],
+        [
+          "responding",
+          8237
+        ],
+        [
+          "finishing",
+          87736
+        ],
+        [
+          "complete",
+          87742
+        ],
+        [
+          "validating",
+          87743
+        ],
+        [
+          "saving",
+          88166
+        ]
+      ],
+      "revision": 2,
+      "task": "edit",
+      "timings": [
+        [
+          "bridgeReceived",
+          259178193
+        ],
+        [
+          "bridgeDispatched",
+          259178193
+        ],
+        [
+          "hostReceived",
+          259178193
+        ],
+        [
+          "contextStart",
+          259178195
+        ],
+        [
+          "contextReady",
+          259178211
+        ],
+        [
+          "validationStart",
+          259265932
+        ],
+        [
+          "validationEnd",
+          259266316
+        ],
+        [
+          "saveStart",
+          259266316
+        ],
+        [
+          "validationSettled",
+          259266358
+        ]
+      ],
+      "trial": 2,
+      "unchanged": false,
+      "verified": false
+    },
+    {
+      "client": "adapter",
+      "endToEndMs": 20880,
+      "phases": [
+        [
+          "starting",
+          20
+        ],
+        [
+          "waiting",
+          20
+        ],
+        [
+          "responding",
+          7755
+        ],
+        [
+          "failed",
+          20879
+        ]
+      ],
+      "revision": 1,
+      "task": "edit",
+      "timings": [
+        [
+          "bridgeReceived",
+          259266712
+        ],
+        [
+          "bridgeDispatched",
+          259266712
+        ],
+        [
+          "hostReceived",
+          259266712
+        ],
+        [
+          "contextStart",
+          259266714
+        ],
+        [
+          "contextReady",
+          259266730
+        ]
+      ],
+      "trial": 2,
+      "unchanged": true,
+      "verified": false
+    },
+    {
+      "client": "omp",
+      "endToEndMs": 180030,
+      "phases": [
+        [
+          "starting",
+          20
+        ],
+        [
+          "waiting",
+          21
+        ],
+        [
+          "responding",
+          10600
+        ],
+        [
+          "retrying",
+          125210
+        ],
+        [
+          "finishing",
+          125679
+        ],
+        [
+          "waiting",
+          125680
+        ],
+        [
+          "responding",
+          125924
+        ],
+        [
+          "retrying",
+          130735
+        ],
+        [
+          "finishing",
+          131679
+        ],
+        [
+          "waiting",
+          131680
+        ],
+        [
+          "responding",
+          131923
+        ],
+        [
+          "retrying",
+          136856
+        ],
+        [
+          "finishing",
+          138526
+        ],
+        [
+          "waiting",
+          138527
+        ],
+        [
+          "responding",
+          138826
+        ],
+        [
+          "retrying",
+          143053
+        ],
+        [
+          "finishing",
+          146919
+        ],
+        [
+          "waiting",
+          146919
+        ],
+        [
+          "responding",
+          147212
+        ],
+        [
+          "retrying",
+          152796
+        ],
+        [
+          "finishing",
+          159252
+        ],
+        [
+          "waiting",
+          159253
+        ],
+        [
+          "responding",
+          159560
+        ],
+        [
+          "retrying",
+          165306
+        ],
+        [
+          "finishing",
+          171954
+        ],
+        [
+          "waiting",
+          171955
+        ],
+        [
+          "responding",
+          172246
+        ],
+        [
+          "retrying",
+          177079
+        ],
+        [
+          "failed",
+          180028
+        ]
+      ],
+      "revision": 1,
+      "task": "edit",
+      "timings": [
+        [
+          "bridgeReceived",
+          259287944
+        ],
+        [
+          "bridgeDispatched",
+          259287944
+        ],
+        [
+          "hostReceived",
+          259287944
+        ],
+        [
+          "contextStart",
+          259287945
+        ],
+        [
+          "contextReady",
+          259287962
+        ]
+      ],
+      "trial": 2,
+      "unchanged": true,
+      "verified": false
+    },
+    {
+      "client": "pi",
+      "endToEndMs": 240033,
+      "phases": [
+        [
+          "starting",
+          29
+        ],
+        [
+          "preparing_images",
+          29
+        ],
+        [
+          "waiting",
+          30
+        ],
+        [
+          "responding",
+          8745
+        ],
+        [
+          "finishing",
+          117143
+        ],
+        [
+          "failed",
+          117150
+        ],
+        [
+          "correcting",
+          117150
+        ]
+      ],
+      "revision": 1,
+      "task": "visual",
+      "timings": [
+        [
+          "bridgeReceived",
+          259468356
+        ],
+        [
+          "bridgeDispatched",
+          259468361
+        ],
+        [
+          "hostReceived",
+          259468361
+        ],
+        [
+          "contextStart",
+          259468365
+        ],
+        [
+          "contextReady",
+          259468382
+        ],
+        [
+          "correctionStart",
+          259585502
+        ],
+        [
+          "correctionStart",
+          259701705
+        ]
+      ],
+      "trial": 2,
+      "unchanged": true,
+      "verified": false
+    },
+    {
+      "client": "adapter",
+      "endToEndMs": 10398,
+      "phases": [
+        [
+          "starting",
+          27
+        ],
+        [
+          "preparing_images",
+          27
+        ],
+        [
+          "waiting",
+          28
+        ],
+        [
+          "responding",
+          8686
+        ],
+        [
+          "finishing",
+          9917
+        ],
+        [
+          "complete",
+          9933
+        ],
+        [
+          "validating",
+          9933
+        ]
+      ],
+      "revision": 1,
+      "task": "visual",
+      "timings": [
+        [
+          "bridgeReceived",
+          259708736
+        ],
+        [
+          "bridgeDispatched",
+          259708739
+        ],
+        [
+          "hostReceived",
+          259708740
+        ],
+        [
+          "contextStart",
+          259708743
+        ],
+        [
+          "contextReady",
+          259708760
+        ],
+        [
+          "validationStart",
+          259718667
+        ],
+        [
+          "validationEnd",
+          259719131
+        ],
+        [
+          "validationSettled",
+          259719132
+        ]
+      ],
+      "trial": 2,
+      "unchanged": true,
+      "verified": false
+    },
+    {
+      "client": "omp",
+      "endToEndMs": 180034,
+      "phases": [
+        [
+          "starting",
+          26
+        ],
+        [
+          "preparing_images",
+          26
+        ],
+        [
+          "waiting",
+          27
+        ],
+        [
+          "responding",
+          11256
+        ],
+        [
+          "retrying",
+          126395
+        ],
+        [
+          "finishing",
+          126888
+        ],
+        [
+          "waiting",
+          126888
+        ],
+        [
+          "responding",
+          127187
+        ],
+        [
+          "retrying",
+          128839
+        ],
+        [
+          "finishing",
+          129614
+        ],
+        [
+          "waiting",
+          129614
+        ],
+        [
+          "responding",
+          129906
+        ],
+        [
+          "retrying",
+          131704
+        ],
+        [
+          "finishing",
+          133277
+        ],
+        [
+          "waiting",
+          133278
+        ],
+        [
+          "responding",
+          133623
+        ],
+        [
+          "retrying",
+          137272
+        ],
+        [
+          "finishing",
+          140597
+        ],
+        [
+          "waiting",
+          140598
+        ],
+        [
+          "responding",
+          140940
+        ],
+        [
+          "retrying",
+          142810
+        ],
+        [
+          "finishing",
+          149792
+        ],
+        [
+          "waiting",
+          149793
+        ],
+        [
+          "responding",
+          150125
+        ],
+        [
+          "retrying",
+          155107
+        ],
+        [
+          "finishing",
+          161538
+        ],
+        [
+          "waiting",
+          161539
+        ],
+        [
+          "responding",
+          161878
+        ],
+        [
+          "retrying",
+          163418
+        ],
+        [
+          "finishing",
+          169597
+        ],
+        [
+          "waiting",
+          169597
+        ],
+        [
+          "responding",
+          169945
+        ],
+        [
+          "retrying",
+          173561
+        ],
+        [
+          "failed",
+          180032
+        ]
+      ],
+      "revision": 1,
+      "task": "visual",
+      "timings": [
+        [
+          "bridgeReceived",
+          259719482
+        ],
+        [
+          "bridgeDispatched",
+          259719486
+        ],
+        [
+          "hostReceived",
+          259719486
+        ],
+        [
+          "contextStart",
+          259719489
+        ],
+        [
+          "contextReady",
+          259719506
+        ]
+      ],
+      "trial": 2,
+      "unchanged": true,
+      "verified": false
+    },
+    {
+      "client": "pi",
+      "endToEndMs": 9931,
+      "phases": [
+        [
+          "starting",
+          21
+        ],
+        [
+          "waiting",
+          21
+        ],
+        [
+          "responding",
+          8084
+        ],
+        [
+          "finishing",
+          9573
+        ],
+        [
+          "complete",
+          9577
+        ],
+        [
+          "validating",
+          9577
+        ]
+      ],
+      "revision": 1,
+      "task": "style",
+      "timings": [
+        [
+          "bridgeReceived",
+          259899898
+        ],
+        [
+          "bridgeDispatched",
+          259899898
+        ],
+        [
+          "hostReceived",
+          259899898
+        ],
+        [
+          "contextStart",
+          259899900
+        ],
+        [
+          "contextReady",
+          259899916
+        ],
+        [
+          "validationStart",
+          259909473
+        ],
+        [
+          "validationEnd",
+          259909828
+        ],
+        [
+          "validationSettled",
+          259909828
+        ]
+      ],
+      "trial": 2,
+      "unchanged": true,
+      "verified": false
+    },
+    {
+      "client": "adapter",
+      "endToEndMs": 9855,
+      "phases": [
+        [
+          "starting",
+          20
+        ],
+        [
+          "waiting",
+          21
+        ],
+        [
+          "responding",
+          7590
+        ],
+        [
+          "finishing",
+          9491
+        ],
+        [
+          "complete",
+          9504
+        ],
+        [
+          "validating",
+          9504
+        ]
+      ],
+      "revision": 1,
+      "task": "style",
+      "timings": [
+        [
+          "bridgeReceived",
+          259910175
+        ],
+        [
+          "bridgeDispatched",
+          259910175
+        ],
+        [
+          "hostReceived",
+          259910175
+        ],
+        [
+          "contextStart",
+          259910176
+        ],
+        [
+          "contextReady",
+          259910193
+        ],
+        [
+          "validationStart",
+          259919677
+        ],
+        [
+          "validationEnd",
+          259920028
+        ],
+        [
+          "validationSettled",
+          259920029
+        ]
+      ],
+      "trial": 2,
+      "unchanged": true,
+      "verified": false
+    },
+    {
+      "client": "omp",
+      "endToEndMs": 15178,
+      "phases": [
+        [
+          "starting",
+          19
+        ],
+        [
+          "waiting",
+          20
+        ],
+        [
+          "responding",
+          11079
+        ],
+        [
+          "finishing",
+          14428
+        ],
+        [
+          "complete",
+          14461
+        ],
+        [
+          "validating",
+          14462
+        ]
+      ],
+      "revision": 1,
+      "task": "style",
+      "timings": [
+        [
+          "bridgeReceived",
+          259920378
+        ],
+        [
+          "bridgeDispatched",
+          259920379
+        ],
+        [
+          "hostReceived",
+          259920379
+        ],
+        [
+          "contextStart",
+          259920380
+        ],
+        [
+          "contextReady",
+          259920395
+        ],
+        [
+          "validationStart",
+          259934837
+        ],
+        [
+          "validationEnd",
+          259935554
+        ],
+        [
+          "validationSettled",
+          259935554
+        ]
+      ],
+      "trial": 2,
+      "unchanged": true,
+      "verified": false
+    }
+  ],
+  "savedStateSpotChecks": {
+    "adapter/0-edit": {
+      "fields": [],
+      "files": [],
+      "outcomes": [
+        {
+          "code": "provider_error",
+          "layer": "omp",
+          "phase": "failed",
+          "providerOutcome": "error"
+        }
+      ],
+      "revision": 1
+    },
+    "adapter/0-info": {
+      "fields": [],
+      "files": [],
+      "outcomes": [],
+      "revision": 1
+    },
+    "adapter/0-style": {
+      "fields": [],
+      "files": [],
+      "outcomes": [],
+      "revision": 1
+    },
+    "adapter/0-visual": {
+      "fields": [],
+      "files": [],
+      "outcomes": [],
+      "revision": 1
+    },
+    "adapter/1-edit": {
+      "fields": [],
+      "files": [],
+      "outcomes": [
+        {
+          "code": "provider_error",
+          "layer": "omp",
+          "phase": "failed",
+          "providerOutcome": "error"
+        }
+      ],
+      "revision": 1
+    },
+    "adapter/1-info": {
+      "fields": [],
+      "files": [],
+      "outcomes": [],
+      "revision": 1
+    },
+    "adapter/1-style": {
+      "fields": [],
+      "files": [],
+      "outcomes": [],
+      "revision": 1
+    },
+    "adapter/1-visual": {
+      "fields": [],
+      "files": [],
+      "outcomes": [],
+      "revision": 1
+    },
+    "omp/0-edit": {
+      "fields": [],
+      "files": [],
+      "outcomes": [],
+      "revision": 1
+    },
+    "omp/0-info": {
+      "fields": [],
+      "files": [],
+      "outcomes": [],
+      "revision": 1
+    },
+    "omp/0-style": {
+      "fields": [],
+      "files": [],
+      "outcomes": [],
+      "revision": 1
+    },
+    "omp/0-visual": {
+      "fields": [],
+      "files": [],
+      "outcomes": [
+        {
+          "code": "agent_shutdown_deadline",
+          "layer": "centaur.agent",
+          "phase": "failed",
+          "providerOutcome": "error"
+        }
+      ],
+      "revision": 1
+    },
+    "omp/1-edit": {
+      "fields": [],
+      "files": [],
+      "outcomes": [
+        {
+          "code": "agent_shutdown_deadline",
+          "layer": "centaur.agent",
+          "phase": "failed",
+          "providerOutcome": "error"
+        }
+      ],
+      "revision": 1
+    },
+    "omp/1-info": {
+      "fields": [],
+      "files": [],
+      "outcomes": [],
+      "revision": 1
+    },
+    "omp/1-style": {
+      "fields": [],
+      "files": [],
+      "outcomes": [],
+      "revision": 1
+    },
+    "omp/1-visual": {
+      "fields": [],
+      "files": [],
+      "outcomes": [
+        {
+          "code": "agent_shutdown_deadline",
+          "layer": "centaur.agent",
+          "phase": "failed",
+          "providerOutcome": "error"
+        }
+      ],
+      "revision": 1
+    },
+    "pi/0-edit": {
+      "fields": [
+        "width"
+      ],
+      "files": [
+        "app.py"
+      ],
+      "outcomes": [],
+      "revision": 2
+    },
+    "pi/0-info": {
+      "fields": [],
+      "files": [],
+      "outcomes": [],
+      "revision": 1
+    },
+    "pi/0-style": {
+      "fields": [],
+      "files": [],
+      "outcomes": [],
+      "revision": 1
+    },
+    "pi/0-visual": {
+      "fields": [],
+      "files": [],
+      "outcomes": [],
+      "revision": 1
+    },
+    "pi/1-edit": {
+      "fields": [
+        "width"
+      ],
+      "files": [
+        "app.py"
+      ],
+      "outcomes": [],
+      "revision": 2
+    },
+    "pi/1-info": {
+      "fields": [],
+      "files": [],
+      "outcomes": [],
+      "revision": 1
+    },
+    "pi/1-style": {
+      "fields": [],
+      "files": [],
+      "outcomes": [],
+      "revision": 1
+    },
+    "pi/1-visual": {
+      "fields": [],
+      "files": [],
+      "outcomes": [
+        {
+          "code": "recovery_deadline",
+          "layer": "centaur.coordinator",
+          "phase": "cancelled",
+          "providerOutcome": ""
+        }
+      ],
+      "revision": 1
+    }
+  },
+  "stopLocalModel": [
+    {
+      "client": "omp",
+      "endToEndMs": 12206,
+      "errorCodes": [],
+      "phases": [
+        [
+          "starting",
+          21
+        ],
+        [
+          "waiting",
+          22
+        ],
+        [
+          "responding",
+          12194
+        ]
+      ],
+      "revision": 1,
+      "stopToSettledMs": 12,
+      "task": "cancel",
+      "timings": [
+        [
+          "bridgeReceived",
+          260140796
+        ],
+        [
+          "bridgeDispatched",
+          260140796
+        ],
+        [
+          "hostReceived",
+          260140796
+        ],
+        [
+          "contextStart",
+          260140798
+        ],
+        [
+          "contextReady",
+          260140814
+        ]
+      ],
+      "trial": 1,
+      "unchanged": true,
+      "verified": true
+    },
+    {
+      "client": "adapter",
+      "endToEndMs": 7455,
+      "errorCodes": [],
+      "phases": [
+        [
+          "starting",
+          21
+        ],
+        [
+          "waiting",
+          21
+        ],
+        [
+          "responding",
+          7447
+        ]
+      ],
+      "revision": 1,
+      "stopToSettledMs": 8,
+      "task": "cancel",
+      "timings": [
+        [
+          "bridgeReceived",
+          260153366
+        ],
+        [
+          "bridgeDispatched",
+          260153366
+        ],
+        [
+          "hostReceived",
+          260153366
+        ],
+        [
+          "contextStart",
+          260153368
+        ],
+        [
+          "contextReady",
+          260153384
+        ]
+      ],
+      "trial": 1,
+      "unchanged": true,
+      "verified": true
+    },
+    {
+      "client": "pi",
+      "endToEndMs": 8140,
+      "errorCodes": [],
+      "phases": [
+        [
+          "starting",
+          20
+        ],
+        [
+          "waiting",
+          21
+        ],
+        [
+          "responding",
+          8135
+        ]
+      ],
+      "revision": 1,
+      "stopToSettledMs": 5,
+      "task": "cancel",
+      "timings": [
+        [
+          "bridgeReceived",
+          260161209
+        ],
+        [
+          "bridgeDispatched",
+          260161209
+        ],
+        [
+          "hostReceived",
+          260161209
+        ],
+        [
+          "contextStart",
+          260161210
+        ],
+        [
+          "contextReady",
+          260161226
+        ]
+      ],
+      "trial": 1,
+      "unchanged": true,
+      "verified": true
+    }
+  ],
+  "wrongDigestThenRepair": [
+    {
+      "client": "omp",
+      "endToEndMs": 2569,
+      "phases": [
+        [
+          "starting",
+          25
+        ],
+        [
+          "waiting",
+          25
+        ],
+        [
+          "responding",
+          1677
+        ],
+        [
+          "finishing",
+          1685
+        ],
+        [
+          "complete",
+          1714
+        ],
+        [
+          "correcting",
+          1714
+        ],
+        [
+          "validating",
+          1932
+        ],
+        [
+          "saving",
+          2568
+        ]
+      ],
+      "revision": 2,
+      "task": "recovery",
+      "timings": [
+        [
+          "bridgeReceived",
+          258766366
+        ],
+        [
+          "bridgeDispatched",
+          258766366
+        ],
+        [
+          "hostReceived",
+          258766366
+        ],
+        [
+          "contextStart",
+          258766368
+        ],
+        [
+          "contextReady",
+          258766388
+        ],
+        [
+          "correctionStart",
+          258768076
+        ],
+        [
+          "validationStart",
+          258768292
+        ],
+        [
+          "validationEnd",
+          258768872
+        ],
+        [
+          "saveStart",
+          258768873
+        ],
+        [
+          "validationSettled",
+          258768932
+        ]
+      ],
+      "trial": 1,
+      "unchanged": false,
+      "verified": true
+    },
+    {
+      "client": "adapter",
+      "endToEndMs": 1280,
+      "phases": [
+        [
+          "starting",
+          26
+        ],
+        [
+          "waiting",
+          27
+        ],
+        [
+          "responding",
+          442
+        ],
+        [
+          "finishing",
+          454
+        ],
+        [
+          "complete",
+          474
+        ],
+        [
+          "correcting",
+          474
+        ],
+        [
+          "validating",
+          745
+        ],
+        [
+          "saving",
+          1279
+        ]
+      ],
+      "revision": 2,
+      "task": "recovery",
+      "timings": [
+        [
+          "bridgeReceived",
+          258769354
+        ],
+        [
+          "bridgeDispatched",
+          258769354
+        ],
+        [
+          "hostReceived",
+          258769354
+        ],
+        [
+          "contextStart",
+          258769356
+        ],
+        [
+          "contextReady",
+          258769377
+        ],
+        [
+          "correctionStart",
+          258769825
+        ],
+        [
+          "validationStart",
+          258770094
+        ],
+        [
+          "validationEnd",
+          258770572
+        ],
+        [
+          "saveStart",
+          258770573
+        ],
+        [
+          "validationSettled",
+          258770631
+        ]
+      ],
+      "trial": 1,
+      "unchanged": false,
+      "verified": true
+    },
+    {
+      "client": "pi",
+      "endToEndMs": 1466,
+      "phases": [
+        [
+          "starting",
+          27
+        ],
+        [
+          "waiting",
+          28
+        ],
+        [
+          "responding",
+          667
+        ],
+        [
+          "finishing",
+          667
+        ],
+        [
+          "complete",
+          675
+        ],
+        [
+          "correcting",
+          675
+        ],
+        [
+          "validating",
+          952
+        ],
+        [
+          "saving",
+          1465
+        ]
+      ],
+      "revision": 2,
+      "task": "recovery",
+      "timings": [
+        [
+          "bridgeReceived",
+          258771091
+        ],
+        [
+          "bridgeDispatched",
+          258771091
+        ],
+        [
+          "hostReceived",
+          258771091
+        ],
+        [
+          "contextStart",
+          258771093
+        ],
+        [
+          "contextReady",
+          258771115
+        ],
+        [
+          "correctionStart",
+          258771762
+        ],
+        [
+          "validationStart",
+          258772039
+        ],
+        [
+          "validationEnd",
+          258772496
+        ],
+        [
+          "saveStart",
+          258772497
+        ],
+        [
+          "validationSettled",
+          258772553
+        ]
+      ],
+      "trial": 1,
+      "unchanged": false,
+      "verified": true
+    }
+  ]
+}

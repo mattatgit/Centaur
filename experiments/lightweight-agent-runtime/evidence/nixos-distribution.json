@@ -1,0 +1,124 @@
+{
+  "arm": {
+    "aboveMatchedDesktop": {
+      "cacheFileBytes": 318122723,
+      "narBytes": 1219712128,
+      "paths": 3
+    },
+    "abovePinnedCentaurAndDesktop": {
+      "cacheFileBytes": 498870406,
+      "narBytes": 1943931432,
+      "paths": 211
+    },
+    "bunExecutablesBytes": {
+      "bun": 107405304
+    },
+    "bundleFileBytes": {
+      "node_modules": 859794264,
+      "packages": 241038737,
+      "python": 2725086
+    },
+    "closure": {
+      "cacheFileBytes": 498870406,
+      "narBytes": 1943931432,
+      "paths": 211
+    },
+    "desktopRoots": {
+      "bashInteractive": "/nix/store/ir02w1yymyy6z6qy7x9sdiacpxgn3snf-bash-interactive-5.3p20",
+      "coreutils": "/nix/store/fb9k5vj51n3anv86i0cbq7p8bn95x1vi-coreutils-9.12",
+      "glibc": "/nix/store/kv7zvami754wva4ddszyy5p5dnzxa9jd-glibc-2.44-57",
+      "gnome-shell": "/nix/store/2p22csjkch3wz2i4bifi4pji04i9nacs-gnome-shell-51.1",
+      "networkmanager": "/nix/store/nry8jc3p9x5czg4si9gnqrwj883x0wd2-networkmanager-1.58.1",
+      "omp": "/nix/store/0ph1vqa13m8kha6r6dim3mzmivxfhqd5-omp-19.2.1",
+      "pipewire": "/nix/store/6bjisn259akl67wnn6s1k7q0a0w8j3y5-pipewire-1.6.11",
+      "systemd": "/nix/store/ndxn9vqa0qfhqj0g3j8j96iwnk3mig8s-systemd-262.2"
+    },
+    "hydra": "https://hydra.nixos.org/build/355684521",
+    "largestNodeDirectories": {
+      "@napi-rs": 33531885,
+      "@opentelemetry": 19392256,
+      "@oxfmt": 57558502,
+      "@oxlint": 101685889,
+      "@rolldown": 122691952,
+      "@tailwindcss": 47838355,
+      "@typescript": 138091574,
+      "gpt-tokenizer": 27211147,
+      "lucide-react": 35233784,
+      "onnxruntime-node": 79689231
+    },
+    "matchedDesktopPaths": 521,
+    "missingPaths": [
+      "/nix/store/0ph1vqa13m8kha6r6dim3mzmivxfhqd5-omp-19.2.1",
+      "/nix/store/h69bg9fqybvpp0wv1kpnp1g8glpqsjzm-bun-1.4.4",
+      "/nix/store/lpqxhamqnzj5b4gv4cvl6r6vbhd3rlqj-oniguruma-6.9.10-lib"
+    ],
+    "package": {
+      "cacheFileBytes": 277338795,
+      "narBytes": 1111433592,
+      "paths": 1
+    },
+    "root": "/nix/store/0ph1vqa13m8kha6r6dim3mzmivxfhqd5-omp-19.2.1",
+    "wrapperBytes": 244
+  },
+  "x64": {
+    "aboveMatchedDesktop": {
+      "cacheFileBytes": 264794817,
+      "narBytes": 1035576728,
+      "paths": 3
+    },
+    "abovePinnedCentaurAndDesktop": {
+      "cacheFileBytes": 448346992,
+      "narBytes": 1710569368,
+      "paths": 209
+    },
+    "bunExecutablesBytes": {
+      "bun": 107313032
+    },
+    "bundleFileBytes": {
+      "node_modules": 665962317,
+      "packages": 250906041,
+      "python": 2725086
+    },
+    "closure": {
+      "cacheFileBytes": 448346992,
+      "narBytes": 1710569368,
+      "paths": 209
+    },
+    "desktopRoots": {
+      "bashInteractive": "/nix/store/f2vx9dwv62pmwpz26nsv94kq5jb7b3gp-bash-interactive-5.3p20",
+      "coreutils": "/nix/store/g57zg1bh6jvpzvzdpn0x6dlkcdfh55wm-coreutils-9.12",
+      "glibc": "/nix/store/754mnxiiif3q5jm5qvczm0a0d50bp9zf-glibc-2.44-57",
+      "gnome-shell": "/nix/store/nr2f5bz9ask0j39bzcyp0swsml5k2snk-gnome-shell-51.1",
+      "networkmanager": "/nix/store/lpjc5vkw1gmi21b0lvqfg1bid4hxmyqi-networkmanager-1.58.1",
+      "omp": "/nix/store/d51wyh44si1ym6f1qz6n3gzcqrpnk9ga-omp-19.2.1",
+      "pipewire": "/nix/store/qldfad58fzh5k560r4fql9x1iqcynzav-pipewire-1.6.11",
+      "systemd": "/nix/store/4hkhxjgvcdww7ahaiwnld5klv4m7f6py-systemd-262.2"
+    },
+    "hydra": "https://hydra.nixos.org/build/355684522",
+    "largestNodeDirectories": {
+      "@napi-rs": 21334996,
+      "@opentelemetry": 19392256,
+      "@oxfmt": 41829789,
+      "@oxlint": 73505190,
+      "@rolldown": 88150801,
+      "@tailwindcss": 24601095,
+      "@typescript": 111374376,
+      "gpt-tokenizer": 27211147,
+      "lucide-react": 35233784,
+      "onnxruntime-node": 44309335
+    },
+    "matchedDesktopPaths": 520,
+    "missingPaths": [
+      "/nix/store/bgip03q613kv21hdvc81xgir5w2ldg7b-bun-1.4.4",
+      "/nix/store/d51wyh44si1ym6f1qz6n3gzcqrpnk9ga-omp-19.2.1",
+      "/nix/store/mn2bahnyi5xrjsf1a0m8c2dijzzv2wml-oniguruma-6.9.10-lib"
+    ],
+    "package": {
+      "cacheFileBytes": 223144999,
+      "narBytes": 927429304,
+      "paths": 1
+    },
+    "root": "/nix/store/d51wyh44si1ym6f1qz6n3gzcqrpnk9ga-omp-19.2.1",
+    "wrapperBytes": 244
+  }
+}

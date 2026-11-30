@@ -1,0 +1,912 @@
+{
+  "arm": {
+    "adapter": {
+      "cancellation": {
+        "cancelMs": 28,
+        "correct": false,
+        "errors": [
+          "cancelled"
+        ],
+        "exit": 1,
+        "firstMs": null,
+        "forced": false,
+        "http": [
+          {
+            "credential": true,
+            "image": true,
+            "model": "inkpad",
+            "tools": false
+          }
+        ],
+        "peakSampleKiB": 87912,
+        "totalMs": 130
+      },
+      "failures": {
+        "401": {
+          "cancelMs": null,
+          "correct": false,
+          "errors": [
+            "authentication"
+          ],
+          "exit": 1,
+          "firstMs": null,
+          "forced": false,
+          "http": [
+            {
+              "credential": true,
+              "image": true,
+              "model": "inkpad",
+              "tools": false
+            }
+          ],
+          "peakSampleKiB": 81672,
+          "totalMs": 128
+        },
+        "429": {
+          "cancelMs": null,
+          "correct": false,
+          "errors": [
+            "rate_limit"
+          ],
+          "exit": 1,
+          "firstMs": null,
+          "forced": false,
+          "http": [
+            {
+              "credential": true,
+              "image": true,
+              "model": "inkpad",
+              "tools": false
+            }
+          ],
+          "peakSampleKiB": 81536,
+          "totalMs": 128
+        },
+        "503": {
+          "cancelMs": null,
+          "correct": false,
+          "errors": [
+            "provider_unavailable"
+          ],
+          "exit": 1,
+          "firstMs": null,
+          "forced": false,
+          "http": [
+            {
+              "credential": true,
+              "image": true,
+              "model": "inkpad",
+              "tools": false
+            }
+          ],
+          "peakSampleKiB": 82440,
+          "totalMs": 129
+        }
+      },
+      "trials": [
+        {
+          "cancelMs": null,
+          "correct": true,
+          "errors": [],
+          "exit": 0,
+          "firstMs": 95,
+          "forced": false,
+          "http": [
+            {
+              "credential": true,
+              "image": true,
+              "model": "inkpad",
+              "tools": false
+            }
+          ],
+          "peakSampleKiB": 82728,
+          "totalMs": 127
+        },
+        {
+          "cancelMs": null,
+          "correct": true,
+          "errors": [],
+          "exit": 0,
+          "firstMs": 98,
+          "forced": false,
+          "http": [
+            {
+              "credential": true,
+              "image": true,
+              "model": "inkpad",
+              "tools": false
+            }
+          ],
+          "peakSampleKiB": 82020,
+          "totalMs": 129
+        },
+        {
+          "cancelMs": null,
+          "correct": true,
+          "errors": [],
+          "exit": 0,
+          "firstMs": 95,
+          "forced": false,
+          "http": [
+            {
+              "credential": true,
+              "image": true,
+              "model": "inkpad",
+              "tools": false
+            }
+          ],
+          "peakSampleKiB": 82972,
+          "totalMs": 128
+        }
+      ]
+    },
+    "omp": {
+      "cancellation": {
+        "cancelMs": 204,
+        "correct": false,
+        "errors": [
+          "unspecified"
+        ],
+        "exit": 143,
+        "firstMs": null,
+        "forced": false,
+        "http": [
+          {
+            "credential": true,
+            "image": true,
+            "model": "inkpad",
+            "tools": false
+          }
+        ],
+        "peakSampleKiB": 299936,
+        "totalMs": 571
+      },
+      "settings": {
+        "get_available_models": true,
+        "get_login_providers": true,
+        "get_logout_accounts": true,
+        "get_state": true,
+        "loginProviderIds": [
+          "openai-codex",
+          "anthropic",
+          "anthropic-long-lived",
+          "zai",
+          "zai-coding-plan",
+          "kimi-code-global",
+          "kimi-code",
+          "openrouter",
+          "github-copilot",
+          "cursor",
+          "devin",
+          "devin-cli",
+          "devin-windsurf",
+          "antigravity-cli",
+          "google",
+          "openai-codex-device",
+          "xai",
+          "xai-oauth",
+          "kiro",
+          "gitlab-duo",
+          "gitlab-duo-agent",
+          "alibaba-coding-plan",
+          "alibaba-token-plan",
+          "aiand",
+          "abliteration",
+          "arkanecloud",
+          "refuseless",
+          "zhipu-coding-plan",
+          "umans",
+          "qwen-portal",
+          "sakana",
+          "sambanova",
+          "minimax-code",
+          "minimax-code-cn",
+          "xiaomi",
+          "xiaomi-token-plan-sgp",
+          "xiaomi-token-plan-ams",
+          "xiaomi-token-plan-cn",
+          "firepass",
+          "cline-pass",
+          "factory-droid",
+          "commandcode",
+          "charm-hyper",
+          "deepseek",
+          "stepfun",
+          "muse-code",
+          "meta",
+          "moonshot",
+          "inception",
+          "cerebras",
+          "chutes",
+          "baseten",
+          "helmcode",
+          "fireworks",
+          "together",
+          "nvidia",
+          "novita",
+          "deepinfra",
+          "huggingface",
+          "perplexity",
+          "modal",
+          "qianfan",
+          "venice",
+          "siliconflow",
+          "siliconflow-cn",
+          "synthetic",
+          "nanogpt",
+          "wafer-serverless",
+          "coreweave",
+          "vercel-ai-gateway",
+          "cloudflare-ai-gateway",
+          "cloudflare-workers-ai",
+          "snowflake",
+          "litellm",
+          "bifrost",
+          "kilo",
+          "zenmux",
+          "opencode-zen",
+          "opencode-go",
+          "yolo-auto",
+          "tavily",
+          "kagi",
+          "exa",
+          "parallel",
+          "typesafe",
+          "liquid",
+          "nace",
+          "ollama",
+          "ollama-cloud",
+          "lm-studio",
+          "llama.cpp",
+          "vllm",
+          "gmi-cloud",
+          "stencil",
+          "singularityapi-dev",
+          "singularityapi-tech",
+          "coralbricks",
+          "modular",
+          "mistral",
+          "scaleway",
+          "otari"
+        ],
+        "set_model": true
+      },
+      "trials": [
+        {
+          "cancelMs": null,
+          "correct": true,
+          "errors": [],
+          "exit": 0,
+          "firstMs": 831,
+          "forced": false,
+          "http": [
+            {
+              "credential": true,
+              "image": false,
+              "model": "inkpad",
+              "tools": false
+            },
+            {
+              "credential": true,
+              "image": false,
+              "model": "inkpad",
+              "tools": false
+            },
+            {
+              "credential": true,
+              "image": false,
+              "model": "inkpad",
+              "tools": false
+            },
+            {
+              "credential": true,
+              "image": false,
+              "model": "inkpad",
+              "tools": false
+            },
+            {
+              "credential": true,
+              "image": false,
+              "model": "inkpad",
+              "tools": false
+            },
+            {
+              "credential": true,
+              "image": false,
+              "model": "inkpad",
+              "tools": false
+            },
+            {
+              "credential": true,
+              "image": false,
+              "model": "inkpad",
+              "tools": false
+            },
+            {
+              "credential": true,
+              "image": true,
+              "model": "inkpad",
+              "tools": false
+            }
+          ],
+          "peakSampleKiB": 397976,
+          "totalMs": 875
+        },
+        {
+          "cancelMs": null,
+          "correct": true,
+          "errors": [],
+          "exit": 0,
+          "firstMs": 369,
+          "forced": false,
+          "http": [
+            {
+              "credential": true,
+              "image": true,
+              "model": "inkpad",
+              "tools": false
+            }
+          ],
+          "peakSampleKiB": 301516,
+          "totalMs": 393
+        },
+        {
+          "cancelMs": null,
+          "correct": true,
+          "errors": [],
+          "exit": 0,
+          "firstMs": 369,
+          "forced": false,
+          "http": [
+            {
+              "credential": true,
+              "image": true,
+              "model": "inkpad",
+              "tools": false
+            }
+          ],
+          "peakSampleKiB": 294472,
+          "totalMs": 416
+        }
+      ]
+    },
+    "pi": {
+      "cancellation": {
+        "cancelMs": 25,
+        "correct": false,
+        "errors": [],
+        "exit": 143,
+        "firstMs": null,
+        "forced": false,
+        "http": [
+          {
+            "credential": true,
+            "image": true,
+            "model": "inkpad",
+            "tools": false
+          }
+        ],
+        "peakSampleKiB": 149912,
+        "totalMs": 463
+      },
+      "settings": {
+        "get_available_models": true,
+        "get_login_providers": false,
+        "get_logout_accounts": false,
+        "get_state": true,
+        "set_model": true
+      },
+      "trials": [
+        {
+          "cancelMs": null,
+          "correct": true,
+          "errors": [],
+          "exit": 0,
+          "firstMs": 424,
+          "forced": false,
+          "http": [
+            {
+              "credential": true,
+              "image": true,
+              "model": "inkpad",
+              "tools": false
+            }
+          ],
+          "peakSampleKiB": 149240,
+          "totalMs": 459
+        },
+        {
+          "cancelMs": null,
+          "correct": true,
+          "errors": [],
+          "exit": 0,
+          "firstMs": 428,
+          "forced": false,
+          "http": [
+            {
+              "credential": true,
+              "image": true,
+              "model": "inkpad",
+              "tools": false
+            }
+          ],
+          "peakSampleKiB": 148448,
+          "totalMs": 463
+        },
+        {
+          "cancelMs": null,
+          "correct": true,
+          "errors": [],
+          "exit": 0,
+          "firstMs": 418,
+          "forced": false,
+          "http": [
+            {
+              "credential": true,
+              "image": true,
+              "model": "inkpad",
+              "tools": false
+            }
+          ],
+          "peakSampleKiB": 151376,
+          "totalMs": 434
+        }
+      ]
+    }
+  },
+  "x64": {
+    "adapter": {
+      "cancellation": {
+        "cancelMs": 24,
+        "correct": false,
+        "errors": [
+          "cancelled"
+        ],
+        "exit": 1,
+        "firstMs": null,
+        "forced": false,
+        "http": [
+          {
+            "credential": true,
+            "image": true,
+            "model": "inkpad",
+            "tools": false
+          }
+        ],
+        "peakSampleKiB": 73160,
+        "totalMs": 123
+      },
+      "failures": {
+        "401": {
+          "cancelMs": null,
+          "correct": false,
+          "errors": [
+            "authentication"
+          ],
+          "exit": 1,
+          "firstMs": null,
+          "forced": false,
+          "http": [
+            {
+              "credential": true,
+              "image": true,
+              "model": "inkpad",
+              "tools": false
+            }
+          ],
+          "peakSampleKiB": 72200,
+          "totalMs": 97
+        },
+        "429": {
+          "cancelMs": null,
+          "correct": false,
+          "errors": [
+            "rate_limit"
+          ],
+          "exit": 1,
+          "firstMs": null,
+          "forced": false,
+          "http": [
+            {
+              "credential": true,
+              "image": true,
+              "model": "inkpad",
+              "tools": false
+            }
+          ],
+          "peakSampleKiB": 72048,
+          "totalMs": 97
+        },
+        "503": {
+          "cancelMs": null,
+          "correct": false,
+          "errors": [
+            "provider_unavailable"
+          ],
+          "exit": 1,
+          "firstMs": null,
+          "forced": false,
+          "http": [
+            {
+              "credential": true,
+              "image": true,
+              "model": "inkpad",
+              "tools": false
+            }
+          ],
+          "peakSampleKiB": 71808,
+          "totalMs": 97
+        }
+      },
+      "trials": [
+        {
+          "cancelMs": null,
+          "correct": true,
+          "errors": [],
+          "exit": 0,
+          "firstMs": 82,
+          "forced": false,
+          "http": [
+            {
+              "credential": true,
+              "image": true,
+              "model": "inkpad",
+              "tools": false
+            }
+          ],
+          "peakSampleKiB": 72008,
+          "totalMs": 99
+        },
+        {
+          "cancelMs": null,
+          "correct": true,
+          "errors": [],
+          "exit": 0,
+          "firstMs": 83,
+          "forced": false,
+          "http": [
+            {
+              "credential": true,
+              "image": true,
+              "model": "inkpad",
+              "tools": false
+            }
+          ],
+          "peakSampleKiB": 71956,
+          "totalMs": 97
+        },
+        {
+          "cancelMs": null,
+          "correct": true,
+          "errors": [],
+          "exit": 0,
+          "firstMs": 84,
+          "forced": false,
+          "http": [
+            {
+              "credential": true,
+              "image": true,
+              "model": "inkpad",
+              "tools": false
+            }
+          ],
+          "peakSampleKiB": 71896,
+          "totalMs": 97
+        }
+      ]
+    },
+    "omp": {
+      "cancellation": {
+        "cancelMs": 25,
+        "correct": false,
+        "errors": [
+          "unspecified"
+        ],
+        "exit": 143,
+        "firstMs": null,
+        "forced": false,
+        "http": [
+          {
+            "credential": true,
+            "image": true,
+            "model": "inkpad",
+            "tools": false
+          }
+        ],
+        "peakSampleKiB": 251384,
+        "totalMs": 328
+      },
+      "settings": {
+        "get_available_models": true,
+        "get_login_providers": true,
+        "get_logout_accounts": true,
+        "get_state": true,
+        "loginProviderIds": [
+          "openai-codex",
+          "anthropic",
+          "anthropic-long-lived",
+          "zai",
+          "zai-coding-plan",
+          "kimi-code-global",
+          "kimi-code",
+          "openrouter",
+          "github-copilot",
+          "cursor",
+          "devin",
+          "devin-cli",
+          "devin-windsurf",
+          "antigravity-cli",
+          "google",
+          "openai-codex-device",
+          "xai",
+          "xai-oauth",
+          "kiro",
+          "gitlab-duo",
+          "gitlab-duo-agent",
+          "alibaba-coding-plan",
+          "alibaba-token-plan",
+          "aiand",
+          "abliteration",
+          "arkanecloud",
+          "refuseless",
+          "zhipu-coding-plan",
+          "umans",
+          "qwen-portal",
+          "sakana",
+          "sambanova",
+          "minimax-code",
+          "minimax-code-cn",
+          "xiaomi",
+          "xiaomi-token-plan-sgp",
+          "xiaomi-token-plan-ams",
+          "xiaomi-token-plan-cn",
+          "firepass",
+          "cline-pass",
+          "factory-droid",
+          "commandcode",
+          "charm-hyper",
+          "deepseek",
+          "stepfun",
+          "muse-code",
+          "meta",
+          "moonshot",
+          "inception",
+          "cerebras",
+          "chutes",
+          "baseten",
+          "helmcode",
+          "fireworks",
+          "together",
+          "nvidia",
+          "novita",
+          "deepinfra",
+          "huggingface",
+          "perplexity",
+          "modal",
+          "qianfan",
+          "venice",
+          "siliconflow",
+          "siliconflow-cn",
+          "synthetic",
+          "nanogpt",
+          "wafer-serverless",
+          "coreweave",
+          "vercel-ai-gateway",
+          "cloudflare-ai-gateway",
+          "cloudflare-workers-ai",
+          "snowflake",
+          "litellm",
+          "bifrost",
+          "kilo",
+          "zenmux",
+          "opencode-zen",
+          "opencode-go",
+          "yolo-auto",
+          "tavily",
+          "kagi",
+          "exa",
+          "parallel",
+          "typesafe",
+          "liquid",
+          "nace",
+          "ollama",
+          "ollama-cloud",
+          "lm-studio",
+          "llama.cpp",
+          "vllm",
+          "gmi-cloud",
+          "stencil",
+          "singularityapi-dev",
+          "singularityapi-tech",
+          "coralbricks",
+          "modular",
+          "mistral",
+          "scaleway",
+          "otari"
+        ],
+        "set_model": true
+      },
+      "trials": [
+        {
+          "cancelMs": null,
+          "correct": true,
+          "errors": [],
+          "exit": 0,
+          "firstMs": 685,
+          "forced": false,
+          "http": [
+            {
+              "credential": true,
+              "image": false,
+              "model": "inkpad",
+              "tools": false
+            },
+            {
+              "credential": true,
+              "image": false,
+              "model": "inkpad",
+              "tools": false
+            },
+            {
+              "credential": true,
+              "image": false,
+              "model": "inkpad",
+              "tools": false
+            },
+            {
+              "credential": true,
+              "image": false,
+              "model": "inkpad",
+              "tools": false
+            },
+            {
+              "credential": true,
+              "image": false,
+              "model": "inkpad",
+              "tools": false
+            },
+            {
+              "credential": true,
+              "image": false,
+              "model": "inkpad",
+              "tools": false
+            },
+            {
+              "credential": true,
+              "image": false,
+              "model": "inkpad",
+              "tools": false
+            },
+            {
+              "credential": true,
+              "image": true,
+              "model": "inkpad",
+              "tools": false
+            }
+          ],
+          "peakSampleKiB": 477616,
+          "totalMs": 725
+        },
+        {
+          "cancelMs": null,
+          "correct": true,
+          "errors": [],
+          "exit": 0,
+          "firstMs": 307,
+          "forced": false,
+          "http": [
+            {
+              "credential": true,
+              "image": true,
+              "model": "inkpad",
+              "tools": false
+            }
+          ],
+          "peakSampleKiB": 252684,
+          "totalMs": 329
+        },
+        {
+          "cancelMs": null,
+          "correct": true,
+          "errors": [],
+          "exit": 0,
+          "firstMs": 298,
+          "forced": false,
+          "http": [
+            {
+              "credential": true,
+              "image": true,
+              "model": "inkpad",
+              "tools": false
+            }
+          ],
+          "peakSampleKiB": 250916,
+          "totalMs": 331
+        }
+      ]
+    },
+    "pi": {
+      "cancellation": {
+        "cancelMs": 25,
+        "correct": false,
+        "errors": [],
+        "exit": 143,
+        "firstMs": null,
+        "forced": false,
+        "http": [
+          {
+            "credential": true,
+            "image": true,
+            "model": "inkpad",
+            "tools": false
+          }
+        ],
+        "peakSampleKiB": 125976,
+        "totalMs": 392
+      },
+      "settings": {
+        "get_available_models": true,
+        "get_login_providers": false,
+        "get_logout_accounts": false,
+        "get_state": true,
+        "set_model": true
+      },
+      "trials": [
+        {
+          "cancelMs": null,
+          "correct": true,
+          "errors": [],
+          "exit": 0,
+          "firstMs": 357,
+          "forced": false,
+          "http": [
+            {
+              "credential": true,
+              "image": true,
+              "model": "inkpad",
+              "tools": false
+            }
+          ],
+          "peakSampleKiB": 126920,
+          "totalMs": 365
+        },
+        {
+          "cancelMs": null,
+          "correct": true,
+          "errors": [],
+          "exit": 0,
+          "firstMs": 364,
+          "forced": false,
+          "http": [
+            {
+              "credential": true,
+              "image": true,
+              "model": "inkpad",
+              "tools": false
+            }
+          ],
+          "peakSampleKiB": 128740,
+          "totalMs": 385
+        },
+        {
+          "cancelMs": null,
+          "correct": true,
+          "errors": [],
+          "exit": 0,
+          "firstMs": 355,
+          "forced": false,
+          "http": [
+            {
+              "credential": true,
+              "image": true,
+              "model": "inkpad",
+              "tools": false
+            }
+          ],
+          "peakSampleKiB": 125444,
+          "totalMs": 364
+        }
+      ]
+    }
+  }
+}

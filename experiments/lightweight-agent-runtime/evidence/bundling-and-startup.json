@@ -1,0 +1,53 @@
+{
+  "bundles": [
+    {
+      "bytes": 448044,
+      "gzipBytes": 103140,
+      "name": "oneTransport"
+    },
+    {
+      "bytes": 1562592,
+      "gzipBytes": 380956,
+      "name": "settingsTransports"
+    },
+    {
+      "bytes": 2688758,
+      "gzipBytes": 486788,
+      "name": "catalogsAndAuth"
+    }
+  ],
+  "originalPiArguments": {
+    "cancelMs": null,
+    "correct": false,
+    "errors": [],
+    "exit": 1,
+    "firstMs": null,
+    "forced": false,
+    "http": [],
+    "peakSampleKiB": 84048,
+    "totalMs": 206
+  },
+  "startupVersionMs": {
+    "adapter": [
+      183,
+      193,
+      182,
+      183,
+      191
+    ],
+    "omp": [
+      15,
+      14,
+      15,
+      23,
+      23
+    ],
+    "pi": [
+      188,
+      186,
+      187,
+      195,
+      188
+    ]
+  }
+}

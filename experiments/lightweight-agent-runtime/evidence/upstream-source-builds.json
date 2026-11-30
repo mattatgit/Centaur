@@ -1,0 +1,220 @@
+{
+  "x64": {
+    "aboveBoth": {
+      "narBytes": 394375984,
+      "paths": 2,
+      "zstdBytes": 189942684
+    },
+    "closure": {
+      "narBytes": 516726640,
+      "paths": 49,
+      "zstdBytes": 227458337
+    },
+    "dependencies": {
+      "/nix/store/1vf3gs73myaha9a90w4s29z0v0vprs5w-libxau-1.0.12": {
+        "narBytes": 27792,
+        "zstdBytes": 9421
+      },
+      "/nix/store/25dghg1w6ifsfd5jl56pjbk3azlsfxd3-fftw-single-3.3.11": {
+        "narBytes": 4308384,
+        "zstdBytes": 1683357
+      },
+      "/nix/store/2a69456iqj6rzzc2ys7l2yypsv1w6l5m-zstd-1.5.7": {
+        "narBytes": 1209248,
+        "zstdBytes": 478254
+      },
+      "/nix/store/459kh2fvd4n7ayy4jbmsafq64pm4yyhj-util-linux-minimal-2.42.4-lib": {
+        "narBytes": 2186960,
+        "zstdBytes": 740789
+      },
+      "/nix/store/4anfh4wyg0bckkj4h29lda6n5v7kq6hh-alsa-lib-1.2.16.1": {
+        "narBytes": 1913920,
+        "zstdBytes": 682646
+      },
+      "/nix/store/4r0d1hm8458zz59xrh22ga2p0nkwvbpy-libunistring-1.4.2": {
+        "narBytes": 2083096,
+        "zstdBytes": 746746
+      },
+      "/nix/store/4vdll3ayvj82s2x722w9jzh1vqh6qj6p-libxcrypt-4.5.2": {
+        "narBytes": 152544,
+        "zstdBytes": 81752
+      },
+      "/nix/store/5n1qsd423q10dlscj3k4np04imfv4nm2-xz-5.8.4": {
+        "narBytes": 881400,
+        "zstdBytes": 254179
+      },
+      "/nix/store/5smwg3fcf30jd7f1ga6imjaipbj0i0k9-gmp-with-cxx-6.3.0": {
+        "narBytes": 787528,
+        "zstdBytes": 352509
+      },
+      "/nix/store/80v5n8kdscr9r2ls8h72s8ppwmccwrgm-xgcc-16.2.0-libgcc": {
+        "narBytes": 202272,
+        "zstdBytes": 93581
+      },
+      "/nix/store/8c5lw9fmbdl774v6242qmkcis10jdkl6-libogg-1.3.6": {
+        "narBytes": 48216,
+        "zstdBytes": 22992
+      },
+      "/nix/store/a50ml7za6h61m4mv4cdbvkl33c6sx5yn-coreutils-9.12": {
+        "narBytes": 1751088,
+        "zstdBytes": 772347
+      },
+      "/nix/store/adx0bv0ifaa3sqv6ldn0bgf712sxc7pf-flac-1.5.0": {
+        "narBytes": 777792,
+        "zstdBytes": 364781
+      },
+      "/nix/store/bsrf6vrcvp6vnfg99ksq07bd355mx8v5-util-linux-minimal-2.42.4-login": {
+        "narBytes": 122616,
+        "zstdBytes": 41732
+      },
+      "/nix/store/d5nbmb080lckh9811q3grnlfv1ikmisi-alsa-topology-conf-1.2.5.1": {
+        "narBytes": 344168,
+        "zstdBytes": 14573
+      },
+      "/nix/store/d70ciig1wfzvq0y3gy828l6ylrf0cyjp-libopus-1.6.1": {
+        "narBytes": 513192,
+        "zstdBytes": 291827
+      },
+      "/nix/store/fwl3lwrldy9m3cdsych8jsm86njpvd31-libvorbis-1.3.7": {
+        "narBytes": 1127360,
+        "zstdBytes": 285887
+      },
+      "/nix/store/hasnvc0j36gg6qrdsfcx7yivx3c2bpqr-bash-5.3p20": {
+        "narBytes": 1885640,
+        "zstdBytes": 667129
+      },
+      "/nix/store/hnprfn6a77gb9lk42h0ib1dhqd944rvp-libxcb-1.17.0": {
+        "narBytes": 1449264,
+        "zstdBytes": 297712
+      },
+      "/nix/store/hzr6xd6i4hxax19mj165p8nsy5n8l6ci-attr-2.6.0": {
+        "narBytes": 90936,
+        "zstdBytes": 20702
+      },
+      "/nix/store/j7nqmiia4h15b5gsqjdv091nsg9i1axp-acl-2.4.0": {
+        "narBytes": 137568,
+        "zstdBytes": 37630
+      },
+      "/nix/store/k0byqkpzxbfnf4wj57d22wkry9wckrn4-libmpg123-1.33.7": {
+        "narBytes": 1151648,
+        "zstdBytes": 502479
+      },
+      "/nix/store/k2r0paqyw97frkqkcrafzw3w2hjxpriz-speexdsp-1.2.1": {
+        "narBytes": 84448,
+        "zstdBytes": 42945
+      },
+      "/nix/store/kh9d602gyx4wmjrki2dsshxz1gb8lmf7-alsa-ucm-conf-1.2.16.1": {
+        "narBytes": 936792,
+        "zstdBytes": 116265
+      },
+      "/nix/store/kp68n1q6r8lzpf5mxjmfasn3zq2pql4x-zlib-1.3.2": {
+        "narBytes": 136672,
+        "zstdBytes": 72653
+      },
+      "/nix/store/l61b7akyg90i6fnw96spap7s44cv4k12-kmod-31": {
+        "narBytes": 213064,
+        "zstdBytes": 95282
+      },
+      "/nix/store/m9y00qgmfbzvlffgbx0hi5hc38dps46q-pcre2-10.49": {
+        "narBytes": 2118088,
+        "zstdBytes": 696875
+      },
+      "/nix/store/mkxif1sr97103nfqlcpb89dvq9vh25k6-util-linux-minimal-2.42.4-mount": {
+        "narBytes": 182424,
+        "zstdBytes": 51242
+      },
+      "/nix/store/myhwfdgqm39yms5clinafii9i1nmq43h-gcc-16.2.0-lib": {
+        "narBytes": 10813624,
+        "zstdBytes": 3294020
+      },
+      "/nix/store/nz6yl26svfj0qap9qnpvd26yp2gxn3xl-libx11-1.8.14": {
+        "narBytes": 2733416,
+        "zstdBytes": 935851
+      },
+      "/nix/store/p460c4cb861xsvvbwymhpbkj3iivqzi3-libtool-2.6.2-lib": {
+        "narBytes": 58360,
+        "zstdBytes": 22860
+      },
+      "/nix/store/qbv74lpzb7i6zkv1kd3wzm7i758vmn1v-dbus-1.16.2-lib": {
+        "narBytes": 485152,
+        "zstdBytes": 206534
+      },
+      "/nix/store/qk6cz4ba571znqrsyhma192y8h50yi05-gcc-16.2.0-libgcc": {
+        "narBytes": 202344,
+        "zstdBytes": 93656
+      },
+      "/nix/store/r3hvhzl5fxhrgn0rfy5g7rda17702pj4-glibc-2.44-57": {
+        "narBytes": 35578240,
+        "zstdBytes": 10274683
+      },
+      "/nix/store/r42rqmkv0a5fkrpsb9wgj9wjdxv1hq04-omp-19.3.0": {
+        "narBytes": 270238656,
+        "zstdBytes": 137096958
+      },
+      "/nix/store/r645g67lgfmnzxkx46dllaw526r4a72v-libpulseaudio-17.0": {
+        "narBytes": 4952128,
+        "zstdBytes": 1403917
+      },
+      "/nix/store/rj0sh9bqfc62j2jvh6zahd0a9rpnwgw9-glib-2.90.0": {
+        "narBytes": 16222064,
+        "zstdBytes": 4158100
+      },
+      "/nix/store/rwq5g35321vg407qwg7ynsqfz77iyrrp-libidn2-2.3.8": {
+        "narBytes": 372320,
+        "zstdBytes": 143962
+      },
+      "/nix/store/sqrv5n1sfwp1amsy9mg0swd82kv16ryq-libsndfile-1.2.2": {
+        "narBytes": 668168,
+        "zstdBytes": 274444
+      },
+      "/nix/store/svc6yhr2y8yrlqh5d1fzcp0b7zywnn3q-omp-native-19.3.0": {
+        "narBytes": 124137328,
+        "zstdBytes": 52845726
+      },
+      "/nix/store/v17dqik3jffynyz5f2cyy5jpxkgi6nk7-lame-4.0-lib": {
+        "narBytes": 389336,
+        "zstdBytes": 192746
+      },
+      "/nix/store/v1jy8ggciqlyv5j297jhr9ybsv5fj5k9-dconf-51.0-lib": {
+        "narBytes": 350280,
+        "zstdBytes": 93743
+      },
+      "/nix/store/v8ik1izlcgga2r33gh1ws9wgxsvf84bl-libselinux-3.11": {
+        "narBytes": 744888,
+        "zstdBytes": 175787
+      },
+      "/nix/store/vq78r7aba4gvyyxmpiy9dv0ijwcv1h0r-soxr-0.1.3": {
+        "narBytes": 309640,
+        "zstdBytes": 131916
+      },
+      "/nix/store/xj7bg66n0xqgk79jy1z5vnjscinf680j-systemd-minimal-262": {
+        "narBytes": 21218040,
+        "zstdBytes": 6429532
+      },
+      "/nix/store/zcc3ps8kx9vbfzr4c5qcm2hhyfifddkk-libxdmcp-1.1.5": {
+        "narBytes": 31912,
+        "zstdBytes": 11190
+      },
+      "/nix/store/zgh6gn8hzq8n42id5f6sdhb4h567dahi-kmod-31-lib": {
+        "narBytes": 132696,
+        "zstdBytes": 58877
+      },
+      "/nix/store/zm2cpgy1cz7y80ryhxym05wwzgqxz4zx-util-linux-minimal-2.42.4-swap": {
+        "narBytes": 164032,
+        "zstdBytes": 55834
+      },
+      "/nix/store/zy879gpqy4w1yyzf1q0cbfkpa9fvs7xf-libffi-3.8.0": {
+        "narBytes": 99896,
+        "zstdBytes": 39714
+      }
+    },
+    "executableBytes": 269584560,
+    "incremental": {},
+    "package": {
+      "narBytes": 270238656,
+      "paths": 1,
+      "zstdBytes": 137096958
+    },
+    "root": "/nix/store/r42rqmkv0a5fkrpsb9wgj9wjdxv1hq04-omp-19.3.0"
+  }
+}

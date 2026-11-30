@@ -1,0 +1,54 @@
+{
+  "arm": {
+    "audioOverCompilerAndLibc": {
+      "cacheFileBytes": 21331502,
+      "narBytes": 88588184,
+      "paths": 41
+    },
+    "buildsPlanned": "these 2243 derivations will be built:",
+    "compilerAndLibc": {
+      "cacheFileBytes": 14252707,
+      "narBytes": 59910920,
+      "paths": 6
+    },
+    "pipewireOverAudio": {
+      "cacheFileBytes": 188460935,
+      "narBytes": 567732920,
+      "paths": 157
+    },
+    "roots": {
+      "alsa": "/nix/store/hs142rv75ssn0g6di4ivp94ii7kgywdp-alsa-lib-1.2.16.1",
+      "compilerLib": "/nix/store/w79cl5jdx1hggkmy4miwhb1j9w1pb7qg-gcc-16.2.0-lib",
+      "glibc": "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57",
+      "pipewire": "/nix/store/fb4ndjzc9vm4fiy30a5vp096qwigznk6-pipewire-1.6.11",
+      "pulse": "/nix/store/wracfw0cwjhsqw4flihn2mjww2h17jdy-libpulseaudio-17.0"
+    },
+    "sourcePlan": "these 481 paths will be fetched (53.7 MiB download, 2.9 GiB unpacked):"
+  },
+  "x64": {
+    "audioOverCompilerAndLibc": {
+      "cacheFileBytes": 23044673,
+      "narBytes": 73098760,
+      "paths": 41
+    },
+    "buildsPlanned": "these 2241 derivations will be built:",
+    "compilerAndLibc": {
+      "cacheFileBytes": 14864026,
+      "narBytes": 49251896,
+      "paths": 6
+    },
+    "pipewireOverAudio": {
+      "cacheFileBytes": 187135168,
+      "narBytes": 544564544,
+      "paths": 155
+    },
+    "roots": {
+      "alsa": "/nix/store/4anfh4wyg0bckkj4h29lda6n5v7kq6hh-alsa-lib-1.2.16.1",
+      "compilerLib": "/nix/store/myhwfdgqm39yms5clinafii9i1nmq43h-gcc-16.2.0-lib",
+      "glibc": "/nix/store/r3hvhzl5fxhrgn0rfy5g7rda17702pj4-glibc-2.44-57",
+      "pipewire": "/nix/store/pygxxs9lvg40d8514z3ansm2y078n48c-pipewire-1.6.11",
+      "pulse": "/nix/store/r645g67lgfmnzxkx46dllaw526r4a72v-libpulseaudio-17.0"
+    },
+    "sourcePlan": "these 481 paths will be fetched (53.1 MiB download, 2.9 GiB unpacked):"
+  }
+}
