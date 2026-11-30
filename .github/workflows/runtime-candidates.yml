@@ -1,0 +1,61 @@
+name: Experimental Linux agent candidates
+on:
+  push:
+    branches: [codex/lightweight-agent-runtime-feasibility]
+    paths:
+      - '.github/workflows/runtime-candidates.yml'
+      - 'experiments/lightweight-agent-runtime/packages.nix'
+      - 'experiments/lightweight-agent-runtime/adapter.mjs'
+      - 'experiments/lightweight-agent-runtime/package*.json'
+      - 'experiments/lightweight-agent-runtime/probe.py'
+permissions:
+  contents: read
+jobs:
+  footprint:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04-arm, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            extra-substituters = https://mattatgit-centaur.cachix.org
+            extra-trusted-public-keys = mattatgit-centaur.cachix.org-1:ouvsfGud6lFrvNNxpE1S5yGkNFm9J2WKtnIm38OSQ58=
+      - name: Build and measure isolated candidates
+        working-directory: experiments/lightweight-agent-runtime
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund --ignore-scripts
+          mkdir -p out/results
+          ./node_modules/.bin/esbuild adapter.mjs --bundle --minify --platform=node --target=node22 --format=esm --outfile=out/adapter.mjs --banner:js="import {createRequire as makeRequire} from 'node:module';const require=makeRequire(import.meta.url);"
+          nixpkgs=github:NixOS/nixpkgs/b0cafddb6da84ccdbe4debc8f2779c287bcff9a8
+          build() {
+            nix build --impure --no-link --print-out-paths --expr "(import ./packages.nix { pkgs = (builtins.getFlake \"$nixpkgs\").legacyPackages.\${builtins.currentSystem}; bundle = ./out/adapter.mjs; }).$1"
+          }
+          for name in omp pi adapter; do
+            root=$(build "$name")
+            "$root/bin/$name" --version
+            binary=bin/$name
+            if [ "$name" = adapter ]; then binary=adapter.mjs; fi
+            python3 measure.py "$root" "$binary" --out "out/results/$name.json"
+            echo "$root" > "out/$name.path"
+          done
+          python3 probe.py "$(cat out/omp.path)/bin/omp" "$(cat out/pi.path)/bin/pi" "$(cat out/adapter.path)/bin/adapter" out/results/protocol.json
+      - name: Compare with desktop and published Centaur closures
+        working-directory: experiments/lightweight-agent-runtime
+        run: |
+          set -euo pipefail
+          if [ "$(uname -m)" = aarch64 ]; then centaur=/nix/store/jayg30lchvkh2zr9rbjivq3i8rjli94c-centaur-gtk4-preview-0.4.0-preview; else centaur=/nix/store/rfr91nq5p8353hp3p6wx8sm9pc6k4rjw-centaur-gtk4-preview-0.4.0-preview; fi
+          nix-store --realise "$centaur" >/dev/null
+          desktop=$(nix build --impure --no-link --print-out-paths --expr '(import ./packages.nix { pkgs = (builtins.getFlake "github:NixOS/nixpkgs/b0cafddb6da84ccdbe4debc8f2779c287bcff9a8").legacyPackages.${builtins.currentSystem}; bundle = ./out/adapter.mjs; }).desktop')
+          nix path-info -r "$centaur" > out/results/centaur-paths.txt
+          nix path-info -r "$desktop" > out/results/desktop-paths.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: candidates-${{ matrix.os }}
+          path: experiments/lightweight-agent-runtime/out/results/

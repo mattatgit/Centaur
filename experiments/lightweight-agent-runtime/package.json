@@ -1,0 +1,7 @@
+{
+  "name": "centaur-runtime-feasibility",
+  "private": true,
+  "type": "module",
+  "dependencies": { "@earendil-works/pi-ai": "1.7.0" },
+  "devDependencies": { "esbuild": "0.27.0" }
+}
