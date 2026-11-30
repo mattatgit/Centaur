@@ -56,6 +56,18 @@
       "verified": false
     }
   ],
+  "networkRegression": {
+    "cases": [
+      "mixedAttachmentsTravelBothWays",
+      "guestRequestRecoversOnceOnBothPeers",
+      "lostAcknowledgementReplaysWithoutDuplicatingTheMessage"
+    ],
+    "elapsedMs": 2796,
+    "failed": 0,
+    "passedIncludingSetupAndCleanup": 5,
+    "platform": "macOS ARM64 loopback, Qt 6.12.0",
+    "skipped": 0
+  },
   "pairedLocalModel": [
     {
       "client": "omp",
