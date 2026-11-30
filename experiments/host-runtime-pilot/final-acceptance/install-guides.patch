@@ -1,0 +1,79 @@
+--- a/README.md
++++ b/README.md
+@@ -34,18 +34,9 @@
+
+ ### 3. Set up the AI agent (host computer only)
+
+-Centaur uses [oh-my-pi (OMP)](https://github.com/can1357/oh-my-pi) as its underlying AI runtime.
++**Joining by invitation?** Skip to step 4. The Host's computer runs the AI agent for the shared project.
+
+-Install OMP before launching Centaur on a computer that will host agent requests. For Nix 2.30 or newer:
+-
+-```sh
+-nix --extra-experimental-features 'nix-command flakes' \
+-  profile add github:can1357/oh-my-pi
+-```
+-
+-For older Nix versions, use `profile install` instead of `profile add`. See the [OMP installation instructions](https://github.com/can1357/oh-my-pi#install) for other methods.
+-
+-Guest computers joining a shared Centaur project do not need their own OMP installation.
++**Creating your own project or hosting others?** If your agent already works in Centaur, keep using it. For a new Host, open Console and paste the one setup command in the [Host agent guide](docs/OMP_NIXOS_SETUP.md#install-omp-on-the-host). It downloads the signed OMP 19.3.0 package for your machine. A missing download stops setup before anything is compiled.
+
+ ### 4. Launch Centaur
+
+--- a/docs/NIXOS_INSTALL.md
++++ b/docs/NIXOS_INSTALL.md
+@@ -78,7 +78,9 @@
+
+ ## 3. Set up the host and open Centaur
+
+-Before the first launch, install OMP on the computer that will host agent requests. Guests using a host's agent can go straight to launch. See [Set up the Centaur agent](OMP_NIXOS_SETUP.md#install-omp-on-the-host).
++**Guest:** If someone invited you to their project, launch Centaur with the command below and use **Join**. You can set up the agent later if you start hosting a project.
++
++**Host:** If your agent already works, go straight to launch. Otherwise use the [one-time Host setup command](OMP_NIXOS_SETUP.md#install-omp-on-the-host), then launch Centaur. The Host download uses the same signed cache you enabled in step 1.
+
+ ```sh
+ "$HOME/.local/state/nix/profiles/centaur-gtk4/bin/centaur-gtk4"
+--- a/docs/OMP_NIXOS_SETUP.md
++++ b/docs/OMP_NIXOS_SETUP.md
+@@ -4,25 +4,32 @@
+
+ ## Install OMP on the host
+
+-Use the same NixOS user account that runs Centaur. If `omp --version` already works for that user, keep the existing OMP installation.
++**If you are joining by invitation, skip this step.** The Host's computer runs the agent. If you start a project of your own later, come back here on that computer.
+
+-For Nix 2.30 or newer, install OMP with:
++**If you are the Host and your agent already works, keep it.** You can go straight to choosing your model.
++
++For a new Host, first complete [the Centaur cache setup](NIXOS_INSTALL.md#1-enable-the-signed-binary-cache). Open **Console** as the person who uses Centaur. Copy and paste this whole block once, then press Enter. The same block works on ARM64 and x86-64 NixOS.
+
+ ```sh
+-nix --extra-experimental-features 'nix-command flakes' \
+-  profile add github:can1357/oh-my-pi
++(
++  setup=$(mktemp) || exit 1
++  trap 'rm -f -- "$setup"' EXIT
++  curl -fL --proto '=https' --proto-redir '=https' https://github.com/mattatgit/Centaur/releases/download/omp-19.3.0-r1/install-centaur-omp.sh -o "$setup" &&
++    printf '%s  %s\n' f1dcb0a6ace62fbdc0855e90f719dfa504ec5bdef13ef5ed348a20f2af55cd24 "$setup" | sha256sum --check --status &&
++    bash "$setup"
++)
+ ```
+
+-For older Nix versions, use `profile install` in place of `profile add`. See the [OMP installation instructions](https://github.com/can1357/oh-my-pi#install) for other installation methods.
++Wait for **The Centaur Host runtime is ready**, or a message that an existing agent is available. If you already have a working provider connection, reopen Centaur and choose **Refresh** in Settings. If you see a download or verification error, check your connection and retry the same block. Setup stops if a verified download is unavailable. It will never compile OMP on your computer.
+
+-Check that the executable is available.
++**Connecting your first provider.** With a new installation, open Console and paste the following command. Choose your provider from the list, then follow its normal sign-in prompts. Use the provider and account your organisation has approved for OMP. Once connected, reopen Centaur, go to **Settings → LLM and Model**, choose **Refresh** and select your model.
+
+ ```sh
+-omp --version
++"$HOME/.local/bin/omp" login
+ ```
+
+-Then [open Centaur GTK4](NIXOS_INSTALL.md#3-set-up-the-host-and-open-centaur).
++The installer keeps OMP in its own profile. If you installed this package, you can check its version with `"$HOME/.local/bin/omp" --version`. It should say `omp/19.3.0`. An existing working installation can report a different version.
+
+ ## Connect a provider and choose a model
+
+ 1. On the host computer, open **Settings → LLM and Model** in Centaur.

@@ -42,7 +42,7 @@ def result_ok(task, before, source, messages):
         return source.read_bytes()==before and any(m.get("kind")=="agent" and detail in m.get("text","").lower() for m in messages)
     return after==expected
 
-def run(args, task, parent, env, cli):
+def run(args, task, parent, env, cli, *, model="fixture/inkpad"):
     clock=time.monotonic
     start=clock()
     data=parent/"data"
@@ -65,7 +65,7 @@ def run(args, task, parent, env, cli):
         (private/"attachments").mkdir()
         (private/"attachments"/(digest+".png")).write_bytes(png)
         fields["attachments"]=[dict(type="image",hash=digest,format="png",width=96,height=96,bytes=len(png))]
-    env=dict(env,CENTAUR_AGENT=cli,CENTAUR_MODEL="fixture/inkpad",CENTAUR_HOST=str(args.bin_dir/"centaur-host"),
+    env=dict(env,CENTAUR_AGENT=cli,CENTAUR_MODEL=model,CENTAUR_HOST=str(args.bin_dir/"centaur-host"),
              CENTAUR_GTK_RUNNER=str(args.checker),CENTAUR_FIXTURE_STAGING=env["TMPDIR"],
              CENTAUR_ACTIVITY_TIMING_DIR=str(parent),CENTAUR_STUDY_TASK=task)
     proc=subprocess.Popen([str(args.bin_dir/"centaur-gtk4-bridge"),"--data-dir",str(data)],env=env,

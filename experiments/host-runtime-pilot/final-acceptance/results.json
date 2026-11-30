@@ -1,0 +1,78 @@
+{
+  "testDateUTC": "2026-11-30",
+  "pilot": "7a7ace318e9ba3a1ed2c5ddbc96edb93e09be037",
+  "centaur": "96859e95ce7dfc84f896af40909d0c943eb8afa4",
+  "systems": {
+    "aarch64-linux": {
+      "install": {
+        "system": "aarch64",
+        "installerSHA256": "f1dcb0a6ace62fbdc0855e90f719dfa504ec5bdef13ef5ed348a20f2af55cd24",
+        "httpsDownload": true,
+        "changedInstallerRejected": true,
+        "publicCacheMissingStopped": true,
+        "stagedInstall": true,
+        "existingExternalPreserved": true,
+        "explicitRuntimePreserved": true,
+        "brokenShortcutPreserved": true,
+        "repeatGenerationStable": true,
+        "version": "omp/19.3.0"
+      },
+      "emptyProfileSignIn": {
+        "settingsExit": 1,
+        "settingsListedProviders": false,
+        "missingDefaultModel": true,
+        "guideOpenedProviderPicker": true,
+        "loginCommandOfferedBrowser": true,
+        "openaiHTTPS": true,
+        "registeredClient": false,
+        "dedicatedHost": false,
+        "planPermission": false,
+        "codexCLI": true,
+        "identifiesOMP": true
+      },
+      "workAccountTest": "pending"
+    },
+    "x86_64-linux": {
+      "install": {
+        "system": "x86_64",
+        "installerSHA256": "f1dcb0a6ace62fbdc0855e90f719dfa504ec5bdef13ef5ed348a20f2af55cd24",
+        "httpsDownload": true,
+        "changedInstallerRejected": true,
+        "publicCacheMissingStopped": true,
+        "stagedInstall": true,
+        "existingExternalPreserved": true,
+        "explicitRuntimePreserved": true,
+        "brokenShortcutPreserved": true,
+        "repeatGenerationStable": true,
+        "version": "omp/19.3.0"
+      },
+      "emptyProfileSignIn": {
+        "settingsExit": 1,
+        "settingsListedProviders": false,
+        "missingDefaultModel": true,
+        "guideOpenedProviderPicker": true,
+        "loginCommandOfferedBrowser": true,
+        "openaiHTTPS": true,
+        "registeredClient": false,
+        "dedicatedHost": false,
+        "planPermission": false,
+        "codexCLI": true,
+        "identifiesOMP": true
+      },
+      "workAccountTest": "pending"
+    }
+  },
+  "macReference": {
+    "version": "18.12.3",
+    "executableSHA256": "f2a657b3320fcafa23055053940a45b26a8d3254e1412a158838013d670d6ec5",
+    "emptyProfile": {
+      "settingsExit": 1,
+      "settingsListedProviders": false,
+      "missingDefaultModel": true
+    }
+  },
+  "publicApplicationFeedComparison": {
+    "sameReleaseIDsAndManifestDigests": true,
+    "reference": "../evidence/application-feeds.json"
+  }
+}
