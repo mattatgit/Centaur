@@ -87,7 +87,9 @@ def environment(home, server):
     return env
 
 def rpc(cli, flags, env, cwd):
-    commands = ["get_state","get_available_models","get_login_providers","get_logout_accounts"]
+    commands = {"get_state": {}, "get_available_models": {}, "get_login_providers": {},
+                "get_logout_accounts": {"providerId": "openai-codex"},
+                "set_model": {"provider": "fixture", "modelId": "inkpad"}}
     proc = subprocess.Popen([cli, "--mode", "rpc", *flags], cwd=cwd, env=env, stdin=subprocess.PIPE,
         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, start_new_session=True)
     lines = queue.Queue()
@@ -95,7 +97,7 @@ def rpc(cli, flags, env, cwd):
     result = {}
     try:
         for cmd in commands:
-            proc.stdin.write(json.dumps(dict(type=cmd,id=cmd))+"\n")
+            proc.stdin.write(json.dumps(dict(type=cmd,id=cmd,**commands[cmd]))+"\n")
         proc.stdin.flush()
         end = time.monotonic()+12
         while time.monotonic()<end and any(cmd not in result for cmd in commands):
