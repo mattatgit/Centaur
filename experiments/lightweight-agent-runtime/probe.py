@@ -19,7 +19,8 @@ FLAGS = ["-p", "--mode", "json", "--no-session", "--no-skills", "--no-rules",
 PI_FLAGS = ["-p", "--mode", "json", "--no-session", "--no-skills", "--no-tools",
             "--no-extensions", "--no-context-files", "--no-prompt-templates"]
 INSTRUCTION = "Follow the attached Centaur request. Return only the required JSON."
-PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jhWQAAAAASUVORK5CYII=")
+# Validated 96px red PNG from the Centaur responsiveness benchmark.
+PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAIAAABt+uBvAAABDElEQVR4nO3OMQ0AIAAEsffvlx0HrL2BpAK6s30PfhDnB3F+EOcHcX4Q5wdxfhDnB3F+EOcHcX4Q5wdxfhDnB3F+EOcHcX4Q5wdxfhDnB3F+EOcHcX4Q5wdxfhDnB3F+EOcHcX4Q5wdxfhDnB3F+EOcHcX4Q5wdxfhDnB3F+EOcHcX4Q5wdxfhDnB3F+EOcHcX4Q5wdxfhDnB3F+EOcHcX4Q5wdxfhDnB3F+EOcHcX4Q5wdxfhDnB3F+EOcHcX4Q5wdxfhDnB3F+EOcHcX4Q5wdxfhDnB3F+EOcHcX4Q5wdxfhDnB3F+EOcHcX4Q5wdxfhDnB3F+EOcHcX4Q5wdxfhDnB3F+EOcHcX4QdwEMwnX/ivh3egAAAABJRU5ErkJggg==")
 
 class Provider(http.server.BaseHTTPRequestHandler):
     def log_message(self, *args):
@@ -94,7 +95,7 @@ def rpc(cli, flags, env, cwd):
             proc.stdin.write(json.dumps(dict(type=cmd,id=cmd))+"\n")
         proc.stdin.flush()
         end = time.monotonic()+12
-        while time.monotonic()<end and len(result)<len(commands):
+        while time.monotonic()<end and any(cmd not in result for cmd in commands):
             try: event=json.loads(lines.get(timeout=.3))
             except (ValueError,queue.Empty):
                 if proc.poll() is not None: break
@@ -177,7 +178,7 @@ def main():
             versions[name]=record
             print(name, [(t["correct"],t["firstMs"]) for t in record["trials"]], flush=True)
     args.out.write_text(json.dumps(versions,indent=2)+"\n")
-    if not all(t["correct"] and t["http"] and not t["http"][0]["tools"] for t in versions["adapter"]["trials"]):
+    if not all(t["correct"] and any(h["image"] for h in t["http"]) and all(not h["tools"] for h in t["http"]) for t in versions["adapter"]["trials"]):
         raise SystemExit("Adapter did not complete the fixture exchange")
 
 if __name__=="__main__": main()
