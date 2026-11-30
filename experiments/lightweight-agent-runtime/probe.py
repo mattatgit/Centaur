@@ -34,7 +34,10 @@ class Provider(http.server.BaseHTTPRequestHandler):
         body = json.dumps(request["messages"], ensure_ascii=False)
         # Only booleans and counts leave the fixture. Do not store prompt or image data.
         self.server.seen.append(dict(image="data:image/" in body, tools=bool(request.get("tools")),
-                                     model=request["model"]))
+                                     model=request["model"], credential=self.headers.get("Authorization")=="Bearer disposable-fixture"))
+        if getattr(self.server, "failure", None):
+            self.send_error(self.server.failure, "fixture-diagnostic-must-stay-private")
+            return
         reply = self.server.answer(body)
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
@@ -116,7 +119,7 @@ def trial(command, env, work, server, cancel=False):
     before,len_before = time.monotonic(),len(server.seen)
     proc = subprocess.Popen(command, cwd=work, env=env, stdout=subprocess.PIPE,
                             stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-    rss, first, answer = [], [], []
+    rss, first, answer, errors = [], [], [], []
     def read():
         for line in proc.stdout:
             try: event=json.loads(line)
@@ -125,6 +128,9 @@ def trial(command, env, work, server, cancel=False):
                 first.append(round((time.monotonic()-before)*1000))
             msg=event.get("message",{})
             if event.get("type")=="message_end" and msg.get("role")=="assistant":
+                if msg.get("stopReason") in ("aborted","error"):
+                    label=msg.get("errorMessage")
+                    errors.append(label if label in ("authentication","rate_limit","provider_unavailable","cancelled","timeout","provider","input") else "unspecified")
                 try: answer.append(json.loads("".join(c["text"] for c in msg["content"] if c.get("type")=="text")))
                 except (KeyError,ValueError): pass
     reader=threading.Thread(target=read,daemon=True)
@@ -147,7 +153,7 @@ def trial(command, env, work, server, cancel=False):
     return dict(exit=proc.returncode, firstMs=first[0] if first else None, totalMs=round((time.monotonic()-before)*1000),
                 peakSampleKiB=max(rss,default=0), correct=answer==[{"kind":"question","message":"600"}],
                 http=server.seen[len_before:], cancelMs=round((time.monotonic()-stopped)*1000) if stopped else None,
-                forced=forced)
+                forced=forced, errors=errors)
 
 def main():
     parser=argparse.ArgumentParser()
@@ -175,6 +181,13 @@ def main():
             prompt.write_text("hold-open-fixture")
             record["cancellation"]=trial(cmd,env,work,server,True)
             server.release.set()
+            if name=="adapter":
+                prompt.write_text("Exercise a provider failure.")
+                record["failures"]={}
+                for status in (401,429,503):
+                    server.failure=status
+                    record["failures"][str(status)]=trial(cmd,env,work,server)
+                server.failure=None
             versions[name]=record
             print(name, [(t["correct"],t["firstMs"]) for t in record["trials"]], flush=True)
     args.out.write_text(json.dumps(versions,indent=2)+"\n")

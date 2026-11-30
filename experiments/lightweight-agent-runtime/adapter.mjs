@@ -1,6 +1,6 @@
 // Research adapter for a local HTTP fixture. It never discovers credentials or executes tools.
 import { stream } from "@earendil-works/pi-ai/api/openai-completions";
-import { open, realpath } from "node:fs/promises";
+import { open, realpath, stat } from "node:fs/promises";
 import { relative, resolve, sep, extname } from "node:path";
 
 const emit = (event) => process.stdout.write(JSON.stringify(event) + "\n");
@@ -12,11 +12,13 @@ const model = {
   reasoning: false, input: ["text", "image"], contextWindow: 65536, maxTokens: 8192,
   cost: {input: 0, output: 0, cacheRead: 0, cacheWrite: 0},
 };
+let failure = "input";
+let timedOut = false;
 const control = new AbortController();
 const cancel = () => control.abort();
 process.on("SIGINT", cancel);
 process.on("SIGTERM", cancel);
-const deadline = setTimeout(cancel, 30000);
+const deadline = setTimeout(() => {timedOut = true; cancel();}, 90000);
 
 async function attachment(arg, roots) {
   if (!arg.startsWith("@")) throw Error();
@@ -47,16 +49,31 @@ try {
     if (!files.length || files.length > 6) throw Error();
     const roots = [await realpath(resolve(".centaur"))];
     if (process.env.BENCH_PRIVATE) roots.push(await realpath(process.env.BENCH_PRIVATE));
+    // Centaur stages verified raster references in a QTemporaryDir outside the project.
+    // The test launcher supplies a dedicated private directory for this process family.
+    if (process.env.CENTAUR_FIXTURE_STAGING) {
+      const staging = await realpath(process.env.CENTAUR_FIXTURE_STAGING);
+      const meta = await stat(staging);
+      if (!meta.isDirectory() || meta.uid !== process.getuid() || (meta.mode & 0o077)) throw Error();
+      roots.push(staging);
+    }
     const content = [];
     for (const file of files) content.push(await attachment(file, roots));
     content.push({type:"text", text:finalInstruction});
     const port = Number(process.env.CENTAUR_FIXTURE_PORT);
     if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error();
     emit({type:"session"});
+    failure = "provider";
     const events = stream({...model, baseUrl: "http://127.0.0.1:" + port + "/v1"},
       {messages:[{role:"user", content, timestamp:Date.now()}]}, {
-        apiKey:"disposable-fixture", signal:control.signal, maxRetries:0, timeoutMs:20000,
-        fetch:(url, init) => fetch(url, {...init, redirect:"error"}),
+        apiKey:"disposable-fixture", signal:control.signal, maxRetries:0, timeoutMs:85000,
+        fetch:async (url, init) => {
+          const response = await fetch(url, {...init, redirect:"error"});
+          if ([401,403].includes(response.status)) failure = "authentication";
+          else if (response.status === 429) failure = "rate_limit";
+          else if (response.status >= 500) failure = "provider_unavailable";
+          return response;
+        },
       });
     let complete = false;
     let answerBytes = 0;
@@ -81,7 +98,8 @@ try {
   }
 } catch {
   const stopReason = control.signal.aborted ? "aborted" : "error";
-  emit({type:"message_end", message:{role:"assistant", stopReason, content:[]}});
+  const category = timedOut ? "timeout" : control.signal.aborted ? "cancelled" : failure;
+  emit({type:"message_end", message:{role:"assistant", stopReason, errorMessage:category, content:[]}});
   process.exitCode = 1;
 } finally {
   clearTimeout(deadline);
