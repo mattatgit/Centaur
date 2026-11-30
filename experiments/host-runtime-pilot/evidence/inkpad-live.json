@@ -1,0 +1,325 @@
+{
+  "model": "Qwen3-VL-8B-Instruct",
+  "modelRevision": "f982a07559d4a2f6c8744d840bf6fccab30eea96",
+  "weightSHA256": "67d1659bfe71b89d50b45a4ad1a9e5b997e5bb16ce5da66a6a6167abd569e9e2",
+  "visionProjectorSHA256": "c6ba85508d82f42590e6eb77d5340369ab6fecf107a7561d809523d8aa5f3bfd",
+  "inkpadSHA256": "44ee77597c39eb2634478d7d5c4dddfc32fb76e91c562b097b2d74ec00e3f96d",
+  "modelEndpoint": "authorised private, loopback-only, test key",
+  "externalSubscriptionTested": false,
+  "systems": {
+    "aarch64-linux": {
+      "centaurInkpad": [
+        {
+          "task": "info",
+          "verified": false,
+          "unchanged": true,
+          "revision": 1,
+          "endToEndMs": 180009,
+          "stopToSettledMs": null,
+          "errorCodes": [
+            "agent_deadline"
+          ],
+          "validationCategories": [],
+          "phaseCategories": [
+            "starting",
+            "waiting",
+            "responding",
+            "failed"
+          ],
+          "provider": "local real model"
+        },
+        {
+          "task": "edit",
+          "verified": false,
+          "unchanged": true,
+          "revision": 1,
+          "endToEndMs": 124063,
+          "stopToSettledMs": null,
+          "errorCodes": [
+            "recovery_exhausted"
+          ],
+          "validationCategories": [
+            "anchor_missing",
+            "anchor_missing",
+            "anchor_missing"
+          ],
+          "phaseCategories": [
+            "starting",
+            "waiting",
+            "responding",
+            "receiving_edit",
+            "finishing",
+            "complete",
+            "correcting"
+          ],
+          "provider": "local real model"
+        },
+        {
+          "task": "visual",
+          "verified": false,
+          "unchanged": true,
+          "revision": 1,
+          "endToEndMs": 180017,
+          "stopToSettledMs": null,
+          "errorCodes": [
+            "agent_deadline"
+          ],
+          "validationCategories": [],
+          "phaseCategories": [
+            "starting",
+            "preparing_images",
+            "waiting",
+            "responding",
+            "failed"
+          ],
+          "provider": "local real model"
+        },
+        {
+          "task": "cancel",
+          "verified": true,
+          "unchanged": true,
+          "revision": 1,
+          "endToEndMs": 41017,
+          "stopToSettledMs": 9,
+          "errorCodes": [],
+          "validationCategories": [],
+          "phaseCategories": [
+            "starting",
+            "waiting",
+            "responding"
+          ],
+          "provider": "local real model"
+        },
+        {
+          "task": "recovery",
+          "verified": true,
+          "unchanged": false,
+          "revision": 2,
+          "endToEndMs": 716,
+          "stopToSettledMs": null,
+          "errorCodes": [
+            "recovered"
+          ],
+          "validationCategories": [
+            "digest_mismatch"
+          ],
+          "phaseCategories": [
+            "starting",
+            "waiting",
+            "responding",
+            "finishing",
+            "complete",
+            "correcting",
+            "validating",
+            "saving"
+          ],
+          "provider": "controlled correction"
+        }
+      ],
+      "supplementalGuidedRequest": {
+        "task": "guided-width",
+        "verified": false,
+        "unchanged": true,
+        "revision": 1,
+        "endToEndMs": 115619,
+        "stopToSettledMs": null,
+        "errorCodes": [
+          "recovery_exhausted"
+        ],
+        "validationCategories": [
+          "anchor_missing",
+          "anchor_missing",
+          "anchor_missing"
+        ],
+        "phaseCategories": [
+          "starting",
+          "waiting",
+          "responding",
+          "receiving_edit",
+          "finishing",
+          "complete",
+          "correcting"
+        ],
+        "provider": "local real model"
+      },
+      "directOMPImage": {
+        "answerIdentifiedColour": true,
+        "providerError": false,
+        "timedOut": false,
+        "exitCode": 0
+      },
+      "settingsAndImageFixture": {
+        "fiveSettingsCommands": true,
+        "modelSelected": true,
+        "loginMethods": 101,
+        "imageSynchronized": true,
+        "imageSHA256": "7486794255e18b37e797d160a844db939fb9c69e22658a70563e1754670ac671",
+        "fixtureBearerAccepted": true,
+        "structuredAnswer": true,
+        "toolsAdvertised": false,
+        "firstActivityMs": 197
+      }
+    },
+    "x86_64-linux": {
+      "centaurInkpad": [
+        {
+          "task": "info",
+          "verified": false,
+          "unchanged": true,
+          "revision": 1,
+          "endToEndMs": 180143,
+          "stopToSettledMs": null,
+          "errorCodes": [
+            "agent_deadline"
+          ],
+          "validationCategories": [],
+          "phaseCategories": [
+            "starting",
+            "waiting",
+            "responding",
+            "failed"
+          ],
+          "provider": "local real model"
+        },
+        {
+          "task": "edit",
+          "verified": false,
+          "unchanged": true,
+          "revision": 1,
+          "endToEndMs": 132820,
+          "stopToSettledMs": null,
+          "errorCodes": [
+            "recovery_exhausted"
+          ],
+          "validationCategories": [
+            "anchor_missing",
+            "anchor_missing",
+            "anchor_missing"
+          ],
+          "phaseCategories": [
+            "starting",
+            "waiting",
+            "responding",
+            "receiving_edit",
+            "finishing",
+            "complete",
+            "correcting"
+          ],
+          "provider": "local real model"
+        },
+        {
+          "task": "visual",
+          "verified": false,
+          "unchanged": true,
+          "revision": 1,
+          "endToEndMs": 180166,
+          "stopToSettledMs": null,
+          "errorCodes": [
+            "agent_deadline"
+          ],
+          "validationCategories": [],
+          "phaseCategories": [
+            "starting",
+            "preparing_images",
+            "waiting",
+            "responding",
+            "failed"
+          ],
+          "provider": "local real model"
+        },
+        {
+          "task": "cancel",
+          "verified": true,
+          "unchanged": true,
+          "revision": 1,
+          "endToEndMs": 47066,
+          "stopToSettledMs": 91,
+          "errorCodes": [],
+          "validationCategories": [],
+          "phaseCategories": [
+            "starting",
+            "waiting",
+            "responding"
+          ],
+          "provider": "local real model"
+        },
+        {
+          "task": "recovery",
+          "verified": true,
+          "unchanged": false,
+          "revision": 2,
+          "endToEndMs": 12427,
+          "stopToSettledMs": null,
+          "errorCodes": [
+            "recovered"
+          ],
+          "validationCategories": [
+            "digest_mismatch"
+          ],
+          "phaseCategories": [
+            "starting",
+            "waiting",
+            "responding",
+            "finishing",
+            "complete",
+            "correcting",
+            "validating",
+            "saving"
+          ],
+          "provider": "controlled correction"
+        }
+      ],
+      "supplementalGuidedRequest": {
+        "task": "guided-width",
+        "verified": false,
+        "unchanged": true,
+        "revision": 1,
+        "endToEndMs": 129055,
+        "stopToSettledMs": null,
+        "errorCodes": [
+          "recovery_exhausted"
+        ],
+        "validationCategories": [
+          "anchor_missing",
+          "anchor_missing",
+          "anchor_missing"
+        ],
+        "phaseCategories": [
+          "starting",
+          "waiting",
+          "responding",
+          "receiving_edit",
+          "finishing",
+          "complete",
+          "correcting"
+        ],
+        "provider": "local real model"
+      },
+      "directOMPImage": {
+        "answerIdentifiedColour": true,
+        "providerError": false,
+        "timedOut": false,
+        "exitCode": 0
+      },
+      "settingsAndImageFixture": {
+        "fiveSettingsCommands": true,
+        "modelSelected": true,
+        "loginMethods": 101,
+        "imageSynchronized": true,
+        "imageSHA256": "7486794255e18b37e797d160a844db939fb9c69e22658a70563e1754670ac671",
+        "fixtureBearerAccepted": true,
+        "structuredAnswer": true,
+        "toolsAdvertised": false,
+        "firstActivityMs": 3318
+      }
+    }
+  },
+  "instrumentedPrivateProvider": {
+    "scope": "ARM64 standard trials, both direct image and guided width trials; includes runtime probes",
+    "requests": 70,
+    "httpStatuses": {
+      "200": 70
+    },
+    "requestsWithAnImage": 3
+  }
+}

@@ -22,7 +22,7 @@ def main():
     for arg in ["omp","editor","bin-dir","checker","out"]:
         p.add_argument("--"+arg,required=True,type=Path)
     p.add_argument("--port",type=int,required=True)
-    p.add_argument("--tasks",nargs="+",default=["info","edit","visual","cancel","recovery"],choices=[*inkpad.TASKS,"detailed-width"])
+    p.add_argument("--tasks",nargs="+",default=["info","edit","visual","cancel","recovery"],choices=[*inkpad.TASKS,"detailed-width","guided-width"])
     a=p.parse_args()
     if hashlib.sha256(a.editor.read_bytes()).hexdigest()!=EXPECTED:
         raise ValueError("Unexpected editor revision")
@@ -36,13 +36,19 @@ def main():
             for key in ["DISPLAY","XAUTHORITY","XDG_RUNTIME_DIR","DBUS_SESSION_BUS_ADDRESS","GDK_BACKEND"]:
                 if key in os.environ:
                     env[key]=os.environ[key]
-            operation="edit" if task=="detailed-width" else task
+            operation="edit" if task in ("detailed-width", "guided-width") else task
             original=inkpad.TASKS[operation]
             try:
                 if task=="detailed-width":
                     inkpad.TASKS[operation]=("Set the default window width to 612 pixels. Keep the current height, "
                         "markup, Python and CSS exactly as they are. Use only the focused window-size change "
                         "and copy the current revision fingerprint exactly.")
+                if task=="guided-width":
+                    inkpad.TASKS[operation] = (
+                        "Set Inkpad's default width to 612 pixels while preserving the height and every file. "
+                        "Use the focused patch format from your instructions. Leave edits empty, set conflict to null, "
+                        "put only width in windowSize and use the exact baseSha256 of the current document."
+                    )
                 result=inkpad.run(a,operation,path,env,str(a.omp))
             finally:
                 inkpad.TASKS[operation]=original

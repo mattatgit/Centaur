@@ -1,0 +1,38 @@
+{
+  "aarch64-linux": {
+    "emptyStoreHTTP": {
+      "nar": 219736895,
+      "metadata": 39185,
+      "paths": 49,
+      "rehash": true
+    },
+    "sharedLibrariesHTTP": {
+      "nar": 184462696,
+      "metadata": 39185,
+      "paths": 2,
+      "rehash": true
+    },
+    "filesystem": {
+      "completeClosureAllocatedBytes": 537964544,
+      "incrementalTwoPathAllocatedBytes": 377663488
+    }
+  },
+  "x86_64-linux": {
+    "emptyStoreHTTP": {
+      "nar": 227458337,
+      "metadata": 39136,
+      "paths": 49,
+      "rehash": true
+    },
+    "sharedLibrariesHTTP": {
+      "nar": 189942684,
+      "metadata": 39136,
+      "paths": 2,
+      "rehash": true
+    },
+    "filesystem": {
+      "completeClosureAllocatedBytes": 527884288,
+      "incrementalTwoPathAllocatedBytes": 394424320
+    }
+  }
+}

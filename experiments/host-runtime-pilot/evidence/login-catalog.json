@@ -1,0 +1,56 @@
+{
+  "aarch64-linux": {
+    "methodIDs": 101,
+    "advertised": {
+      "ChatGPT": [
+        "openai-codex"
+      ],
+      "Claude": [
+        "anthropic"
+      ],
+      "OpenRouter": [
+        "openrouter"
+      ],
+      "Copilot": [
+        "github-copilot"
+      ],
+      "Gemini": [
+        "google"
+      ]
+    },
+    "settingsRPC": {
+      "get_state": true,
+      "get_available_models": true,
+      "get_login_providers": true,
+      "get_logout_accounts": true,
+      "set_model": true
+    }
+  },
+  "x86_64-linux": {
+    "methodIDs": 101,
+    "advertised": {
+      "ChatGPT": [
+        "openai-codex"
+      ],
+      "Claude": [
+        "anthropic"
+      ],
+      "OpenRouter": [
+        "openrouter"
+      ],
+      "Copilot": [
+        "github-copilot"
+      ],
+      "Gemini": [
+        "google"
+      ]
+    },
+    "settingsRPC": {
+      "get_state": true,
+      "get_available_models": true,
+      "get_login_providers": true,
+      "get_logout_accounts": true,
+      "set_model": true
+    }
+  }
+}

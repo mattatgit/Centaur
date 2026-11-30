@@ -1,0 +1,1139 @@
+{
+  "libraries": {
+    "acl-2.4.0": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://savannah.nongnu.org/projects/acl",
+        "license": {
+          "id": "GPL-2.0-or-later",
+          "url": "https://spdx.org/licenses/GPL-2.0-or-later.html"
+        },
+        "nixpkgsAttribute": "acl",
+        "sourceURLs": [
+          "https://download.savannah.gnu.org/releases/acl/acl-2.4.0.tar.gz"
+        ],
+        "version": "2.4.0"
+      }
+    },
+    "alsa-lib-1.2.16.1": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "http://www.alsa-project.org/",
+        "license": {
+          "id": "LGPL-2.1-or-later",
+          "url": "https://spdx.org/licenses/LGPL-2.1-or-later.html"
+        },
+        "nixpkgsAttribute": "alsa-lib",
+        "sourceURLs": [
+          "mirror://alsa/lib/alsa-lib-1.2.16.1.tar.bz2"
+        ],
+        "version": "1.2.16.1"
+      }
+    },
+    "alsa-topology-conf-1.2.5.1": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://www.alsa-project.org/",
+        "license": {
+          "id": "BSD-3-Clause",
+          "url": "https://spdx.org/licenses/BSD-3-Clause.html"
+        },
+        "nixpkgsAttribute": "alsa-topology-conf",
+        "sourceURLs": [
+          "mirror://alsa/lib/alsa-topology-conf-1.2.5.1.tar.bz2"
+        ],
+        "version": "1.2.5.1"
+      }
+    },
+    "alsa-ucm-conf-1.2.16.1": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://www.alsa-project.org/",
+        "license": {
+          "id": "BSD-3-Clause",
+          "url": "https://spdx.org/licenses/BSD-3-Clause.html"
+        },
+        "nixpkgsAttribute": "alsa-ucm-conf",
+        "sourceURLs": [
+          "mirror://alsa/lib/alsa-ucm-conf-1.2.16.1.tar.bz2"
+        ],
+        "version": "1.2.16.1"
+      }
+    },
+    "attr-2.6.0": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://savannah.nongnu.org/projects/attr/",
+        "license": {
+          "id": "GPL-2.0-or-later",
+          "url": "https://spdx.org/licenses/GPL-2.0-or-later.html"
+        },
+        "nixpkgsAttribute": "attr",
+        "sourceURLs": [
+          "https://download.savannah.gnu.org/releases/attr/attr-2.6.0.tar.gz"
+        ],
+        "version": "2.6.0"
+      }
+    },
+    "bash-5.3p20": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://www.gnu.org/software/bash/",
+        "license": {
+          "id": "GPL-3.0-or-later",
+          "url": "https://spdx.org/licenses/GPL-3.0-or-later.html"
+        },
+        "nixpkgsAttribute": "bashNonInteractive",
+        "sourceURLs": [
+          "https://ftpmirror.gnu.org/bash/bash-5.3.tar.gz"
+        ],
+        "version": "5.3p20"
+      }
+    },
+    "coreutils-9.12": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://www.gnu.org/software/coreutils/",
+        "license": {
+          "id": "GPL-3.0-or-later",
+          "url": "https://spdx.org/licenses/GPL-3.0-or-later.html"
+        },
+        "nixpkgsAttribute": "coreutils",
+        "sourceURLs": [
+          "https://ftpmirror.gnu.org/coreutils/coreutils-9.12.tar.xz"
+        ],
+        "version": "9.12"
+      }
+    },
+    "dbus-1.16.2-lib": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://www.freedesktop.org/wiki/Software/dbus/",
+        "license": {
+          "id": "GPL-2.0-or-later",
+          "url": "https://spdx.org/licenses/GPL-2.0-or-later.html"
+        },
+        "nixpkgsAttribute": "dbus",
+        "sourceURLs": [
+          "https://dbus.freedesktop.org/releases/dbus/dbus-1.16.2.tar.xz"
+        ],
+        "version": "1.16.2"
+      }
+    },
+    "dconf-51.0-lib": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://gitlab.gnome.org/GNOME/dconf",
+        "license": {
+          "id": "LGPL-2.1-or-later",
+          "url": "https://spdx.org/licenses/LGPL-2.1-or-later.html"
+        },
+        "nixpkgsAttribute": "dconf",
+        "sourceURLs": [
+          "mirror://gnome/sources/dconf/51/dconf-51.0.tar.xz"
+        ],
+        "version": "51.0"
+      }
+    },
+    "fftw-single-3.3.11": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://www.fftw.org/",
+        "license": {
+          "id": "GPL-2.0-or-later",
+          "url": "https://spdx.org/licenses/GPL-2.0-or-later.html"
+        },
+        "nixpkgsAttribute": "fftwFloat",
+        "sourceURLs": [
+          "https://fftw.org/fftw-3.3.11.tar.gz",
+          "ftp://ftp.fftw.org/pub/fftw/fftw-3.3.11.tar.gz"
+        ],
+        "version": "3.3.11"
+      }
+    },
+    "flac-1.5.0": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://xiph.org/flac/",
+        "license": [
+          {
+            "id": "BSD-3-Clause",
+            "url": "https://spdx.org/licenses/BSD-3-Clause.html"
+          },
+          {
+            "id": "GFDL-1.3-or-later",
+            "url": "https://spdx.org/licenses/GFDL-1.3-or-later.html"
+          },
+          {
+            "id": "GPL-2.0-or-later",
+            "url": "https://spdx.org/licenses/GPL-2.0-or-later.html"
+          },
+          {
+            "id": "LGPL-2.1-or-later",
+            "url": "https://spdx.org/licenses/LGPL-2.1-or-later.html"
+          }
+        ],
+        "nixpkgsAttribute": "flac",
+        "sourceURLs": [
+          "https://downloads.xiph.org/releases/flac/flac-1.5.0.tar.xz"
+        ],
+        "version": "1.5.0"
+      }
+    },
+    "gcc-16.2.0-lib": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://gcc.gnu.org/",
+        "license": {
+          "id": "GPL-3.0-or-later",
+          "url": "https://spdx.org/licenses/GPL-3.0-or-later.html"
+        },
+        "nixpkgsAttribute": "libgcc",
+        "sourceURLs": [
+          "https://mirrorservice.org/sites/sourceware.org/pub/gcc/releases/gcc-16.2.0/gcc-16.2.0.tar.xz"
+        ],
+        "version": "16.2.0"
+      }
+    },
+    "gcc-16.2.0-libgcc": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://gcc.gnu.org/",
+        "license": {
+          "id": "GPL-3.0-or-later",
+          "url": "https://spdx.org/licenses/GPL-3.0-or-later.html"
+        },
+        "nixpkgsAttribute": "libgcc",
+        "sourceURLs": [
+          "https://mirrorservice.org/sites/sourceware.org/pub/gcc/releases/gcc-16.2.0/gcc-16.2.0.tar.xz"
+        ],
+        "version": "16.2.0"
+      }
+    },
+    "glib-2.90.0": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://gitlab.gnome.org/GNOME/glib",
+        "license": {
+          "id": "LGPL-2.1-or-later",
+          "url": "https://spdx.org/licenses/LGPL-2.1-or-later.html"
+        },
+        "nixpkgsAttribute": "glib",
+        "sourceURLs": [
+          "mirror://gnome/sources/glib/2.90/glib-2.90.0.tar.xz"
+        ],
+        "version": "2.90.0"
+      }
+    },
+    "glibc-2.44-57": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://www.gnu.org/software/libc/",
+        "license": {
+          "id": "LGPL-2.0-or-later",
+          "url": "https://spdx.org/licenses/LGPL-2.0-or-later.html"
+        },
+        "nixpkgsAttribute": "glibc",
+        "sourceURLs": [
+          "https://ftpmirror.gnu.org/glibc/glibc-2.44.tar.xz"
+        ],
+        "version": "2.44"
+      }
+    },
+    "gmp-with-cxx-6.3.0": {
+      "match": {
+        "aarch64-linux": "same upstream version; bootstrap output differs",
+        "x86_64-linux": "same upstream version; bootstrap output differs"
+      },
+      "package": {
+        "homepage": "https://gmplib.org/",
+        "license": {
+          "licenses": [
+            {
+              "id": "LGPL-3.0-or-later",
+              "url": "https://spdx.org/licenses/LGPL-3.0-or-later.html"
+            },
+            {
+              "id": "GPL-2.0-or-later",
+              "url": "https://spdx.org/licenses/GPL-2.0-or-later.html"
+            }
+          ],
+          "operator": "OR"
+        },
+        "nixpkgsAttribute": "gmp",
+        "sourceURLs": [
+          "mirror://gnu/gmp/gmp-6.3.0.tar.bz2",
+          "ftp://ftp.gmplib.org/pub/gmp-6.3.0/gmp-6.3.0.tar.bz2"
+        ],
+        "version": "6.3.0"
+      }
+    },
+    "kmod-31": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://git.kernel.org/pub/scm/utils/kernel/kmod/kmod.git/",
+        "license": [
+          {
+            "id": "LGPL-2.1-or-later",
+            "url": "https://spdx.org/licenses/LGPL-2.1-or-later.html"
+          },
+          {
+            "id": "GPL-2.0-or-later",
+            "url": "https://spdx.org/licenses/GPL-2.0-or-later.html"
+          }
+        ],
+        "nixpkgsAttribute": "kmod",
+        "sourceURLs": [
+          "https://git.kernel.org/pub/scm/utils/kernel/kmod/kmod.git/snapshot/kmod-31.tar.gz"
+        ],
+        "version": "31"
+      }
+    },
+    "kmod-31-lib": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://git.kernel.org/pub/scm/utils/kernel/kmod/kmod.git/",
+        "license": [
+          {
+            "id": "LGPL-2.1-or-later",
+            "url": "https://spdx.org/licenses/LGPL-2.1-or-later.html"
+          },
+          {
+            "id": "GPL-2.0-or-later",
+            "url": "https://spdx.org/licenses/GPL-2.0-or-later.html"
+          }
+        ],
+        "nixpkgsAttribute": "kmod",
+        "sourceURLs": [
+          "https://git.kernel.org/pub/scm/utils/kernel/kmod/kmod.git/snapshot/kmod-31.tar.gz"
+        ],
+        "version": "31"
+      }
+    },
+    "lame-4.0-lib": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://lame.sourceforge.io",
+        "license": {
+          "id": "LGPL-2.0",
+          "url": "https://spdx.org/licenses/LGPL-2.0.html"
+        },
+        "nixpkgsAttribute": "lame",
+        "sourceURLs": [
+          "mirror://sourceforge/lame/lame-4.0.tar.gz"
+        ],
+        "version": "4.0"
+      }
+    },
+    "libffi-3.8.0": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "http://sourceware.org/libffi/",
+        "license": {
+          "id": "MIT",
+          "url": "https://spdx.org/licenses/MIT.html"
+        },
+        "nixpkgsAttribute": "libffi",
+        "sourceURLs": [
+          "https://github.com/libffi/libffi/releases/download/v3.8.0/libffi-3.8.0.tar.gz"
+        ],
+        "version": "3.8.0"
+      }
+    },
+    "libidn2-2.3.8": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://www.gnu.org/software/libidn/#libidn2",
+        "license": [
+          {
+            "id": "LGPL-3.0-or-later",
+            "url": "https://spdx.org/licenses/LGPL-3.0-or-later.html"
+          },
+          {
+            "id": "GPL-2.0-or-later",
+            "url": "https://spdx.org/licenses/GPL-2.0-or-later.html"
+          },
+          {
+            "id": "GPL-3.0-or-later",
+            "url": "https://spdx.org/licenses/GPL-3.0-or-later.html"
+          }
+        ],
+        "nixpkgsAttribute": "libidn2",
+        "sourceURLs": [],
+        "version": "2.3.8"
+      }
+    },
+    "libmpg123-1.33.7": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://mpg123.org",
+        "license": {
+          "id": "LGPL-2.1-only",
+          "url": "https://spdx.org/licenses/LGPL-2.1-only.html"
+        },
+        "nixpkgsAttribute": "libmpg123",
+        "sourceURLs": [
+          "mirror://sourceforge/mpg123/mpg123-1.33.7.tar.bz2"
+        ],
+        "version": "1.33.7"
+      }
+    },
+    "libogg-1.3.6": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://xiph.org/ogg/",
+        "license": {
+          "id": "BSD-3-Clause",
+          "url": "https://spdx.org/licenses/BSD-3-Clause.html"
+        },
+        "nixpkgsAttribute": "libogg",
+        "sourceURLs": [
+          "https://downloads.xiph.org/releases/ogg/libogg-1.3.6.tar.xz"
+        ],
+        "version": "1.3.6"
+      }
+    },
+    "libopus-1.6.1": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://opus-codec.org/",
+        "license": {
+          "id": "BSD-3-Clause",
+          "url": "https://spdx.org/licenses/BSD-3-Clause.html"
+        },
+        "nixpkgsAttribute": "libopus",
+        "sourceURLs": [
+          "https://gitlab.xiph.org/api/v4/projects/xiph%2Fopus/repository/archive.tar.gz?sha=refs%2Ftags%2Fv1.6.1"
+        ],
+        "version": "1.6.1"
+      }
+    },
+    "libpulseaudio-17.0": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "http://www.pulseaudio.org/",
+        "license": {
+          "id": "LGPL-2.0-or-later",
+          "url": "https://spdx.org/licenses/LGPL-2.0-or-later.html"
+        },
+        "nixpkgsAttribute": "libpulseaudio",
+        "sourceURLs": [
+          "https://freedesktop.org/software/pulseaudio/releases/pulseaudio-17.0.tar.xz"
+        ],
+        "version": "17.0"
+      }
+    },
+    "libselinux-3.11": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://github.com/SELinuxProject/selinux",
+        "license": {
+          "id": "GPL-2.0-or-later",
+          "url": "https://spdx.org/licenses/GPL-2.0-or-later.html"
+        },
+        "nixpkgsAttribute": "libselinux",
+        "sourceURLs": [
+          "https://github.com/SELinuxProject/selinux/releases/download/3.11/libselinux-3.11.tar.gz"
+        ],
+        "version": "3.11"
+      }
+    },
+    "libsndfile-1.2.2": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://libsndfile.github.io/libsndfile/",
+        "license": {
+          "id": "LGPL-2.0-or-later",
+          "url": "https://spdx.org/licenses/LGPL-2.0-or-later.html"
+        },
+        "nixpkgsAttribute": "libsndfile",
+        "sourceURLs": [
+          "https://github.com/libsndfile/libsndfile/archive/1.2.2.tar.gz"
+        ],
+        "version": "1.2.2"
+      }
+    },
+    "libtool-2.6.2-lib": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://www.gnu.org/software/libtool/",
+        "license": {
+          "id": "GPL-2.0-or-later",
+          "url": "https://spdx.org/licenses/GPL-2.0-or-later.html"
+        },
+        "nixpkgsAttribute": "libtool",
+        "sourceURLs": [
+          "mirror://gnu/libtool/libtool-2.6.2.tar.gz"
+        ],
+        "version": "2.6.2"
+      }
+    },
+    "libunistring-1.4.2": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://www.gnu.org/software/libunistring/",
+        "license": {
+          "id": "LGPL-3.0-or-later",
+          "url": "https://spdx.org/licenses/LGPL-3.0-or-later.html"
+        },
+        "nixpkgsAttribute": "libunistring",
+        "sourceURLs": [
+          "https://ftpmirror.gnu.org/libunistring/libunistring-1.4.2.tar.gz"
+        ],
+        "version": "1.4.2"
+      }
+    },
+    "libvorbis-1.3.7": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://xiph.org/vorbis/",
+        "license": {
+          "id": "BSD-3-Clause",
+          "url": "https://spdx.org/licenses/BSD-3-Clause.html"
+        },
+        "nixpkgsAttribute": "libvorbis",
+        "sourceURLs": [
+          "https://downloads.xiph.org/releases/vorbis/libvorbis-1.3.7.tar.xz"
+        ],
+        "version": "1.3.7"
+      }
+    },
+    "libx11-1.8.14": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://gitlab.freedesktop.org/xorg/lib/libx11",
+        "license": [
+          {
+            "id": "MIT",
+            "url": "https://spdx.org/licenses/MIT.html"
+          },
+          {
+            "id": "MIT-open-group",
+            "url": "https://spdx.org/licenses/MIT-open-group.html"
+          },
+          {
+            "id": "X11",
+            "url": "https://spdx.org/licenses/X11.html"
+          },
+          {
+            "id": "HPND-doc",
+            "url": "https://spdx.org/licenses/HPND-doc.html"
+          },
+          {
+            "id": "HPND-sell-variant",
+            "url": "https://spdx.org/licenses/HPND-sell-variant.html"
+          },
+          {
+            "id": "TekHVC",
+            "url": "https://spdx.org/licenses/TekHVC.html"
+          },
+          {
+            "id": "HPND-doc-sell",
+            "url": "https://spdx.org/licenses/HPND-doc-sell.html"
+          },
+          {
+            "id": "HPND",
+            "url": "https://spdx.org/licenses/HPND.html"
+          },
+          {
+            "id": "BSD-1-Clause",
+            "url": "https://spdx.org/licenses/BSD-1-Clause.html"
+          },
+          {
+            "id": "ISC",
+            "url": "https://spdx.org/licenses/ISC.html"
+          }
+        ],
+        "nixpkgsAttribute": "libx11",
+        "sourceURLs": [
+          "mirror://xorg/individual/lib/libX11-1.8.14.tar.xz"
+        ],
+        "version": "1.8.14"
+      }
+    },
+    "libxau-1.0.12": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://gitlab.freedesktop.org/xorg/lib/libxau",
+        "license": {
+          "id": "MIT-open-group",
+          "url": "https://spdx.org/licenses/MIT-open-group.html"
+        },
+        "nixpkgsAttribute": "libxau",
+        "sourceURLs": [
+          "mirror://xorg/individual/lib/libXau-1.0.12.tar.xz"
+        ],
+        "version": "1.0.12"
+      }
+    },
+    "libxcb-1.17.0": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://gitlab.freedesktop.org/xorg/lib/libxcb",
+        "license": {
+          "id": "X11",
+          "url": "https://spdx.org/licenses/X11.html"
+        },
+        "nixpkgsAttribute": "libxcb",
+        "sourceURLs": [
+          "mirror://xorg/individual/lib/libxcb-1.17.0.tar.xz"
+        ],
+        "version": "1.17.0"
+      }
+    },
+    "libxcrypt-4.5.2": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://github.com/besser82/libxcrypt/",
+        "license": {
+          "id": "LGPL-2.1-or-later",
+          "url": "https://spdx.org/licenses/LGPL-2.1-or-later.html"
+        },
+        "nixpkgsAttribute": "libxcrypt",
+        "sourceURLs": [
+          "https://github.com/besser82/libxcrypt/releases/download/v4.5.2/libxcrypt-4.5.2.tar.xz"
+        ],
+        "version": "4.5.2"
+      }
+    },
+    "libxdmcp-1.1.5": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://gitlab.freedesktop.org/xorg/lib/libxdmcp",
+        "license": {
+          "id": "MIT-open-group",
+          "url": "https://spdx.org/licenses/MIT-open-group.html"
+        },
+        "nixpkgsAttribute": "libxdmcp",
+        "sourceURLs": [
+          "mirror://xorg/individual/lib/libXdmcp-1.1.5.tar.xz"
+        ],
+        "version": "1.1.5"
+      }
+    },
+    "pcre2-10.49": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://www.pcre.org/",
+        "license": {
+          "id": "BSD-3-Clause",
+          "url": "https://spdx.org/licenses/BSD-3-Clause.html"
+        },
+        "nixpkgsAttribute": "pcre2",
+        "sourceURLs": [
+          "https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.49/pcre2-10.49.tar.bz2"
+        ],
+        "version": "10.49"
+      }
+    },
+    "soxr-0.1.3": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://soxr.sourceforge.net",
+        "license": {
+          "id": "LGPL-2.1-or-later",
+          "url": "https://spdx.org/licenses/LGPL-2.1-or-later.html"
+        },
+        "nixpkgsAttribute": "soxr",
+        "sourceURLs": [
+          "mirror://sourceforge/soxr/soxr-0.1.3-Source.tar.xz"
+        ],
+        "version": "0.1.3"
+      }
+    },
+    "speexdsp-1.2.1": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://www.speex.org/",
+        "license": {
+          "id": "BSD-3-Clause",
+          "url": "https://spdx.org/licenses/BSD-3-Clause.html"
+        },
+        "nixpkgsAttribute": "speexdsp",
+        "sourceURLs": [
+          "https://downloads.xiph.org/releases/speex/speexdsp-1.2.1.tar.gz"
+        ],
+        "version": "1.2.1"
+      }
+    },
+    "systemd-minimal-262": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://systemd.io",
+        "license": [
+          {
+            "id": "BSD-2-Clause",
+            "url": "https://spdx.org/licenses/BSD-2-Clause.html"
+          },
+          {
+            "id": "BSD-3-Clause",
+            "url": "https://spdx.org/licenses/BSD-3-Clause.html"
+          },
+          {
+            "id": "CC0-1.0",
+            "url": "https://spdx.org/licenses/CC0-1.0.html"
+          },
+          {
+            "id": "LGPL-2.1-or-later",
+            "url": "https://spdx.org/licenses/LGPL-2.1-or-later.html"
+          },
+          {
+            "id": "LGPL-2.0-or-later",
+            "url": "https://spdx.org/licenses/LGPL-2.0-or-later.html"
+          },
+          {
+            "id": "MIT",
+            "url": "https://spdx.org/licenses/MIT.html"
+          },
+          {
+            "id": "MIT-0",
+            "url": "https://spdx.org/licenses/MIT-0.html"
+          },
+          {
+            "id": "OFL-1.1",
+            "url": "https://spdx.org/licenses/OFL-1.1.html"
+          },
+          {
+            "id": "publicDomain",
+            "url": null
+          }
+        ],
+        "nixpkgsAttribute": "systemdMinimal",
+        "sourceURLs": [
+          "https://github.com/systemd/systemd/archive/refs/tags/v262.tar.gz"
+        ],
+        "version": "262"
+      }
+    },
+    "util-linux-minimal-2.42.4-lib": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://www.kernel.org/pub/linux/utils/util-linux/",
+        "license": {
+          "licenses": [
+            {
+              "id": "GPL-1.0-or-later",
+              "url": "https://spdx.org/licenses/GPL-1.0-or-later.html"
+            },
+            {
+              "id": "GPL-2.0-only",
+              "url": "https://spdx.org/licenses/GPL-2.0-only.html"
+            },
+            {
+              "id": "GPL-2.0-or-later",
+              "url": "https://spdx.org/licenses/GPL-2.0-or-later.html"
+            },
+            {
+              "id": "GPL-3.0-or-later",
+              "url": "https://spdx.org/licenses/GPL-3.0-or-later.html"
+            },
+            {
+              "id": "LGPL-2.1-or-later",
+              "url": "https://spdx.org/licenses/LGPL-2.1-or-later.html"
+            },
+            {
+              "id": "MIT",
+              "url": "https://spdx.org/licenses/MIT.html"
+            },
+            {
+              "id": "BSD-2-Clause",
+              "url": "https://spdx.org/licenses/BSD-2-Clause.html"
+            },
+            {
+              "id": "BSD-3-Clause",
+              "url": "https://spdx.org/licenses/BSD-3-Clause.html"
+            },
+            {
+              "id": "EUPL-1.2",
+              "url": "https://spdx.org/licenses/EUPL-1.2.html"
+            },
+            {
+              "id": "publicDomain",
+              "url": null
+            }
+          ],
+          "operator": "AND"
+        },
+        "nixpkgsAttribute": "util-linuxMinimal",
+        "sourceURLs": [
+          "https://cdn.kernel.org/pub/linux/utils/util-linux/v2.42/util-linux-2.42.4.tar.xz"
+        ],
+        "version": "2.42.4"
+      }
+    },
+    "util-linux-minimal-2.42.4-login": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://www.kernel.org/pub/linux/utils/util-linux/",
+        "license": {
+          "licenses": [
+            {
+              "id": "GPL-1.0-or-later",
+              "url": "https://spdx.org/licenses/GPL-1.0-or-later.html"
+            },
+            {
+              "id": "GPL-2.0-only",
+              "url": "https://spdx.org/licenses/GPL-2.0-only.html"
+            },
+            {
+              "id": "GPL-2.0-or-later",
+              "url": "https://spdx.org/licenses/GPL-2.0-or-later.html"
+            },
+            {
+              "id": "GPL-3.0-or-later",
+              "url": "https://spdx.org/licenses/GPL-3.0-or-later.html"
+            },
+            {
+              "id": "LGPL-2.1-or-later",
+              "url": "https://spdx.org/licenses/LGPL-2.1-or-later.html"
+            },
+            {
+              "id": "MIT",
+              "url": "https://spdx.org/licenses/MIT.html"
+            },
+            {
+              "id": "BSD-2-Clause",
+              "url": "https://spdx.org/licenses/BSD-2-Clause.html"
+            },
+            {
+              "id": "BSD-3-Clause",
+              "url": "https://spdx.org/licenses/BSD-3-Clause.html"
+            },
+            {
+              "id": "EUPL-1.2",
+              "url": "https://spdx.org/licenses/EUPL-1.2.html"
+            },
+            {
+              "id": "publicDomain",
+              "url": null
+            }
+          ],
+          "operator": "AND"
+        },
+        "nixpkgsAttribute": "util-linuxMinimal",
+        "sourceURLs": [
+          "https://cdn.kernel.org/pub/linux/utils/util-linux/v2.42/util-linux-2.42.4.tar.xz"
+        ],
+        "version": "2.42.4"
+      }
+    },
+    "util-linux-minimal-2.42.4-mount": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://www.kernel.org/pub/linux/utils/util-linux/",
+        "license": {
+          "licenses": [
+            {
+              "id": "GPL-1.0-or-later",
+              "url": "https://spdx.org/licenses/GPL-1.0-or-later.html"
+            },
+            {
+              "id": "GPL-2.0-only",
+              "url": "https://spdx.org/licenses/GPL-2.0-only.html"
+            },
+            {
+              "id": "GPL-2.0-or-later",
+              "url": "https://spdx.org/licenses/GPL-2.0-or-later.html"
+            },
+            {
+              "id": "GPL-3.0-or-later",
+              "url": "https://spdx.org/licenses/GPL-3.0-or-later.html"
+            },
+            {
+              "id": "LGPL-2.1-or-later",
+              "url": "https://spdx.org/licenses/LGPL-2.1-or-later.html"
+            },
+            {
+              "id": "MIT",
+              "url": "https://spdx.org/licenses/MIT.html"
+            },
+            {
+              "id": "BSD-2-Clause",
+              "url": "https://spdx.org/licenses/BSD-2-Clause.html"
+            },
+            {
+              "id": "BSD-3-Clause",
+              "url": "https://spdx.org/licenses/BSD-3-Clause.html"
+            },
+            {
+              "id": "EUPL-1.2",
+              "url": "https://spdx.org/licenses/EUPL-1.2.html"
+            },
+            {
+              "id": "publicDomain",
+              "url": null
+            }
+          ],
+          "operator": "AND"
+        },
+        "nixpkgsAttribute": "util-linuxMinimal",
+        "sourceURLs": [
+          "https://cdn.kernel.org/pub/linux/utils/util-linux/v2.42/util-linux-2.42.4.tar.xz"
+        ],
+        "version": "2.42.4"
+      }
+    },
+    "util-linux-minimal-2.42.4-swap": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://www.kernel.org/pub/linux/utils/util-linux/",
+        "license": {
+          "licenses": [
+            {
+              "id": "GPL-1.0-or-later",
+              "url": "https://spdx.org/licenses/GPL-1.0-or-later.html"
+            },
+            {
+              "id": "GPL-2.0-only",
+              "url": "https://spdx.org/licenses/GPL-2.0-only.html"
+            },
+            {
+              "id": "GPL-2.0-or-later",
+              "url": "https://spdx.org/licenses/GPL-2.0-or-later.html"
+            },
+            {
+              "id": "GPL-3.0-or-later",
+              "url": "https://spdx.org/licenses/GPL-3.0-or-later.html"
+            },
+            {
+              "id": "LGPL-2.1-or-later",
+              "url": "https://spdx.org/licenses/LGPL-2.1-or-later.html"
+            },
+            {
+              "id": "MIT",
+              "url": "https://spdx.org/licenses/MIT.html"
+            },
+            {
+              "id": "BSD-2-Clause",
+              "url": "https://spdx.org/licenses/BSD-2-Clause.html"
+            },
+            {
+              "id": "BSD-3-Clause",
+              "url": "https://spdx.org/licenses/BSD-3-Clause.html"
+            },
+            {
+              "id": "EUPL-1.2",
+              "url": "https://spdx.org/licenses/EUPL-1.2.html"
+            },
+            {
+              "id": "publicDomain",
+              "url": null
+            }
+          ],
+          "operator": "AND"
+        },
+        "nixpkgsAttribute": "util-linuxMinimal",
+        "sourceURLs": [
+          "https://cdn.kernel.org/pub/linux/utils/util-linux/v2.42/util-linux-2.42.4.tar.xz"
+        ],
+        "version": "2.42.4"
+      }
+    },
+    "xgcc-16.2.0-libgcc": {
+      "match": {
+        "aarch64-linux": "same upstream version; bootstrap output differs",
+        "x86_64-linux": "same upstream version; bootstrap output differs"
+      },
+      "package": {
+        "homepage": "https://gcc.gnu.org/",
+        "license": {
+          "id": "GPL-3.0-or-later",
+          "url": "https://spdx.org/licenses/GPL-3.0-or-later.html"
+        },
+        "nixpkgsAttribute": "libgcc",
+        "sourceURLs": [
+          "https://mirrorservice.org/sites/sourceware.org/pub/gcc/releases/gcc-16.2.0/gcc-16.2.0.tar.xz"
+        ],
+        "version": "16.2.0"
+      }
+    },
+    "xz-5.8.4": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://tukaani.org/xz/",
+        "license": [
+          {
+            "id": "GPL-2.0-or-later",
+            "url": "https://spdx.org/licenses/GPL-2.0-or-later.html"
+          },
+          {
+            "id": "LGPL-2.1-or-later",
+            "url": "https://spdx.org/licenses/LGPL-2.1-or-later.html"
+          }
+        ],
+        "nixpkgsAttribute": "xz",
+        "sourceURLs": [
+          "https://github.com/tukaani-project/xz/releases/download/v5.8.4/xz-5.8.4.tar.xz"
+        ],
+        "version": "5.8.4"
+      }
+    },
+    "zlib-1.3.2": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://zlib.net",
+        "license": {
+          "id": "Zlib",
+          "url": "https://spdx.org/licenses/Zlib.html"
+        },
+        "nixpkgsAttribute": "zlib",
+        "sourceURLs": [
+          "https://github.com/madler/zlib/releases/download/v1.3.2/zlib-1.3.2.tar.gz"
+        ],
+        "version": "1.3.2"
+      }
+    },
+    "zstd-1.5.7": {
+      "match": {
+        "aarch64-linux": "exact Nix output",
+        "x86_64-linux": "exact Nix output"
+      },
+      "package": {
+        "homepage": "https://facebook.github.io/zstd/",
+        "license": {
+          "id": "BSD-3-Clause",
+          "url": "https://spdx.org/licenses/BSD-3-Clause.html"
+        },
+        "nixpkgsAttribute": "zstd",
+        "sourceURLs": [
+          "https://github.com/facebook/zstd/archive/refs/tags/v1.5.7.tar.gz"
+        ],
+        "version": "1.5.7"
+      }
+    }
+  },
+  "nixpkgs": "f4a03c008967841f2a0b3cb7c436fc6fc31671f6",
+  "notes": "Nixpkgs package-level declarations and source archives. Bootstrap matches are explicitly marked. See the bundled OMP MIT license and third-party notices for OMP and omp-native."
+}

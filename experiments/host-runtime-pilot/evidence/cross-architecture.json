@@ -1,0 +1,28 @@
+[
+  {
+    "host": "aarch64",
+    "guest": "x86_64",
+    "localGuestRuntime": false,
+    "guestProviderRequests": 0,
+    "hostProviderRequests": 10,
+    "identicalSource": true,
+    "identicalChatIds": true,
+    "sameCorrectionRequest": true,
+    "revisionDelta": 1,
+    "savedWidth": 612,
+    "stopMessages": 1
+  },
+  {
+    "host": "x86_64",
+    "guest": "aarch64",
+    "localGuestRuntime": false,
+    "guestProviderRequests": 0,
+    "hostProviderRequests": 10,
+    "identicalSource": true,
+    "identicalChatIds": true,
+    "sameCorrectionRequest": true,
+    "revisionDelta": 1,
+    "savedWidth": 612,
+    "stopMessages": 1
+  }
+]

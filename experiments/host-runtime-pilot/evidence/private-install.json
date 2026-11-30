@@ -1,0 +1,24 @@
+[
+  {
+    "root": "/nix/store/n6fh4fz76ifn9q421n893m075dmxhd4m-omp-19.3.0",
+    "narHash": "sha256-3T7RXxyLhEvu39716wk2ZFwr2bbbZWmJuoE5UnnIsPc=",
+    "system": "aarch64-linux",
+    "receiptSHA256": "6989eb62f01f6a5d7b5062c164e3ea5bde24c2c330c40478b69a1ba041764a31",
+    "addedNARBytes": 377618696,
+    "missingCompressedBytes": 184462696,
+    "missingPaths": 2,
+    "version": "omp/19.3.0",
+    "sha256": "31f3fe2678e5f6e81d34ff54363de24b1a8965906c3a6980ed64f40780d67253"
+  },
+  {
+    "root": "/nix/store/r42rqmkv0a5fkrpsb9wgj9wjdxv1hq04-omp-19.3.0",
+    "narHash": "sha256-ThMU/MB90UYO60G+R2PUfalomMoj4f1EUG24yk5cikA=",
+    "system": "x86_64-linux",
+    "receiptSHA256": "6c5fa3fa979bceed282779a9151ab614561a42a489a21dc6821abd0819bf16aa",
+    "addedNARBytes": 394375984,
+    "missingCompressedBytes": 189942684,
+    "missingPaths": 2,
+    "version": "omp/19.3.0",
+    "sha256": "ff66b9bfaf91efedadf6ad8c51b2c429cbebbbbba3d857df7de9dd467c714713"
+  }
+]

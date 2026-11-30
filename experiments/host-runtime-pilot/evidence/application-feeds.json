@@ -1,0 +1,12 @@
+{
+  "gtk4-preview": {
+    "id": 438712527,
+    "revision": "96859e95ce7dfc84f896af40909d0c943eb8afa4",
+    "manifestSHA256": "f8846d744ebbe7240da25e12ce9e459f9ff16a33c5e69b8846f97715c4ab3096"
+  },
+  "gtk4-preview-x86_64-linux": {
+    "id": 452298121,
+    "revision": "96859e95ce7dfc84f896af40909d0c943eb8afa4",
+    "manifestSHA256": "cb4daa3c9c1cc161bd24c21bc862791457a7be42b8966b6b53ff40853b6048f9"
+  }
+}
