@@ -756,7 +756,8 @@ void Session::handle(const QJsonObject &command, QIODevice *sender) {
             if (canonical.startsWith(expected) && canonical.endsWith(".png") && command["imageRevision"] == state["revision"]) image = canonical;
             const auto messages = state["messages"].toArray();
             const auto context = Attachments::agentContext(messages, messages.size()-1, state["agentName"].toString("centaur"));
-            QJsonObject request{{"id", uid()}, {"author", author}, {"displayAuthor",displayName}, {"participant", participant}, {"text", text},
+            const auto clientId = messages.last().toObject()["clientId"].toString();
+            QJsonObject request{{"id", clientId.isEmpty() ? uid() : clientId}, {"author", author}, {"displayAuthor",displayName}, {"participant", participant}, {"text", text},
                 {"messageId",messages.last().toObject()["id"]}, {"referenceMessage",context["referenceMessage"]},
                 {"referenceAuthor",context["referenceAuthor"]}, {"attachments",context["attachments"]},
                 {"image", image}, {"imageRevision", state["revision"]}, {"comment", comment}, {"import", importAnswer}};
@@ -900,6 +901,18 @@ void Session::handle(const QJsonObject &command, QIODevice *sender) {
         state["archived"] = true;
         if (persist(id, state) && m_network->sharing(id)["enabled"].toBool()) m_network->stopSharing(id, nullptr, true);
     } else if (type == "cancel") {
+        const auto target = command["requestId"].toString();
+        const auto queue = state["agentQueue"].toArray();
+        const auto activity = m_activities.value(id);
+        if (!target.isEmpty()) {
+            bool matches = activity["requestId"] == target;
+            for (const auto &pending : queue) matches |= pending.toObject()["id"] == target;
+            if (!matches) return; // A delayed Stop cannot cancel a later request.
+        } else if (activity.isEmpty() && queue.isEmpty() && state["activeRequest"].toObject().isEmpty()
+                   && state["proposal"].toObject().isEmpty() && m_validatingProject != id && m_agentProject != id
+                   && state["importLocal"].toObject()["pending"].toObject().isEmpty()) {
+            return; // Includes an import worker still terminating after its work was cleared.
+        }
         if (m_imports.contains(id)) {
             auto *process=m_imports.value(id); process->terminate();
             QTimer::singleShot(2000,process,[process] { if (process->state()!=QProcess::NotRunning) process->kill(); });

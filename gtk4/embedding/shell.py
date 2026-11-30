@@ -65,6 +65,7 @@ class Centaur(Gtk.Application):
         self.pending_message = None
         self.project_pending = {}
         self.caption_key = None
+        self.stopping_request = None
         self.caption_since = 0
         self.request_timing = {}
         self.preview_timing = {}
@@ -679,6 +680,7 @@ class Centaur(Gtk.Application):
         if data.get('type') in ('settingsSaved','error'): self.settings.receive(data)
         if data.get('type')=='settingsSaved': return
         if data.get('type')=='error':
+            self.stopping_request=None
             if self.resolving_share and self.ended_share_dialog:
                 self.resolving_share=False
                 self.ended_share_actions.set_sensitive(True)
@@ -957,6 +959,12 @@ class Centaur(Gtk.Application):
 
     def update_activity_caption(self,activity):
         key=activity.get('requestId')
+        if self.stopping_request and key!=self.stopping_request:
+            self.stopping_request=None
+        self.stop_button.set_sensitive(bool(key and not self.stopping_request))
+        if self.stopping_request:
+            self.busy_text.set_text('Stopping…')
+            return
         now=time.monotonic()
         text=activity_caption(activity)
         queued=self.project.get('queueCount',0)
@@ -967,10 +975,18 @@ class Centaur(Gtk.Application):
             self.caption_since=now
 
     def stop_request(self):
+        if self.stopping_request: return
         if self.pending_message and self.pending_message.get('preparing'):
             self.clear_preparation()
             if not self.project.get('agentActivity'): return
-        self.service.send('cancel')
+        activity=self.current_activity()
+        target=activity.get('requestId')
+        if not target: return
+        self.stopping_request=target
+        self.update_activity_caption(activity)
+        if not self.service.send('cancel',projectId=self.project['id'],requestId=target):
+            self.stopping_request=None
+            self.update_activity_caption(self.current_activity())
 
     def clear_preparation(self):
         self.pending_message=None
@@ -1763,6 +1779,8 @@ class Centaur(Gtk.Application):
                            'attachments':[r['type'] for r in self.composer_input.refs]}
             data['requestTiming']=self.request_timing
             data['previewTiming']={k:v for k,v in self.preview_timing.items() if k!='started'}
+            data['bridgePid']=self.service.process.pid
+            data['stopSensitive']=self.stop_button.get_sensitive()
             data['activity']={'inConversation':self.busy.get_parent()==self.messages,
                 'widget':id(self.busy),'caption':self.busy_text.get_text(),
                 'animationEpoch':getattr(self.working_mark,'epoch',None),

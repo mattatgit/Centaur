@@ -9,6 +9,7 @@
 #include "typography.h"
 #include "designgrid.h"
 #include "svgicon.h"
+#include <QUuid>
 #include <QtTest>
 #include <QTemporaryDir>
 #include <QFile>
@@ -1106,6 +1107,31 @@ private slots:
         agent.ask(workspace.projectPath(id),workspace.load(id),workspace.source(id),{},"second-run");
         QTRY_COMPARE_WITH_TIMEOUT(completed.size(),1,3000);
         QCOMPARE(failures.size(),1); QCOMPARE(agent.diagnostics()["runId"].toString(),QString("second-run"));
+    }
+    void repeatedStopsCannotCancelTheNextRequest() {
+        QTemporaryDir dir;
+        Workspace workspace(dir.path()); QString error;
+        const auto id = workspace.createProject("Stop lifecycle", "", &error, "gtk4-v1");
+        const auto executable = dir.filePath("agent");
+        QVERIFY(writeSlowAgent(executable)); AgentOverride override(executable);
+        Session host(dir.path()); host.start();
+        const auto first = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        const QJsonObject stop{{"type","cancel"},{"projectId",id},{"author","Matt"},{"requestId",first}};
+        auto ask = [&](const QString &clientId) {
+            host.send({{"type","message"},{"projectId",id},{"author","Matt"},
+                       {"text","@centaur Check the editor"},{"clientId",clientId}});
+        };
+        ask(first); ask(QUuid::createUuid().toString(QUuid::WithoutBraces));
+        host.send(stop); host.send(stop);
+        auto state = workspace.load(id);
+        QCOMPARE(state["messages"].toArray().size(),3);
+        QVERIFY(state["messages"].toArray().last().toObject()["text"].toString().contains("stopped the agent"));
+        QVERIFY(state["agentQueue"].toArray().isEmpty());
+        const auto next = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        ask(next); host.send(stop);
+        QCOMPARE(workspace.load(id)["activeRequest"].toObject()["id"].toString(),next);
+        QCOMPARE(workspace.load(id)["messages"].toArray().size(),4);
+        host.send({{"type","cancel"},{"projectId",id},{"author","Matt"},{"requestId",next}});
     }
     void timeoutOnlyClaimsUnchangedAfterComparingSavedSource() {
         for (bool externalChange:{false,true}) {

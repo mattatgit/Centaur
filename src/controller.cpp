@@ -401,7 +401,10 @@ void Controller::voteOnProposal(const QString &proposalId, const QString &choice
 }
 void Controller::renameAgent(const QString &name) { command({{"type", "agentName"}, {"name", name}}); }
 void Controller::renameProjectAgent(const QString &id, const QString &name) { route(id, {{"type", "agentName"}, {"name", name}}); }
-void Controller::cancelAgent() { command({{"type", "cancel"}}); }
+void Controller::cancelAgent(const QString &requestId) {
+    const auto target = requestId.isEmpty() ? project()["agentActivity"].toMap()["requestId"].toString() : requestId;
+    command({{"type", "cancel"}, {"requestId", target}});
+}
 
 void Controller::startPreview() {
     if (project().value("appFormat").toString() == "gtk4-v1") { m_previewStatus = "Open this GTK4 project in Centaur GTK4."; emit previewChanged(); return; }

@@ -119,7 +119,8 @@ int main(int argc, char **argv) {
                 else if (type == "accept") controller.acceptProposal();
             }
             else if (type == "refreshAvatar") controller.refreshAvatar();
-            else if (type == "cancel") controller.cancelAgent();
+            else if (type == "cancel" && (id.isEmpty() || id == controller.projectId()))
+                controller.cancelAgent(command["requestId"].toString());
             else if (type == "agentName") {
                 if (id.isEmpty()) controller.renameAgent(command["name"].toString());
                 else controller.renameProjectAgent(id, command["name"].toString());

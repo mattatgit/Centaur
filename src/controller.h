@@ -118,7 +118,7 @@ public:
     Q_INVOKABLE void acceptProposal();
     Q_INVOKABLE void renameAgent(const QString &name);
     void renameProjectAgent(const QString &id, const QString &name);
-    Q_INVOKABLE void cancelAgent();
+    Q_INVOKABLE void cancelAgent(const QString &requestId = {});
     Q_INVOKABLE void startPreview();
     Q_INVOKABLE void stopPreview();
     Q_INVOKABLE void restartPreview();

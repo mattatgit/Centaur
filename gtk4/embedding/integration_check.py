@@ -417,8 +417,24 @@ if cfg.get('fixtureProgressGate'):
         until(lambda:'stop-agent' in hs()['targets'],'Working request did not expose Stop')
         driver.screenshot(hw,folder/'ui-agent-working.png')
         summary['checks'].append(check_working_pixels(driver,folder,hs,hw))
-        click(hs,hw,'stop-agent')
-        until(lambda:'stop-agent' not in hs()['targets'],'Stop did not return the request to idle')
+        # Suspend only this disposable Guest's bridge, leaving both UIs live.
+        # The Host cannot acknowledge either click until the bridge resumes.
+        until(lambda:'stop-agent' in gs()['targets'],'Guest did not see Stop')
+        bridge=gs()['bridgePid']
+        os.kill(bridge,signal.SIGSTOP)
+        try:
+            click(gs,gw,'stop-agent')
+            until(lambda:gs()['activity']['caption']=='Stopping…','Guest did not acknowledge Stop locally')
+            assert not gs()['stopSensitive']
+            click(gs,gw,'stop-agent')
+            assert hs()['workingAnimation']['running']
+        finally:
+            os.kill(bridge,signal.SIGCONT)
+        until(lambda:all('stop-agent' not in state()['targets'] for state in (hs,gs)),'Stop did not clear both working tiles')
+        for state in (hs,gs):
+            cancellations=[m for m in state()['project']['messages'] if m['id'] not in preserved_messages
+                           and 'stopped the agent' in m['text']]
+            assert len(cancellations)==1,cancellations
         assert not hs()['workingAnimation']['running'] and not hs()['workingAnimation']['mapped']
         assert hs()['project']['revision']==preserved_revision and json.loads(source.read_text())==original
         assert preserved_messages <= {m['id'] for m in hs()['project']['messages']}
