@@ -200,6 +200,20 @@ if cfg.get('fixtureProgressGate'):
             preferences=(roots[0]/'preferences.ini').read_text()
             assert 'size='+str(size) in preferences and 'opacity='+str(opacity) in preferences
         summary['checks'].append('numeric-settings-autosave-without-enter-and-concurrent-values-preserved')
+        from composer_check import clipboard
+        initial_colour=hs()['grid']['color']
+        with clipboard(driver,'text','#315EA7'):
+            click(hs,hw,'settings-grid-colour'); driver.key('ctrl+a'); driver.key('ctrl+v')
+            until(lambda:hs()['grid']['color']=='#315ea7','Pasted grid colour did not save')
+        swatch=target(hs,'grid-swatch')
+        shot=folder/'grid-colour-preview.png'; driver.screenshot(hw,shot)
+        with Image.open(shot) as picture:
+            assert picture.convert('RGB').getpixel((round(swatch[0]+8),round(swatch[1]+8)))==(49,94,167)
+        driver.key('ctrl+a'); driver.type('#zz'); driver.key('Return')
+        assert hs()['grid']['color']=='#315ea7'
+        assert '#315ea7' in (roots[0]/'preferences.ini').read_text().lower()
+        driver.key('ctrl+a'); driver.type(initial_colour); driver.key('Return')
+        until(lambda:hs()['grid']['color']==initial_colour,'Typed grid colour did not restore')
         click(hs,hw,'nav-projects')
         click(hs,hw,'project-menu'); driver.screenshot(hw,folder/'ui-create-dropdown.png',focus=False)
         trigger=target(hs,'project-create-split'); arrow=target(hs,'create-arrow'); caption=target(hs,'create-caption')
@@ -291,6 +305,14 @@ if cfg.get('fixtureProgressGate'):
         driver.type(code); driver.key('Return')
         until(lambda:(gs().get('child') or {}).get('ready'),'Guest did not join and embed the GTK app')
         assert gs()['status']=='Guest connected'
+        until(lambda:hs()['collaborationUI']['peer']=='Guest online' and gs()['collaborationUI']['peer']=='Host online',
+              'The authenticated peer did not appear online on both machines')
+        assert hs()['collaborationUI']['role']=='Host' and gs()['collaborationUI']['role']=='Guest'
+        assert hs()['collaborationUI']['model']==gs()['collaborationUI']['model']=='OpenAI Codex • runtime-two'
+        click(gs,gw,'composer-model')
+        until(lambda:gs()['page']=='settings' and gs()['collaborationUI']['modelSectionOffset']>0,'Model badge did not open and scroll Settings')
+        click(gs,gw,'nav-projects'); click(gs,gw,'open-'+project_id)
+        until(lambda:gs()['page']=='workspace' and not gs()['motion']['workspaceRunning'],'Guest did not return to the composer')
         message(gs,gw,'Hello from Guest')
         until(lambda:any(m.get('text')=='Hello from Guest' and m.get('author')=='Guest' for m in hs()['project']['messages']),'Host did not receive attributed guest chat')
         rows=until(lambda:hs().get('chatRows') if len(hs().get('chatRows',[]))==2 else None,'Chat rows did not allocate')

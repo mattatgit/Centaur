@@ -140,6 +140,18 @@ void Controller::refreshAvatar() {
     for (auto *project : m_shared) project->refreshAvatar();
 }
 bool Controller::canContribute() const { return remoteProject() ? m_shared.value(m_projectId)->writable() : m_session.connected(); }
+QString Controller::peerConnection() const {
+    if (remoteProject()) {
+        const auto *host = m_shared.value(m_projectId);
+        if (host->connected()) return "online";
+        return host->connecting() ? "connecting" : "offline";
+    }
+    if (!hostsShare(m_projectId)) return {};
+    return m_states.value(m_projectId)["sharing"].toObject()["guestOnline"].toBool() ? "online" : "offline";
+}
+void Controller::refreshDisplayModel(const QString &runtimeModel) {
+    m_session.send({{"type","refreshDisplayModel"},{"runtimeModel",runtimeModel}});
+}
 bool Controller::agentAvailable() const { return remoteProject() ? m_shared.value(m_projectId)->agentAvailable() : m_agentAvailable; }
 bool Controller::agentBusy() const { return remoteProject() ? m_shared.value(m_projectId)->busy() :
     (!m_projectId.isEmpty() && (m_busyProject==m_projectId || !project().value("agentActivity").toMap().isEmpty())); }
@@ -274,7 +286,9 @@ bool Controller::setAgentDefaults(const QJsonObject &settings) {
         m_preferences.setValue("agent/name", name);
     }
     if (settings.contains("model")) m_preferences.setValue("agent/model", settings["model"].toString().left(300));
-    savePreferences(); emit preferencesChanged(); return preferencesSaved();
+    savePreferences();
+    if (settings.contains("model") && preferencesSaved()) refreshDisplayModel();
+    emit preferencesChanged(); return preferencesSaved();
 }
 
 void Controller::savePreferences() {

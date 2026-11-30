@@ -301,14 +301,20 @@ class Centaur(Gtk.Application):
         self.overlay.add_overlay(self.build_tools); self.canvas_column=box(True,0,'canvas-panel'); self.canvas_column.set_overflow(Gtk.Overflow.HIDDEN)
         self.canvas_column.append(self.canvas_bar); self.canvas_column.append(rule('2115d.svg')); self.canvas_column.append(self.overlay)
         canvas=Gtk.Overlay(); canvas.set_child(self.canvas_column); canvas.add_overlay(self.import_working)
+        canvas.add_overlay(Gtk.Box(can_target=False,css_classes=['panel-outline']))
         self.targets['canvas-panel']=canvas
         self.canvas_layer=MotionLayer(canvas)
         self.panes.set_end_child(self.canvas_layer); self.panes.set_resize_end_child(True); self.panes.set_shrink_end_child(False)
         self.chat=box(True,0,'chat'); self.chat.set_size_request(CHAT_MIN,-1)
         self.targets['chat-panel']=self.chat
         chat=box(True,0); chat.set_vexpand(True); self.chat.append(chat)
-        heading=box(spacing=8,css='chat-header'); heading.set_size_request(-1,55); heading.append(label('Chat','chat-heading'))
+        heading=box(spacing=8,css='chat-header'); heading.set_size_request(-1,55)
+        self.chat_role=label('','chat-heading'); heading.append(self.chat_role)
         self.chat_status=label('Connecting…','chat-status muted'); self.chat_status.set_hexpand(True); self.chat_status.set_xalign(1); self.chat_status.set_ellipsize(Pango.EllipsizeMode.END); heading.append(self.chat_status)
+        self.peer_dot=Gtk.Stack(valign=Gtk.Align.CENTER)
+        for state,asset in [('online','71b82.svg'),('offline','8a8ca.svg')]:
+            self.peer_dot.add_named(original(asset,8),state)
+        heading.append(self.peer_dot)
         chat.append(heading)
         divider=rule('50b82.svg'); chat.append(divider)
         self.chat_scroll=Gtk.ScrolledWindow(vexpand=True,hexpand=True,hscrollbar_policy=Gtk.PolicyType.NEVER,
@@ -377,6 +383,11 @@ class Centaur(Gtk.Application):
         self.upload_status.set_visible(False); row.append(self.upload_status)
         self.targets['upload-status']=self.upload_status
         spacer=box(); spacer.set_hexpand(True); row.append(spacer)
+        self.model_badge=Gtk.Button(css_classes=['model-badge'])
+        self.model_caption=Gtk.Label(ellipsize=Pango.EllipsizeMode.END,max_width_chars=27)
+        self.model_badge.set_child(self.model_caption)
+        self.model_badge.connect('clicked',lambda b:self.settings.open_models())
+        row.append(self.model_badge); self.targets['composer-model']=self.model_badge
         self.send_icons=Gtk.Stack()
         for key,filename in [('enabled','0bc46.svg'),('disabled','5be6d.svg')]:
             icon=artwork(filename,16,(2.839,4.248,10.682,7.864)); icon.add_css_class('send-arrow')
@@ -688,6 +699,10 @@ class Centaur(Gtk.Application):
                 self.ended_share_feedback.set_visible(True)
                 return
             if data.get('code')=='local_service_disconnected':
+                self.data['connected']=False
+                if self.data.get('remote'):
+                    self.data['peerConnection']='offline'
+                    self.update_chat_header()
                 self.project.pop('agentActivity',None); self.data['busy']=False
                 self.message_key=None; self.refresh_messages(); self.working_mark.set_working(False); self.update_send()
             self.clear_preparation()
@@ -744,10 +759,7 @@ class Centaur(Gtk.Application):
             if old_id!=self.project['id'] or self.open_id==self.project['id']:
                 self.open_id=None; self.navigate('workspace')
             self.breadcrumb.set_text(self.project.get('name',''))
-            model=data.get('agentModel','')
-            model=model.replace('openai-codex/','OpenAI Codex · ').replace('gpt-','GPT ').replace('-',' ').replace(' sol',' Sol')
-            status=data.get('status','')
-            self.chat_status.set_text(status+' · '+(model or 'Model not reported yet') if data.get('agentAvailable') else status+' · Agent unavailable')
+            self.update_chat_header()
             self.composer.placeholder.set_text('Message, or ask @'+self.composer_input.name())
             self.update_send()
             activity=self.current_activity()
@@ -797,6 +809,27 @@ class Centaur(Gtk.Application):
         elif self.ended_shares and not self.active_form and any(n['id'] not in self.reviewed_shares for n in self.ended_shares):
             GLib.idle_add(self.show_next_sharing_notice)
         self.updates.restore()
+
+    def update_chat_header(self):
+        guest=self.data.get('remote',False)
+        peer='Host' if guest else 'Guest'
+        state=self.data.get('peerConnection','')
+        self.chat_role.set_text(self.data.get('collaborationRole',''))
+        self.chat_status.set_text('Connecting to host…' if state=='connecting' else f'{peer} {state}' if state else '')
+        self.peer_dot.set_visible(state in ('online','offline'))
+        if state in ('online','offline'): self.peer_dot.set_visible_child_name(state)
+        warning=''
+        if guest and state!='online':
+            warning='Connecting to the project host…' if state=='connecting' else 'The project host is currently offline'
+        self.composer.set_warning(warning)
+        model=self.project.get('displayModel') or self.data.get('agentModel','')
+        provider,separator,identifier=model.partition('/')
+        names={'openai-codex':'OpenAI Codex','openai':'OpenAI','anthropic':'Anthropic','openrouter':'OpenRouter',
+               'github-copilot':'GitHub Copilot','google-gemini-cli':'Gemini CLI','google':'Google','google-antigravity':'Google Antigravity'}
+        if identifier.startswith('gpt-'): identifier='GPT '+identifier[4:].replace('-',' ').title()
+        caption=f'{names.get(provider,provider)} • {identifier}' if separator else model or 'Model unavailable'
+        self.model_caption.set_text(caption)
+        accessible(self.model_badge,caption,'Open Model settings on this device')
 
     @staticmethod
     def edited_time(value):
@@ -1510,13 +1543,9 @@ class Centaur(Gtk.Application):
         def row(caption,widget):
             line=box(spacing=16); text=label(caption); text.set_hexpand(True); line.append(text); line.append(widget); content.append(line)
         controls['enabled']=Switch(False,lambda value:self.send_grid(enabled=value)); row('Show grid',controls['enabled'])
-        colour=button('#BAE6FF',self.grid_colour,css='colour-button',width=112); controls['colour']=colour; colour.centaur_label.add_css_class('colour-label')
-        swatch=Gtk.DrawingArea(content_width=16,content_height=16,valign=Gtk.Align.CENTER)
-        def draw(area,cr,width,height):
-            color=Gdk.RGBA(); color.parse(self.data.get('grid',{}).get('color','#BAE6FF'))
-            cr.set_source_rgba(color.red,color.green,color.blue,1); cr.rectangle(0,0,width,height); cr.fill()
-            cr.set_source_rgb(.9,.91,.9); cr.set_line_width(1); cr.rectangle(.5,.5,width-1,height-1); cr.stroke()
-        swatch.set_draw_func(draw); colour.get_child().prepend(swatch); controls['swatch']=swatch; row('Grid colour',colour)
+        from settings_ui import GridColour
+        controls['colour']=GridColour(lambda value:self.send_grid(color=value))
+        row('Grid colour',controls['colour'])
         controls['size']=Stepper(8,2,64,lambda value:self.send_grid(size=value)); size=box(spacing=8); size.append(controls['size']); size.append(label('pt','small muted')); row('Grid point size',size)
         opacity=Gtk.DropDown.new_from_strings([str(n)+'%' for n in range(0,101,10)]); opacity.set_size_request(128,40); opacity.set_selected(5)
         opacity.connect('notify::selected',lambda w,p:self.send_grid(opacity=w.get_selected()*10)); controls['opacity']=opacity; row('Grid opacity',opacity)
@@ -1531,24 +1560,9 @@ class Centaur(Gtk.Application):
             controls['size'].set_value(values.get('size',8))
             if hasattr(controls['opacity'],'set_selected'): controls['opacity'].set_selected(round(values.get('opacity',50)/10))
             else: controls['opacity'].set_value(values.get('opacity',50))
-            button_text(controls['colour'],values.get('color','#BAE6FF').upper())
-            if isinstance(controls['swatch'],Gtk.DrawingArea): controls['swatch'].queue_draw()
-            else:
-                provider=getattr(controls['swatch'],'color_provider',None)
-                if provider is None:
-                    provider=Gtk.CssProvider(); controls['swatch'].color_provider=provider
-                    controls['swatch'].get_style_context().add_provider(provider,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
-                provider.load_from_string('.grid-swatch { background: '+values.get('color','#BAE6FF')+'; border-radius: 4px; }')
+            colour=(getattr(self,'requested_grid',None) or values).get('color','#BAE6FF')
+            controls['colour'].set_value(colour)
         self.syncing_grid=False
-
-    def grid_colour(self):
-        dialog=Gtk.ColorDialog(title='Grid colour',with_alpha=False); color=Gdk.RGBA(); color.parse(self.data.get('grid',{}).get('color','#BAE6FF'))
-        def done(dialog,result):
-            try:
-                value=dialog.choose_rgba_finish(result)
-                self.send_grid(color='#'+''.join(f'{round(channel*255):02x}' for channel in (value.red,value.green,value.blue)))
-            except GLib.Error: pass
-        dialog.choose_rgba(self.window,color,None,done)
 
     def grid_settings(self):
         dialog,content=self.dialog('Canvas grid',400); self.popup_grid=self.grid_controls(content); self.sync_grid()
@@ -1780,6 +1794,9 @@ class Centaur(Gtk.Application):
             data['requestTiming']=self.request_timing
             data['previewTiming']={k:v for k,v in self.preview_timing.items() if k!='started'}
             data['bridgePid']=self.service.process.pid
+            data['collaborationUI']={'role':self.chat_role.get_text(),'peer':self.chat_status.get_text(),
+                'model':self.model_caption.get_text(),'warning':self.composer.warning.get_text(),
+                'modelSectionOffset':self.settings.scroll.get_vadjustment().get_value()}
             data['stopSensitive']=self.stop_button.get_sensitive()
             data['activity']={'inConversation':self.busy.get_parent()==self.messages,
                 'widget':id(self.busy),'caption':self.busy_text.get_text(),

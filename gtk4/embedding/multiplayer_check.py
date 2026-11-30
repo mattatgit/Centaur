@@ -92,13 +92,26 @@ def check_multiplayer(driver, folder, launch, click, message, bridge, env, host,
             click(guest,gw,'open-'+pid)
         if check_quiet_draft:
             draft='First guest post after reopening'
+            until(lambda:host()['collaborationUI']['peer']=='Guest offline','Host kept reporting a disconnected guest online')
+            message(host,hw,'Host can keep working alone')
+            until(lambda:any(m['text']=='Host can keep working alone' for m in host()['project']['messages']),'Host could not send with its guest offline')
             with hold_coordinator():
                 reopen()
                 until(lambda:opened(guest),'Guest could not open the cached project')
                 click(guest,gw,'editor'); driver.type(draft)
                 until(lambda:guest()['draft']['bytes']==len(draft),'Reopened project lost the offline draft')
+                from composer_check import clipboard
+                with clipboard(driver,'image',alpha):
+                    click(guest,gw,'editor'); driver.key('ctrl+v')
+                    until(lambda:guest()['draft']['attachments']==['image'],'Guest could not prepare an attachment before reconnection')
+                until(lambda:guest()['collaborationUI']['peer']=='Host offline','Guest never reported the failed connection',timeout=22)
+                assert guest()['collaborationUI']['warning']=='The project host is currently offline'
+                driver.screenshot(gw,evidence/'offline-guest-composer.png')
                 assert not guest()['draft']['canSend']
             until(lambda:guest()['draft']['canSend'],'Authenticated reconnect did not enable the existing draft')
+            assert guest()['draft']['attachments']==['image'] and guest()['draft']['bytes']==len(draft)
+            assert not guest()['collaborationUI']['warning']
+            assert not any(m['text']==draft for m in host()['project']['messages'])
             click(guest,gw,'send')
             until(lambda:all(sum(m.get('text')==draft for m in s()['project']['messages'])==1 for s in (host,guest)),
                   'First guest message did not arrive exactly once on both machines')

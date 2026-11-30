@@ -101,6 +101,7 @@ public:
     bool busy() const { return m_snapshot["busy"].toBool(); }
     int pendingCount() const { return m_outbox.size(); }
     bool connected() const { return m_connected; }
+    bool connecting() const { return !m_terminal && !m_connected && m_status == "Connecting to project host…"; }
     QString joinErrorCode() const { return m_joinErrorCode; }
     bool failed() const { return m_terminal; }
     bool removed() const { return m_removed; }

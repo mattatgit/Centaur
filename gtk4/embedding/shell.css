@@ -57,6 +57,8 @@ textview, textview text { background: transparent; color: #171717; padding: 0; }
 .breadcrumb { font-size: 12px; font-weight: 600; }
 .section-title { font-size: 14px; font-weight: 600; min-height: 24px; }
 .mode-button .button-label { font-weight: 500; }
+.mode-track { background: #f8f8f8; border-radius: 8px; }
+.mode-selection { background: white; border-radius: 8px; box-shadow: 0 0 5px rgba(0,0,0,.15); }
 .mode-switch button.mode-button,
 .mode-switch button.mode-button:hover,
 .mode-switch button.mode-button:active,
@@ -68,6 +70,7 @@ textview, textview text { background: transparent; color: #171717; padding: 0; }
 .mode-switch button.mode-button:hover, .mode-switch button.mode-button.selected { color: #171717; }
 .mode-switch button.mode-button:focus-visible .button-label { text-decoration-line: underline; }
 .panel, .chat, .canvas-panel { background: white; border-radius: 16px; }
+.chat, .panel-outline { border-radius: 16px; box-shadow: inset 0 0 0 1px #f3f3f3; }
 .workspace-transition .canvas-panel { background: transparent; }
 .canvas-bar { padding: 0 16px; }
 .canvas-bar > * { margin-top: 16px; margin-bottom: 15px; }
@@ -118,6 +121,12 @@ popover.create-project-menu > contents { min-width: 96px; }
 .composer .button-label { font-family: Inter; font-size: 14px; font-weight: 600; color: #6b6b6b; }
 .composer .tone-plain { padding: 0 8px; }
 .composer-placeholder { color: #9ea39e; }
+.composer.offline { background: #ffefee; }
+.composer-warning { color: #9ea39e; font-family: Inter; font-size: 14px; }
+.model-badge { background: #f3f3f3; border: 0; box-shadow: none; border-radius: 8px; color: #6b6b6b; padding: 1px 6px; min-height: 0; }
+.model-badge label { font-family: Inter; font-size: 12px; font-weight: 400; color: #9ea39e; }
+.composer.offline .model-badge { background: #f9e4e2; }
+.model-badge:focus-visible { outline: 2px solid #138ef5; outline-offset: -2px; }
 .busy { padding: 16px; background: #fafafa; border-radius: 12px; }
 .chat-card.chat-conflict { background: #f1faf8; }
 .error { color: #ad3232; }

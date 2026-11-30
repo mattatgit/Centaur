@@ -363,6 +363,8 @@ Session::~Session() {
 }
 
 void Session::start(bool background) {
+    const QSettings preferences(m_workspace.root() + "/preferences.ini", QSettings::IniFormat);
+    m_configuredModel=preferences.value("agent/model").toString();
     if (background) {
         m_client.connectToServer(m_socketName);
         if (m_client.waitForConnected(100)) return;
@@ -507,6 +509,8 @@ void Session::publish(const QString &id) {
         auto state = m_workspace.load(project.toMap()["id"].toString());
         state["sharing"] = m_network ? m_network->sharing(state["id"].toString()) : QJsonObject();
         state["queueCount"] = state["agentQueue"].toArray().size();
+        const auto configured=m_configuredModel.isEmpty() ? qEnvironmentVariable("CENTAUR_MODEL") : m_configuredModel;
+        state["displayModel"]=configured.isEmpty() ? (m_runtimeModel.isEmpty() ? state["agentModel"].toString() : m_runtimeModel) : configured;
         state.remove("networkAcks"); state.remove("agentQueue"); state.remove("activeRequest");
         state.remove("importLocal");
         state.remove("directions");
@@ -576,6 +580,13 @@ void Session::handle(const QJsonObject &command, QIODevice *sender) {
         reply(sender, {{"type", strokeId.isEmpty() ? "error" : "annotationRejected"}, {"message", message}, {"annotationId", strokeId}});
     };
     if (type=="message") activityTiming("hostReceived",command["clientId"].toString());
+    if (type=="refreshDisplayModel") {
+        if (sender && !m_peers.contains(qobject_cast<QLocalSocket *>(sender))) return;
+        const QSettings preferences(m_workspace.root() + "/preferences.ini", QSettings::IniFormat);
+        m_configuredModel=preferences.value("agent/model").toString();
+        if (!command["runtimeModel"].toString().isEmpty()) m_runtimeModel=command["runtimeModel"].toString().left(300);
+        publish(); return;
+    }
     if (type == "ownerDisplayName") {
         const auto name = command["name"].toString().trimmed().left(50);
         if ((!sender || m_peers.contains(qobject_cast<QLocalSocket *>(sender))) && m_network && !name.isEmpty()

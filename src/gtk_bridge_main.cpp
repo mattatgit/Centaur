@@ -42,7 +42,7 @@ int main(int argc, char **argv) {
             {"project", state}, {"author", controller.author()}, {"remote", controller.remoteProject()},
             {"collaborationRole", controller.collaborationRole()}, {"endedShares", controller.endedShares()},
             {"participantId", controller.participantId()}, {"ownMemberships", controller.ownMemberships()}, {"drawingColor", controller.drawingColor()},
-            {"connected", controller.canContribute()}, {"status", controller.connectionStatus()},
+            {"connected", controller.canContribute()}, {"status", controller.connectionStatus()}, {"peerConnection",controller.peerConnection()},
             {"busy", controller.agentBusy()}, {"agentAvailable", controller.agentAvailable()},
             {"updateBlocked", controller.updateBlocked()}, {"updateHeld", controller.updateHeld()},
             {"snapshotReady", controller.snapshotReady()},
@@ -119,6 +119,7 @@ int main(int argc, char **argv) {
                 else if (type == "accept") controller.acceptProposal();
             }
             else if (type == "refreshAvatar") controller.refreshAvatar();
+            else if (type == "refreshDisplayModel") controller.refreshDisplayModel(command["runtimeModel"].toString());
             else if (type == "cancel" && (id.isEmpty() || id == controller.projectId()))
                 controller.cancelAgent(command["requestId"].toString());
             else if (type == "agentName") {

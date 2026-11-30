@@ -79,6 +79,7 @@ private:
     QTimer m_reconnect;
     std::unique_ptr<CollaborationHost> m_network;
     QString m_socketName;
+    QString m_configuredModel, m_runtimeModel;
     Workspace m_workspace;
     QLocalServer m_server;
     QLocalSocket m_client;

@@ -98,8 +98,9 @@ class MotionLayer(Gtk.Widget):
 class ModeSwitch:
     def __init__(self, on_change, targets):
         self.widget = Gtk.Overlay(valign=Gtk.Align.CENTER, css_classes=['mode-switch'])
-        self.track = Gtk.DrawingArea(content_width=136, content_height=24, can_target=False)
-        self.track.set_draw_func(self.draw)
+        self.track = Gtk.Fixed(width_request=136,height_request=24,can_target=False,css_classes=['mode-track'])
+        self.selection = Gtk.Box(width_request=72,height_request=24,css_classes=['mode-selection'])
+        self.track.put(self.selection,0,0)
         self.widget.set_child(self.track)
         row = box(spacing=0)
         self.buttons = {}
@@ -111,7 +112,7 @@ class ModeSwitch:
             row.append(segment)
             self.buttons[mode] = targets['mode-' + mode] = segment
         self.widget.add_overlay(row)
-        self.motion = Motion(self.widget, 220, self.track.queue_draw)
+        self.motion = Motion(self.widget, 220, self.position_selection)
         self.widget.connect('unmap', self.on_unmap)
 
     def select(self, mode):
@@ -119,12 +120,13 @@ class ModeSwitch:
             selected(segment, name == mode)
         self.motion.move(int(mode == 'Build'), smoothstep)
 
-    def draw(self, area, cr, width, height):
+    def position_selection(self):
         position = self.motion.value
-        fill_rounded(cr, 0, 0, width, height, 8, 248 / 255)
-        fill_rounded(cr, 72 * position, 0, 72 - 8 * position, height, 8, 235 / 255)
+        x=round(72*position)
+        self.selection.set_size_request(round(72-8*position),24)
+        self.track.move(self.selection,x,0)
 
     def on_unmap(self, *unused):
         self.motion.stop()
         self.motion.value = self.motion.destination
-        self.track.queue_draw()
+        self.position_selection()

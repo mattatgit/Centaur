@@ -1,5 +1,6 @@
 """Autosaved native Settings; the bridge and OMP acknowledge actual changes."""
 import os
+import re
 from pathlib import Path
 import tempfile
 import uuid
@@ -48,6 +49,44 @@ class NumericEntry(Gtk.Entry):
             self.syncing=True; self.set_text(str(value)+self.suffix); self.syncing=False
 
 
+class GridColour(Gtk.Box):
+    def __init__(self,save):
+        super().__init__(spacing=6,valign=Gtk.Align.CENTER)
+        self.save=save
+        self.value='#bae6ff'
+        self.entry=Gtk.Entry(text=self.value.upper(),width_chars=8,max_width_chars=8)
+        accessible(self.entry,'Grid colour','Six hexadecimal digits, optionally preceded by #')
+        self.swatch=Gtk.DrawingArea(content_width=16,content_height=16,valign=Gtk.Align.CENTER)
+        self.swatch.set_draw_func(self.draw)
+        self.append(self.entry); self.append(self.swatch)
+        self.entry.connect('changed',self.edited)
+        self.entry.connect('activate',lambda e:self.normalise())
+        focus=Gtk.EventControllerFocus()
+        focus.connect('leave',lambda c:self.normalise())
+        self.entry.add_controller(focus)
+
+    def edited(self,entry):
+        text=entry.get_text().strip()
+        if re.fullmatch(r'#?[0-9a-fA-F]{6}',text):
+            value='#'+text.lstrip('#').lower()
+            if value!=self.value:
+                self.value=value; self.swatch.queue_draw(); self.save(value)
+
+    def normalise(self):
+        self.entry.set_text(self.value.upper())
+
+    def set_value(self,value):
+        value=value.lower()
+        if self.value!=value:
+            self.value=value; self.swatch.queue_draw()
+            if not self.entry.get_state_flags() & Gtk.StateFlags.FOCUS_WITHIN: self.normalise()
+
+    def draw(self,area,cr,width,height):
+        colour=Gdk.RGBA(); colour.parse(self.value)
+        cr.set_source_rgb(colour.red,colour.green,colour.blue); cr.rectangle(0,0,width,height); cr.fill()
+        cr.set_source_rgba(0,0,0,.12); cr.set_line_width(1); cr.rectangle(.5,.5,width-1,height-1); cr.stroke()
+
+
 class SettingsView:
     def __init__(self,owner):
         self.owner=owner; self.pending=set(); self.debounces={}; self.failed=False; self.syncing=False
@@ -88,6 +127,7 @@ class SettingsView:
         drop.connect('drop',lambda target,value,x,y:self.upload(value.get_files()[0]) if value.get_files() else False); pick.add_controller(drop)
         owner.targets['settings-avatar']=pick; self.refresh_avatar()
         models=section('LLM and Model'); self.provider_cards=[]
+        self.model_section=models; self.scroll=scroll
         for title,icon,ids in PROVIDERS:
             card=box(spacing=8,css='provider-card')
             emblem=Gtk.Overlay(); emblem.set_child(original(icon,32)); card.append(emblem)
@@ -111,18 +151,24 @@ class SettingsView:
         grid=section('Grid'); owner.settings_grid={}
         def gridrow(caption,widget):
             line=box(spacing=8,css='settings-row'); text=label(caption,'small'); text.set_hexpand(True); line.append(text); line.append(widget); grid.append(line)
-        colour=button('#BAE6FF',owner.grid_colour,css='colour-button',tone='soft',width=96,height=24)
-        colour.centaur_label.set_size_request(64,24); colour.get_child().set_spacing(0)
+        colour=GridColour(lambda value:owner.send_grid(color=value))
         gridrow('Grid colour',colour); owner.settings_grid['colour']=colour
-        swatch=Gtk.Box(width_request=16,height_request=16,valign=Gtk.Align.CENTER,css_classes=['grid-swatch']); colour.get_child().append(swatch)
-        owner.settings_grid['swatch']=swatch
         size=NumericEntry(8,2,64,lambda value:owner.send_grid(size=value),dirty=lambda active:self.numeric_dirty('size',active)); gridrow('Grid point size',size); owner.settings_grid['size']=size
         opacity=NumericEntry(50,0,100,lambda value:owner.send_grid(opacity=value),dirty=lambda active:self.numeric_dirty('opacity',active)); gridrow('Grid opacity %',opacity); owner.settings_grid['opacity']=opacity
-        owner.targets.update({'settings-grid-size':size,'settings-grid-opacity':opacity,'settings-grid-colour':colour})
+        owner.targets.update({'settings-grid-size':size,'settings-grid-opacity':opacity,'settings-grid-colour':colour.entry,'grid-swatch':colour.swatch})
         folder=section('Centaur folder location'); line=box(spacing=16,css='settings-folder-row'); path=label(str(owner.root),'small muted',True); path.set_hexpand(True); line.append(path)
         line.append(button('Open folder',lambda:Gio.AppInfo.launch_default_for_uri(owner.root.as_uri(),None),tone='plain',width=80)); folder.append(line)
         owner.updates=UpdateControls(owner,section('App'))
         owner.stack.add_named(page,'settings')
+
+    def open_models(self):
+        self.owner.navigate('settings')
+        def scroll_to_section(widget,clock):
+            if not self.model_section.get_height(): return True
+            ok,bounds=self.model_section.compute_bounds(self.owner.settings_inner)
+            if ok: self.scroll.get_vadjustment().set_value(self.owner.settings_inner.get_margin_top()+bounds.get_y())
+            return False
+        self.scroll.add_tick_callback(scroll_to_section)
 
     def status(self):
         pending=bool(self.pending or self.debounces or getattr(self,'agent_pending',None))
@@ -221,6 +267,10 @@ class SettingsView:
             if self.pending or self.agent_pending: self.failed=True; self.agent_pending.clear(); self.status()
             return
         if data.get('type')!='snapshot': return
+        if (data.get('snapshotReady') and owner.project and not data.get('remote') and not data.get('selectedModel')
+                and not getattr(self,'queried_default',False) and self.ensure_rpc()):
+            self.queried_default=True
+            self.rpc.request('get_state',lambda reply:self.report_runtime_model(reply.get('data',{}).get('model')))
         if data.get('snapshotReady') and not getattr(self,'announced_avatar',False):
             self.announced_avatar=True
             if self.avatar_wire.is_file(): owner.service.send('refreshAvatar')
@@ -297,6 +347,10 @@ class SettingsView:
     def feedback(self,text):
         self.provider_feedback.set_text(text); self.provider_feedback.set_visible(bool(text))
 
+    def report_runtime_model(self,model):
+        if model and model.get('provider') and model.get('id'):
+            self.owner.service.send('refreshDisplayModel',runtimeModel=model['provider']+'/'+model['id'])
+
     def ensure_rpc(self):
         if self.rpc: return True
         executable=self.owner.data.get('agentExecutable')
@@ -315,6 +369,7 @@ class SettingsView:
             self.login_providers=replies['get_login_providers'].get('data',{}).get('providers',[])
             self.catalog=replies['get_available_models'].get('data',{}).get('models',[])
             self.current_model=replies['get_state'].get('data',{}).get('model') or {}
+            self.report_runtime_model(self.current_model)
             self.feedback(''); self.render_providers()
         for kind in ('get_login_providers','get_available_models','get_state'):
             self.rpc.request(kind,lambda r,k=kind:received(k,r))

@@ -275,7 +275,13 @@ QJsonObject CollaborationHost::sharing(const QString &id) const {
         member["profileId"] = historyIdentity(member);
         participants.append(member);
     }
-    return {{"enabled", !share.isEmpty()},
+    bool guestOnline = false;
+    for (const auto &peer : m_peers) {
+        if (!peer.member.isEmpty() && peer.project == id && share["members"].toObject().contains(peer.credential)) {
+            guestOnline = true; break;
+        }
+    }
+    return {{"enabled", !share.isEmpty()}, {"guestOnline", guestOnline},
         {"internetReady", m_iroh.ready()}, {"owner", share["owner"]}, {"members", names}, {"participants", participants},
         {"attachments",1}, {"annotationIds", 1}};
 }
@@ -363,7 +369,11 @@ void CollaborationHost::accept(QSslSocket *socket) {
     socket->setProtocol(QSsl::TlsV1_2OrLater);
     socket->setPeerVerifyMode(QSslSocket::VerifyNone); // Members authenticate inside TLS, not with client certificates.
     connect(socket, &QSslSocket::readyRead, this, [this, socket] { read(socket); });
-    connect(socket, &QSslSocket::disconnected, this, [this, socket] { m_peers.remove(socket); socket->deleteLater(); });
+    connect(socket, &QSslSocket::disconnected, this, [this, socket] {
+        const auto peer = m_peers.take(socket);
+        socket->deleteLater();
+        if (!peer.member.isEmpty()) emit membershipChanged();
+    });
     connect(socket, &QSslSocket::errorOccurred, this, [socket] { socket->abort(); });
     socket->startServerEncryption();
 }
@@ -496,7 +506,7 @@ void CollaborationHost::receive(QSslSocket *socket, QJsonObject data) {
         peer.project = id; peer.member = member["id"].toString(); peer.name = member["name"].toString();
         peer.credential = hash; peer.avatars = data["avatars"] == 1; peer.attachments = data["attachments"] == 1; m_peers[socket] = peer;
         write(socket, {{"type", "welcome"}, {"version", 1}, {"memberId", peer.member}, {"name", peer.name}, {"profileNames", 1}, {"avatars", 1}});
-        if (joined) emit membershipChanged();
+        emit membershipChanged();
         sendSnapshot(socket);
         return;
     }
@@ -638,7 +648,10 @@ void CollaborationHost::sendSnapshot(QSslSocket *socket) {
     state.remove("agentActivity");
     for (const auto &value:m_snapshot["states"].toArray()) {
         const auto current=value.toObject();
-        if (current["id"]==peer.project && current.contains("agentActivity")) state["agentActivity"]=current["agentActivity"];
+        if (current["id"]!=peer.project) continue;
+        if (current.contains("agentActivity")) state["agentActivity"]=current["agentActivity"];
+        state["displayModel"]=current["displayModel"];
+        break;
     }
     auto messages = state["messages"].toArray();
     if (!peer.attachments) {

@@ -81,7 +81,7 @@ def check_workspace_polish(driver, folder, hs, hw, gs, gw, click, project_id):
     for name,selected_x,idle_x in [('interact',4,132),('build',132,4)]:
         with Image.open(folder/('polish-mode-'+name+'.png')) as image:
             pixels=image.convert('RGB')
-            assert pixels.getpixel((x+selected_x,y+12))==(235,235,235),'Selected mode fill did not match Figma'
+            assert pixels.getpixel((x+selected_x,y+12))==(255,255,255),'Selected mode fill did not match Figma'
             assert pixels.getpixel((x+idle_x,y+12))==(248,248,248),'Mode track did not match Figma'
 
     first=hs()

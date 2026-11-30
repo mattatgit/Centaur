@@ -51,6 +51,8 @@ public:
     QJsonArray ownMemberships() const;
     QString drawingColor() const;
     void refreshAvatar();
+    QString peerConnection() const;
+    void refreshDisplayModel(const QString &runtimeModel = {});
     bool submitAnnotation(const QJsonObject &annotation, int revision);
     void voteOnProposal(const QString &proposalId, const QString &choice, bool reject);
     QString collaborationRole() const;
