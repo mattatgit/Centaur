@@ -43,7 +43,8 @@ pkgs.testers.runNixOSTest {
     machine.start()
     machine.wait_for_unit("multi-user.target")
     machine.succeed("grep -qx 'ID=nixos' /etc/os-release")
-    machine.succeed("nix store copy-sigs --recursive --substituter file:///mnt/previous-signatures ${previous}")
+    machine.succeed("install -d -m 700 /tmp/previous-cache && cp /mnt/previous-signatures/* /tmp/previous-cache/")
+    machine.succeed("nix store copy-sigs --recursive --substituter file:///tmp/previous-cache ${previous}")
     machine.succeed("nix store verify --no-contents --recursive --sigs-needed 1 ${previous}")
     run = "runuser -u pilot -- "
     probe = "python3 -B ${scripts}/experiments/host-runtime-pilot/"
