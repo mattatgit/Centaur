@@ -18,9 +18,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: cachix/install-nix-action@v31
+      - name: Give upstream release linking additional temporary memory
+        run: |
+          set -euo pipefail
+          free -h
+          df -h /
+          # Only on this ephemeral runner. Leave room for the Nix build and its outputs.
+          available=$(df -Pk /mnt | awk 'NR==2 {print int($4/1024/1024)}')
+          gib=$((available - 16))
+          if [ "$gib" -gt 16 ]; then gib=16; fi
+          if [ "$gib" -ge 2 ]; then
+            sudo fallocate -l "${gib}G" /mnt/centaur-study.swap
+            sudo chmod 600 /mnt/centaur-study.swap
+            sudo mkswap /mnt/centaur-study.swap
+            sudo swapon /mnt/centaur-study.swap
+          fi
+          free -h
       - name: Build upstream's unmodified host package
         run: |
-          pkg=$(nix build --no-link --print-out-paths github:can1357/oh-my-pi/828ffec8b1250c7da95df78d6ce27857ae9a8df7)
+          pkg=$(nix build --max-jobs 1 --cores 2 --no-link --print-out-paths github:can1357/oh-my-pi/828ffec8b1250c7da95df78d6ce27857ae9a8df7)
           "$pkg/bin/omp" --version
           python3 experiments/lightweight-agent-runtime/measure.py "$pkg" bin/.omp-wrapped --out footprint.json
       - uses: actions/upload-artifact@v4
