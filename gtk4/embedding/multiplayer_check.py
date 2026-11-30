@@ -105,7 +105,7 @@ def check_multiplayer(driver, folder, launch, click, message, bridge, env, host,
             draft+='\nsecond line'
             until(lambda:guest()['draft']['sha256']==hashlib.sha256(draft.encode()).hexdigest(),'Offline multiline entry failed')
             with clipboard(driver,'image',alpha):
-                driver.key('ctrl+v')
+                click(guest,gw,'editor'); driver.key('ctrl+v')
                 until(lambda:guest()['draft']['attachments']==['image'],'Live Guest could not attach an offline image')
             current=guest()
             assert current['collaborationUI']['offline'] and not current['collaborationUI']['placeholder']
@@ -476,7 +476,9 @@ def check_multiplayer(driver, folder, launch, click, message, bridge, env, host,
                                host_root/'projects'/pid/'App.gtk.json',guest_root/'shared'/pid/'App.gtk.json')
     finally:
         control.close()
-    return ['completed-conflict-followed-by-independent-guest-and-host-edits',
+    return ['live-disconnection-keeps-editor-and-attachments-available-with-placeholder-and-blocked-enter-feedback',
+            'incomplete-grid-colour-preserves-saved-colour-across-a-full-restart',
+            'completed-conflict-followed-by-independent-guest-and-host-edits',
             'reopened-guest-draft-enables-on-verified-reconnect-without-a-host-message',
             'ordinary-chat-png-jpeg-and-mpo-provider-bytes-recalled-across-both-participants',
             'host-and-guest-recall-uploaded-image-and-build-after-figma-failure',
