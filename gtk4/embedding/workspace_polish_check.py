@@ -83,6 +83,10 @@ def check_workspace_polish(driver, folder, hs, hw, gs, gw, click, project_id):
             pixels=image.convert('RGB')
             assert pixels.getpixel((x+selected_x,y+12))==(255,255,255),'Selected mode fill did not match Figma'
             assert pixels.getpixel((x+idle_x,y+12))==(248,248,248),'Mode track did not match Figma'
+            centre=x+(36 if name=='interact' else 104)
+            assert pixels.getpixel((centre,y-1))[0]<250,'Selected segment shadow clipped along the top'
+            edge=x-1 if name=='interact' else x+136
+            assert pixels.getpixel((edge,y+12))[0]<250,'Selected segment shadow clipped at the outside edge'
 
     first=hs()
     pid=first['childPid']

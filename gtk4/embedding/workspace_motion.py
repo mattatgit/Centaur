@@ -99,6 +99,8 @@ class ModeSwitch:
     def __init__(self, on_change, targets):
         self.widget = Gtk.Overlay(valign=Gtk.Align.CENTER, css_classes=['mode-switch'])
         self.track = Gtk.Fixed(width_request=136,height_request=24,can_target=False,css_classes=['mode-track'])
+        # Gtk.Fixed clips children by default, including the selection's shadow.
+        self.track.set_overflow(Gtk.Overflow.VISIBLE)
         self.selection = Gtk.Box(width_request=72,height_request=24,css_classes=['mode-selection'])
         self.track.put(self.selection,0,0)
         self.widget.set_child(self.track)
