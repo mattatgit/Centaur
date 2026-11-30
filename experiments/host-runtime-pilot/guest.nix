@@ -8,7 +8,10 @@ pkgs.testers.runNixOSTest {
       diskSize = 6000;
       writableStore = true;
       writableStoreUseTmpfs = false;
-      additionalPaths = [ centaur previous ];
+      # Rehash the previous release from a real guest filesystem. Its large
+      # source tree can exhaust the runner's virtiofs handles during rollback.
+      useNixStoreImage = true;
+      additionalPaths = [ centaur previous scripts ];
       sharedDirectories.pilot = {
         source = exportDir;
         target = "/mnt/runtime-pilot";
