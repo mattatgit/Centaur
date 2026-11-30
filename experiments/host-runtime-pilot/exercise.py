@@ -96,7 +96,8 @@ def main():
             wrong_content = dict(receipt["paths"][receipt["root"]], narBytes=1)
             require_failure(lambda: setup(cache=url, candidate=dict(receipt, paths={**receipt["paths"], receipt["root"]:wrong_content})))
             roots_before = set(runtime.nix("path-info", "--all").splitlines())
-            missing = [v for path,v in receipt["paths"].items() if path not in roots_before]
+            missing_paths = sorted(set(receipt["paths"]) - roots_before)
+            missing = [receipt["paths"][path] for path in missing_paths]
             assert receipt["root"] not in roots_before
             with server.count_lock:
                 server.counts.clear()
@@ -110,6 +111,8 @@ def main():
                           expectedNARBytes=sum(r["compressedBytes"] for r in missing),
                           fullStoreBytes=receipt["narBytes"], fullDownloadBytes=receipt["compressedBytes"])
             assert result["downloadedNARBytes"] == result["expectedNARBytes"] > 0
+            allocated = runtime.command(["du", "-s", "-c", "-B1", "--", *missing_paths])
+            result["addedPathAllocatedBytes"]=int(allocated.splitlines()[-1].split()[0])
             current_generation = runtime.generation(state)
             assert setup() == "already-installed" and runtime.generation(state) == current_generation
             assert runtime.rollback("guest", None, "", state, old_generation, prior, old_hash) == "guest"
@@ -122,6 +125,17 @@ def main():
             assert runtime.discovered("host", None, "", fresh)[0] == "missing"
             assert runtime.install("host", None, "", fresh, receipt, url) == "installed"
             assert str(fresh.resolve()) == receipt["root"]
+            # Independent empty store, so even already-shared libraries must cross the wire.
+            with server.count_lock:
+                server.counts.clear()
+            cold = work / "cold-store"
+            runtime.nix("copy", "--from", url, "--to", str(cold),
+                        "--option", "trusted-public-keys", receipt["publicKey"], receipt["root"])
+            runtime.nix("store", "verify", "--store", str(cold), "--recursive", "--sigs-needed", "1",
+                        "--option", "trusted-public-keys", receipt["publicKey"], receipt["root"])
+            with server.count_lock:
+                result["emptyStoreDownloadNARBytes"]=server.counts["nar"]
+            assert result["emptyStoreDownloadNARBytes"] == receipt["compressedBytes"]
             assert snapshot() == untouched
             result.update(disposableConfigPreserved=True, freshHostInstalled=True, rollbackFrom="19.3.0", rollbackTo="19.2.1", reapplied=True,
                           guestSkipped=True, existingDiscovered=True, cacheMissPreservedProfile=True,

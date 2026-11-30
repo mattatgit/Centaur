@@ -24,7 +24,8 @@ def discovered(role, configured, search_path, profile):
     if role != "host":
         raise ValueError("Select a Host project first")
     if configured:
-        return ("configured" if os.access(configured, os.X_OK) else "configured-unavailable"), configured
+        valid = Path(configured).is_file() and os.access(configured, os.X_OK)
+        return ("configured" if valid else "configured-unavailable"), configured
     existing = shutil.which("omp", path=search_path)
     if existing:
         return "external", existing
