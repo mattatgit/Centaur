@@ -1,0 +1,36 @@
+name: Experimental agent clients in NixOS
+on:
+  push:
+    branches: [codex/lightweight-agent-runtime-feasibility]
+    paths:
+      - '.github/workflows/runtime-nixos.yml'
+      - 'experiments/lightweight-agent-runtime/nixos-test.nix'
+permissions:
+  contents: read
+jobs:
+  vm:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04-arm, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - name: Boot a disposable NixOS guest and exercise all three runtimes
+        working-directory: experiments/lightweight-agent-runtime
+        run: |
+          set -euo pipefail
+          if [ -e /dev/kvm ]; then sudo setfacl -m "u:$(id -un):rw" /dev/kvm; fi
+          npm ci --no-audit --no-fund --ignore-scripts
+          mkdir -p out
+          ./node_modules/.bin/esbuild adapter.mjs --bundle --minify --platform=node --target=node22 --format=esm --outfile=out/adapter.mjs --banner:js="import {createRequire as makeRequire} from 'node:module';const require=makeRequire(import.meta.url);"
+          driver=$(nix build --impure --no-link --print-out-paths --expr '(import ./nixos-test.nix { pkgs = (builtins.getFlake "github:NixOS/nixpkgs/b0cafddb6da84ccdbe4debc8f2779c287bcff9a8").legacyPackages.${builtins.currentSystem}; bundle = ./out/adapter.mjs; }).driver')
+          export CENTAUR_VM_RESULT="$PWD/out/guest.json"
+          cd "$RUNNER_TEMP"
+          "$driver/bin/nixos-test-driver"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nixos-guest-${{ matrix.os }}
+          path: experiments/lightweight-agent-runtime/out/guest.json
