@@ -1,0 +1,26 @@
+{
+  "aarch64-linux": {
+    "archiveBytes": 220463074,
+    "archiveSHA256": "d726d8f82dd8c0e561cc2679a8564ad15e0e9d9ce4efdc2d8225b36cd7a31c3f",
+    "artifactID": 15364272530,
+    "buildRun": 46386775682,
+    "executableSHA256": "31f3fe2678e5f6e81d34ff54363de24b1a8965906c3a6980ed64f40780d67253",
+    "narHash": "sha256-3T7RXxyLhEvu39716wk2ZFwr2bbbZWmJuoE5UnnIsPc=",
+    "publicKey": "centaur-omp-pilot-aarch64-linux-46386775682-1-1:pjFTF5/6BaLiGJL6ZDxrq0ewIKr8hM6uPFj3mcnXTr8=",
+    "receiptArtifactID": 15363793253,
+    "receiptSHA256": "6989eb62f01f6a5d7b5062c164e3ea5bde24c2c330c40478b69a1ba041764a31",
+    "root": "/nix/store/n6fh4fz76ifn9q421n893m075dmxhd4m-omp-19.3.0"
+  },
+  "x86_64-linux": {
+    "archiveBytes": 228184464,
+    "archiveSHA256": "37d0993e94db6f5a46559375fcf698fb15cda76987678a4a5e10aba2c854d821",
+    "artifactID": 15364186843,
+    "buildRun": 46386775682,
+    "executableSHA256": "ff66b9bfaf91efedadf6ad8c51b2c429cbebbbbba3d857df7de9dd467c714713",
+    "narHash": "sha256-ThMU/MB90UYO60G+R2PUfalomMoj4f1EUG24yk5cikA=",
+    "publicKey": "centaur-omp-pilot-x86_64-linux-46386775682-1-1:34qpgBVVkV7LK69idkBbeZ8zSyGx5V+rRqSJqqu0NRM=",
+    "receiptArtifactID": 15364206726,
+    "receiptSHA256": "6c5fa3fa979bceed282779a9151ab614561a42a489a21dc6821abd0819bf16aa",
+    "root": "/nix/store/r42rqmkv0a5fkrpsb9wgj9wjdxv1hq04-omp-19.3.0"
+  }
+}

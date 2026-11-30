@@ -48,8 +48,8 @@ jobs:
       - name: Exercise cache-only installation, rollback, Settings and shared edits
         run: bash experiments/host-runtime-pilot/verify-runner.sh
       - uses: actions/upload-artifact@v4
-        if: success()
+        if: always()
         with:
           name: verified-${{ matrix.system }}
           path: ${{ runner.temp }}/verified.json
-          if-no-files-found: error
+          if-no-files-found: warn

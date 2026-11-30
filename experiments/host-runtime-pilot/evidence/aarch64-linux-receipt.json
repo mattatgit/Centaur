@@ -1,0 +1,507 @@
+{
+  "attempt": 1,
+  "builder": "b56c158e0a356291a161119903a4b0dbab9e35e4",
+  "compressedBytes": 219736895,
+  "executableSHA256": "31f3fe2678e5f6e81d34ff54363de24b1a8965906c3a6980ed64f40780d67253",
+  "launcherSHA256": "2c038283bd3628ae1448206f614f84bca99d5f91a064c37582d7f3148195d7b6",
+  "narBytes": 526117800,
+  "notices": {
+    "LICENSE": "16c45f9d667442781f03fa198914cc39abcaa48ec5ed8f644643e554ca2fbf63",
+    "THIRD-PARTY-NOTICES.txt": "a8b2f960338a534279b060de09aeb7d17adcfc1a53983138fa4bdbcd6642cd0a"
+  },
+  "paths": {
+    "/nix/store/0hhgbij2wvdb35m9awyd6n90jd1rxx82-gcc-16.2.0-libgcc": {
+      "compressedBytes": 72974,
+      "narBytes": 153960,
+      "narHash": "sha256-+5LqpCQaYgg/rVOk1Xos8D8Obkha1xqVSeAw9vNLJK4=",
+      "refs": []
+    },
+    "/nix/store/119s8nmsnvr1ivi94dpa3ppdrmi1m36q-libtool-2.6.2-lib": {
+      "compressedBytes": 21759,
+      "narBytes": 79384,
+      "narHash": "sha256-tGtnN+W7ihq6o0nrrrHsw7de+60Di3laj89xGFK6adM=",
+      "refs": [
+        "/nix/store/119s8nmsnvr1ivi94dpa3ppdrmi1m36q-libtool-2.6.2-lib",
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57"
+      ]
+    },
+    "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57": {
+      "compressedBytes": 10040185,
+      "narBytes": 46943424,
+      "narHash": "sha256-EKaPVQzsqeVWKbD9ptr/rhKOv814d5ZjwqgGbzDXMDY=",
+      "refs": [
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57",
+        "/nix/store/9lvlihnvvwdnjc0bmha7v1rgx9i9pcyk-xgcc-16.2.0-libgcc",
+        "/nix/store/zh4wmlrq51lsfyqwmfjsi95zckq2ijxk-libidn2-2.3.8"
+      ]
+    },
+    "/nix/store/2r2z684pf02d4hq2n3x7a9m3s6p31b5y-libopus-1.6.1": {
+      "compressedBytes": 278518,
+      "narBytes": 503064,
+      "narHash": "sha256-UYfsPTw6lESXBoNBo+af/NQzZJA2LsA5T0G6Yl45nEs=",
+      "refs": [
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57"
+      ]
+    },
+    "/nix/store/39kfh2r0rqi9j2sak8bqbygzgnviahg8-libvorbis-1.3.7": {
+      "compressedBytes": 280705,
+      "narBytes": 1189128,
+      "narHash": "sha256-oZk7KClvJMlX3PCTM7YJmE/mLv3UvsyNC0ZLwgAYHNs=",
+      "refs": [
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57",
+        "/nix/store/39kfh2r0rqi9j2sak8bqbygzgnviahg8-libvorbis-1.3.7",
+        "/nix/store/n3j55kcpmfh70sp8b6lns3081bcinb1s-libogg-1.3.6"
+      ]
+    },
+    "/nix/store/3l8x8a3nimjhn2z0yyb87xll8fry0sss-libffi-3.8.0": {
+      "compressedBytes": 32142,
+      "narBytes": 145848,
+      "narHash": "sha256-8FjQEmY+TVXfd9OsfGJRD8E3Xfx/AXzHYDJ6VD/qPKY=",
+      "refs": [
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57",
+        "/nix/store/3l8x8a3nimjhn2z0yyb87xll8fry0sss-libffi-3.8.0"
+      ]
+    },
+    "/nix/store/4cfiirzwpv2g6nnmkd4k98frdynzb7nb-xz-5.8.4": {
+      "compressedBytes": 251323,
+      "narBytes": 873736,
+      "narHash": "sha256-nAbAHXZGP8kOYNMQsuJ1TxZRDl6X81W66QxbVyaX5Uc=",
+      "refs": [
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57",
+        "/nix/store/4cfiirzwpv2g6nnmkd4k98frdynzb7nb-xz-5.8.4"
+      ]
+    },
+    "/nix/store/52n2ing0f4sra7rlv9l10g0ns7rmi679-kmod-31": {
+      "compressedBytes": 93450,
+      "narBytes": 243064,
+      "narHash": "sha256-nOKchQ6eddwF3tfs0k4u/AUGqo/S7Gmt7SMA2HhBBIc=",
+      "refs": [
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57",
+        "/nix/store/4cfiirzwpv2g6nnmkd4k98frdynzb7nb-xz-5.8.4",
+        "/nix/store/9mfhqszzd8cz0si8pg1cdjid35zpy9bm-zstd-1.5.7"
+      ]
+    },
+    "/nix/store/57n57rnir6vl94rvsv8z01i702rjdzy5-libxcb-1.17.0": {
+      "compressedBytes": 304096,
+      "narBytes": 2520544,
+      "narHash": "sha256-4cQCGYdhs2ukXfGSkBt+bRQxYsXqXXL4YA3g9iWvFHE=",
+      "refs": [
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57",
+        "/nix/store/57n57rnir6vl94rvsv8z01i702rjdzy5-libxcb-1.17.0",
+        "/nix/store/k90h8dcgpypa1p2zyqrpcl6iy28q7w23-libxau-1.0.12",
+        "/nix/store/nbkwwqji2hzy6fibygx6k37422f8d383-libxdmcp-1.1.5"
+      ]
+    },
+    "/nix/store/6h1gmrg26ldbihx83l5h08a941p9bfdq-speexdsp-1.2.1": {
+      "compressedBytes": 38455,
+      "narBytes": 77752,
+      "narHash": "sha256-mLTykLSNPHHdyHBP7r5FjmbfnuO4f0zRv48la0/IAEQ=",
+      "refs": [
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57",
+        "/nix/store/6h1gmrg26ldbihx83l5h08a941p9bfdq-speexdsp-1.2.1",
+        "/nix/store/6nxrs2y47wsl7wymq3gg36my4sl4jpax-fftw-single-3.3.11"
+      ]
+    },
+    "/nix/store/6iyxidgw801ibiaxsbl1y33a1rfh5pw6-gmp-with-cxx-6.3.0": {
+      "compressedBytes": 298141,
+      "narBytes": 670136,
+      "narHash": "sha256-fsNZFKGiS5fCz82zl0MtZUg8UiDF0cS47Obr6UQ69xk=",
+      "refs": [
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57",
+        "/nix/store/6iyxidgw801ibiaxsbl1y33a1rfh5pw6-gmp-with-cxx-6.3.0",
+        "/nix/store/w79cl5jdx1hggkmy4miwhb1j9w1pb7qg-gcc-16.2.0-lib"
+      ]
+    },
+    "/nix/store/6nxrs2y47wsl7wymq3gg36my4sl4jpax-fftw-single-3.3.11": {
+      "compressedBytes": 735885,
+      "narBytes": 1615408,
+      "narHash": "sha256-yv+Aq9jns+HVAiGU39G4bozxVfK9mZ/5VzMVSxQ14zU=",
+      "refs": [
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57",
+        "/nix/store/6nxrs2y47wsl7wymq3gg36my4sl4jpax-fftw-single-3.3.11",
+        "/nix/store/w79cl5jdx1hggkmy4miwhb1j9w1pb7qg-gcc-16.2.0-lib"
+      ]
+    },
+    "/nix/store/7wr48cai5h4x9k9gdbzgrpwxpgr24nwg-soxr-0.1.3": {
+      "compressedBytes": 94385,
+      "narBytes": 268112,
+      "narHash": "sha256-NXwNISZX+N/4tdNrEx1NGcOpPncNUKz+Rj6/BBVYFZg=",
+      "refs": [
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57",
+        "/nix/store/7wr48cai5h4x9k9gdbzgrpwxpgr24nwg-soxr-0.1.3",
+        "/nix/store/w79cl5jdx1hggkmy4miwhb1j9w1pb7qg-gcc-16.2.0-lib"
+      ]
+    },
+    "/nix/store/8y08n5dkx80a4ksmz4k8njglcr2g1ajj-lame-4.0-lib": {
+      "compressedBytes": 191005,
+      "narBytes": 360576,
+      "narHash": "sha256-L1qpNziWSaEFwJVUzukPVbnS6zbm1x0UuE9CzXYg2Jg=",
+      "refs": [
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57",
+        "/nix/store/8y08n5dkx80a4ksmz4k8njglcr2g1ajj-lame-4.0-lib",
+        "/nix/store/j5xk3baas7bb39lamvnzzf49fvcb5iw3-libmpg123-1.33.7"
+      ]
+    },
+    "/nix/store/9lvlihnvvwdnjc0bmha7v1rgx9i9pcyk-xgcc-16.2.0-libgcc": {
+      "compressedBytes": 72938,
+      "narBytes": 153824,
+      "narHash": "sha256-pE5Wc6x6MaNxN1IcNDn3/KIt0MIZgpqCKh2SyA3qZEY=",
+      "refs": []
+    },
+    "/nix/store/9mfhqszzd8cz0si8pg1cdjid35zpy9bm-zstd-1.5.7": {
+      "compressedBytes": 531590,
+      "narBytes": 1253624,
+      "narHash": "sha256-1ML6IpEwGtPLfEQTQz+fsgIOKVzG5V2J6A/5pAhXUNQ=",
+      "refs": [
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57",
+        "/nix/store/9mfhqszzd8cz0si8pg1cdjid35zpy9bm-zstd-1.5.7",
+        "/nix/store/w79cl5jdx1hggkmy4miwhb1j9w1pb7qg-gcc-16.2.0-lib"
+      ]
+    },
+    "/nix/store/a1y6cjgrn86nl6gjc7lc0wpbhcbbj0r9-alsa-ucm-conf-1.2.16.1": {
+      "compressedBytes": 116264,
+      "narBytes": 936792,
+      "narHash": "sha256-E+9LuMdfKKYsKzmdCBBvk3JDHtQG7QkH1dDH3afot6g=",
+      "refs": [
+        "/nix/store/52n2ing0f4sra7rlv9l10g0ns7rmi679-kmod-31",
+        "/nix/store/jw0lpdmxdr8ixp4a0hmjpvdg4r6y7p35-coreutils-9.12"
+      ]
+    },
+    "/nix/store/b41qpmj2yiw6jhf7gabyhn23npf4rfy1-flac-1.5.0": {
+      "compressedBytes": 317830,
+      "narBytes": 686016,
+      "narHash": "sha256-FAyjFvVo5Uy/GzatdER5BW5LAq3solu0d97EbLm8Ow4=",
+      "refs": [
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57",
+        "/nix/store/b41qpmj2yiw6jhf7gabyhn23npf4rfy1-flac-1.5.0",
+        "/nix/store/n3j55kcpmfh70sp8b6lns3081bcinb1s-libogg-1.3.6",
+        "/nix/store/w79cl5jdx1hggkmy4miwhb1j9w1pb7qg-gcc-16.2.0-lib"
+      ]
+    },
+    "/nix/store/c954451nk8b0h3kp3mnxwsxl6mkgr7g9-attr-2.6.0": {
+      "compressedBytes": 20536,
+      "narBytes": 133240,
+      "narHash": "sha256-biPfO49Nsxy+dHP1fOZH2RED4FE6tSdpg1BaCmXeOvg=",
+      "refs": [
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57",
+        "/nix/store/c954451nk8b0h3kp3mnxwsxl6mkgr7g9-attr-2.6.0"
+      ]
+    },
+    "/nix/store/cqxvcvws2r1nhgz0xnlmc40p9cqxllsg-glib-2.90.0": {
+      "compressedBytes": 4065804,
+      "narBytes": 16649776,
+      "narHash": "sha256-M+FvcS8vgPPGq/6FptjABsbTEpR9840c2uebiOCCFeI=",
+      "refs": [
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57",
+        "/nix/store/3l8x8a3nimjhn2z0yyb87xll8fry0sss-libffi-3.8.0",
+        "/nix/store/cqxvcvws2r1nhgz0xnlmc40p9cqxllsg-glib-2.90.0",
+        "/nix/store/q3z2k03w70g0g1b1qc45r1aqk22xrvaw-util-linux-minimal-2.42.4-lib",
+        "/nix/store/qdfg7f6l6d61jsywqzx21zn6kvpn5pbi-pcre2-10.49",
+        "/nix/store/xgs0r5n1g5g6hsaiyvrnn65za4gvjmjr-zlib-1.3.2",
+        "/nix/store/yd4k8n79f21dv7fydlgvy314kgvfn95p-libselinux-3.11"
+      ]
+    },
+    "/nix/store/f7p0vwx43h69s9697m8fhbmkrad6z5xr-systemd-minimal-262": {
+      "compressedBytes": 6277419,
+      "narBytes": 31613096,
+      "narHash": "sha256-2gLyzOdmr/qZmIcUNI8yDUqT4/gMEDWfWoWwG1sa2Rs=",
+      "refs": [
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57",
+        "/nix/store/52n2ing0f4sra7rlv9l10g0ns7rmi679-kmod-31",
+        "/nix/store/f7p0vwx43h69s9697m8fhbmkrad6z5xr-systemd-minimal-262",
+        "/nix/store/fqfy1lllxaw0ank5m74i0a8n3vshalmc-util-linux-minimal-2.42.4-login",
+        "/nix/store/jw0lpdmxdr8ixp4a0hmjpvdg4r6y7p35-coreutils-9.12",
+        "/nix/store/pxkpq51baf2alvgwvaix5if1wg601lw0-kmod-31-lib",
+        "/nix/store/q3z2k03w70g0g1b1qc45r1aqk22xrvaw-util-linux-minimal-2.42.4-lib",
+        "/nix/store/vflrq602cnrgync3q2jcz5cg8hfvjcs5-libxcrypt-4.5.2",
+        "/nix/store/znnxphds3nc4bv19b2vp1rh52d7f2k9x-util-linux-minimal-2.42.4-mount",
+        "/nix/store/zzc1y7g3qzfrs6awhzcm6s7p3dbny7hl-util-linux-minimal-2.42.4-swap"
+      ]
+    },
+    "/nix/store/fqfy1lllxaw0ank5m74i0a8n3vshalmc-util-linux-minimal-2.42.4-login": {
+      "compressedBytes": 44246,
+      "narBytes": 158800,
+      "narHash": "sha256-dU5BXvVxn+LqSW0EXrewPnKo221B2fkDBnHDUD/k+uo=",
+      "refs": [
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57",
+        "/nix/store/vflrq602cnrgync3q2jcz5cg8hfvjcs5-libxcrypt-4.5.2"
+      ]
+    },
+    "/nix/store/gyq104xz24bc2y27g69gq0mljh2x3crp-libx11-1.8.14": {
+      "compressedBytes": 919532,
+      "narBytes": 2860152,
+      "narHash": "sha256-2tbgGvz/DTl8lg/YMxEehFu/2ckoA8WuV6BRI7/qyfA=",
+      "refs": [
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57",
+        "/nix/store/57n57rnir6vl94rvsv8z01i702rjdzy5-libxcb-1.17.0",
+        "/nix/store/gyq104xz24bc2y27g69gq0mljh2x3crp-libx11-1.8.14"
+      ]
+    },
+    "/nix/store/hs142rv75ssn0g6di4ivp94ii7kgywdp-alsa-lib-1.2.16.1": {
+      "compressedBytes": 636112,
+      "narBytes": 1885704,
+      "narHash": "sha256-/3rRhpGmma+tnMufaCMayzCPZ/37rKrgMRBDpj7JjEM=",
+      "refs": [
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57",
+        "/nix/store/a1y6cjgrn86nl6gjc7lc0wpbhcbbj0r9-alsa-ucm-conf-1.2.16.1",
+        "/nix/store/hs142rv75ssn0g6di4ivp94ii7kgywdp-alsa-lib-1.2.16.1",
+        "/nix/store/y4n08a1p7h3i46bf79p01hwcgq1kgyqp-alsa-topology-conf-1.2.5.1"
+      ]
+    },
+    "/nix/store/i5p00r78d4xq2vwki6dbz1akfzab9y8z-dconf-51.0-lib": {
+      "compressedBytes": 91906,
+      "narBytes": 482776,
+      "narHash": "sha256-cvN2B1Yhd3yukv8haqdLdNQYUkJxfb5Wz/oug166Ong=",
+      "refs": [
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57",
+        "/nix/store/cqxvcvws2r1nhgz0xnlmc40p9cqxllsg-glib-2.90.0"
+      ]
+    },
+    "/nix/store/j5xk3baas7bb39lamvnzzf49fvcb5iw3-libmpg123-1.33.7": {
+      "compressedBytes": 503386,
+      "narBytes": 1393792,
+      "narHash": "sha256-vh5Tee4zxqO0i6mnkdpsQnFTyHEHGB2xmeWMl+HeE/Y=",
+      "refs": [
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57",
+        "/nix/store/j5xk3baas7bb39lamvnzzf49fvcb5iw3-libmpg123-1.33.7"
+      ]
+    },
+    "/nix/store/jw0lpdmxdr8ixp4a0hmjpvdg4r6y7p35-coreutils-9.12": {
+      "compressedBytes": 743336,
+      "narBytes": 1779520,
+      "narHash": "sha256-r5KopzuJ1YYfQJDRckm0uxLzA/I8h5PmImHn0B7bXyE=",
+      "refs": [
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57",
+        "/nix/store/6iyxidgw801ibiaxsbl1y33a1rfh5pw6-gmp-with-cxx-6.3.0",
+        "/nix/store/c954451nk8b0h3kp3mnxwsxl6mkgr7g9-attr-2.6.0",
+        "/nix/store/jw0lpdmxdr8ixp4a0hmjpvdg4r6y7p35-coreutils-9.12",
+        "/nix/store/q2r36g9izvvpw8gwqkja3yvkfhy7k8p2-acl-2.4.0"
+      ]
+    },
+    "/nix/store/k90h8dcgpypa1p2zyqrpcl6iy28q7w23-libxau-1.0.12": {
+      "compressedBytes": 9671,
+      "narBytes": 78416,
+      "narHash": "sha256-E513H6ULpFd2TxrX8fAZsHqsuaRIHCb73EzxiZGYNmk=",
+      "refs": [
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57",
+        "/nix/store/k90h8dcgpypa1p2zyqrpcl6iy28q7w23-libxau-1.0.12"
+      ]
+    },
+    "/nix/store/n3j55kcpmfh70sp8b6lns3081bcinb1s-libogg-1.3.6": {
+      "compressedBytes": 23164,
+      "narBytes": 73856,
+      "narHash": "sha256-sFsFVIpnBJ7ct4REChtUIvpVFcnbQMhVzCUtttpPcv4=",
+      "refs": [
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57"
+      ]
+    },
+    "/nix/store/n6fh4fz76ifn9q421n893m075dmxhd4m-omp-19.3.0": {
+      "compressedBytes": 134377497,
+      "narBytes": 268273384,
+      "narHash": "sha256-3T7RXxyLhEvu39716wk2ZFwr2bbbZWmJuoE5UnnIsPc=",
+      "refs": [
+        "/nix/store/0hhgbij2wvdb35m9awyd6n90jd1rxx82-gcc-16.2.0-libgcc",
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57",
+        "/nix/store/hs142rv75ssn0g6di4ivp94ii7kgywdp-alsa-lib-1.2.16.1",
+        "/nix/store/n6fh4fz76ifn9q421n893m075dmxhd4m-omp-19.3.0",
+        "/nix/store/s917qb2kqp51yynvmz1s0jvwv9ksr5h6-omp-native-19.3.0",
+        "/nix/store/w79cl5jdx1hggkmy4miwhb1j9w1pb7qg-gcc-16.2.0-lib",
+        "/nix/store/wracfw0cwjhsqw4flihn2mjww2h17jdy-libpulseaudio-17.0"
+      ]
+    },
+    "/nix/store/nbkwwqji2hzy6fibygx6k37422f8d383-libxdmcp-1.1.5": {
+      "compressedBytes": 11496,
+      "narBytes": 74240,
+      "narHash": "sha256-AyZURnDobAhShufKnd6vV7/u7g2Xrz0ddhEeAMMpmyk=",
+      "refs": [
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57",
+        "/nix/store/nbkwwqji2hzy6fibygx6k37422f8d383-libxdmcp-1.1.5"
+      ]
+    },
+    "/nix/store/pxkpq51baf2alvgwvaix5if1wg601lw0-kmod-31-lib": {
+      "compressedBytes": 57169,
+      "narBytes": 161696,
+      "narHash": "sha256-ij5eGzs/HmD68Sm21YKJUCvrywYi83MiWznFwbuTX4I=",
+      "refs": [
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57",
+        "/nix/store/4cfiirzwpv2g6nnmkd4k98frdynzb7nb-xz-5.8.4",
+        "/nix/store/9mfhqszzd8cz0si8pg1cdjid35zpy9bm-zstd-1.5.7",
+        "/nix/store/pxkpq51baf2alvgwvaix5if1wg601lw0-kmod-31-lib"
+      ]
+    },
+    "/nix/store/q2r36g9izvvpw8gwqkja3yvkfhy7k8p2-acl-2.4.0": {
+      "compressedBytes": 37098,
+      "narBytes": 158496,
+      "narHash": "sha256-cbP2Op2wR04EgxiNjU0VHQStaPvheFpc7EhTZfoIebQ=",
+      "refs": [
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57",
+        "/nix/store/q2r36g9izvvpw8gwqkja3yvkfhy7k8p2-acl-2.4.0"
+      ]
+    },
+    "/nix/store/q3z2k03w70g0g1b1qc45r1aqk22xrvaw-util-linux-minimal-2.42.4-lib": {
+      "compressedBytes": 717268,
+      "narBytes": 2389504,
+      "narHash": "sha256-hmwYD5TmuvT/eow8Mqag3Tzx9tIAPfivZoV1tM3nE0k=",
+      "refs": [
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57",
+        "/nix/store/q3z2k03w70g0g1b1qc45r1aqk22xrvaw-util-linux-minimal-2.42.4-lib"
+      ]
+    },
+    "/nix/store/qdfg7f6l6d61jsywqzx21zn6kvpn5pbi-pcre2-10.49": {
+      "compressedBytes": 616211,
+      "narBytes": 1984920,
+      "narHash": "sha256-RLO2Qca7l2DX0SOHOrX8gNamtIPwQexmoMpzPGLwj2U=",
+      "refs": [
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57",
+        "/nix/store/qdfg7f6l6d61jsywqzx21zn6kvpn5pbi-pcre2-10.49"
+      ]
+    },
+    "/nix/store/rmyaaa0jky4184n36cxfxyb61sdyn8nl-libunistring-1.4.2": {
+      "compressedBytes": 738800,
+      "narBytes": 2128288,
+      "narHash": "sha256-Q8ys8cBMmfdEiflKlYGQnY55l5JSSwXXHIMwvud8nd4=",
+      "refs": [
+        "/nix/store/rmyaaa0jky4184n36cxfxyb61sdyn8nl-libunistring-1.4.2"
+      ]
+    },
+    "/nix/store/s8nqds5rmx8g5apg2rxx04w4bvqmyr12-libsndfile-1.2.2": {
+      "compressedBytes": 266286,
+      "narBytes": 655560,
+      "narHash": "sha256-/StbX91gmciqB0gh+VYSeI06jheHfE92O3yhRYtxyo0=",
+      "refs": [
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57",
+        "/nix/store/2r2z684pf02d4hq2n3x7a9m3s6p31b5y-libopus-1.6.1",
+        "/nix/store/39kfh2r0rqi9j2sak8bqbygzgnviahg8-libvorbis-1.3.7",
+        "/nix/store/8y08n5dkx80a4ksmz4k8njglcr2g1ajj-lame-4.0-lib",
+        "/nix/store/b41qpmj2yiw6jhf7gabyhn23npf4rfy1-flac-1.5.0",
+        "/nix/store/j5xk3baas7bb39lamvnzzf49fvcb5iw3-libmpg123-1.33.7",
+        "/nix/store/n3j55kcpmfh70sp8b6lns3081bcinb1s-libogg-1.3.6",
+        "/nix/store/s8nqds5rmx8g5apg2rxx04w4bvqmyr12-libsndfile-1.2.2"
+      ]
+    },
+    "/nix/store/s917qb2kqp51yynvmz1s0jvwv9ksr5h6-omp-native-19.3.0": {
+      "compressedBytes": 50085199,
+      "narBytes": 109345312,
+      "narHash": "sha256-Z32iCjZOVCb+Ld2NZ+DsueI3YrX0UZYSHOpKkjwwsoI=",
+      "refs": [
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57",
+        "/nix/store/s917qb2kqp51yynvmz1s0jvwv9ksr5h6-omp-native-19.3.0",
+        "/nix/store/w79cl5jdx1hggkmy4miwhb1j9w1pb7qg-gcc-16.2.0-lib"
+      ]
+    },
+    "/nix/store/vflrq602cnrgync3q2jcz5cg8hfvjcs5-libxcrypt-4.5.2": {
+      "compressedBytes": 77917,
+      "narBytes": 159120,
+      "narHash": "sha256-5wtCKuk1xPLxJSGHEC53TjmbGUaNOb3VbGcnQ1piESw=",
+      "refs": [
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57",
+        "/nix/store/vflrq602cnrgync3q2jcz5cg8hfvjcs5-libxcrypt-4.5.2"
+      ]
+    },
+    "/nix/store/w79cl5jdx1hggkmy4miwhb1j9w1pb7qg-gcc-16.2.0-lib": {
+      "compressedBytes": 2993218,
+      "narBytes": 10156496,
+      "narHash": "sha256-uZpGsL7C5W7RRrHeVqlKsKuM2DA6NqEtz/s+hMncnW4=",
+      "refs": [
+        "/nix/store/0hhgbij2wvdb35m9awyd6n90jd1rxx82-gcc-16.2.0-libgcc",
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57",
+        "/nix/store/w79cl5jdx1hggkmy4miwhb1j9w1pb7qg-gcc-16.2.0-lib"
+      ]
+    },
+    "/nix/store/w98qw72mzcab1l08vd1c0pvxprnqizzm-dbus-1.16.2-lib": {
+      "compressedBytes": 198235,
+      "narBytes": 549256,
+      "narHash": "sha256-ExZfuQv+0v6GbMPDqWqpzB7TvU6ZlripHhgYjphB9E8=",
+      "refs": [
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57",
+        "/nix/store/f7p0vwx43h69s9697m8fhbmkrad6z5xr-systemd-minimal-262",
+        "/nix/store/gyq104xz24bc2y27g69gq0mljh2x3crp-libx11-1.8.14",
+        "/nix/store/w98qw72mzcab1l08vd1c0pvxprnqizzm-dbus-1.16.2-lib"
+      ]
+    },
+    "/nix/store/wracfw0cwjhsqw4flihn2mjww2h17jdy-libpulseaudio-17.0": {
+      "compressedBytes": 1265860,
+      "narBytes": 8000240,
+      "narHash": "sha256-cIoF/dOd9BUpmjW4REIhvt15spBpeC81ieUXKznM+5M=",
+      "refs": [
+        "/nix/store/119s8nmsnvr1ivi94dpa3ppdrmi1m36q-libtool-2.6.2-lib",
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57",
+        "/nix/store/6h1gmrg26ldbihx83l5h08a941p9bfdq-speexdsp-1.2.1",
+        "/nix/store/6nxrs2y47wsl7wymq3gg36my4sl4jpax-fftw-single-3.3.11",
+        "/nix/store/7wr48cai5h4x9k9gdbzgrpwxpgr24nwg-soxr-0.1.3",
+        "/nix/store/cqxvcvws2r1nhgz0xnlmc40p9cqxllsg-glib-2.90.0",
+        "/nix/store/i5p00r78d4xq2vwki6dbz1akfzab9y8z-dconf-51.0-lib",
+        "/nix/store/s8nqds5rmx8g5apg2rxx04w4bvqmyr12-libsndfile-1.2.2",
+        "/nix/store/w98qw72mzcab1l08vd1c0pvxprnqizzm-dbus-1.16.2-lib",
+        "/nix/store/wracfw0cwjhsqw4flihn2mjww2h17jdy-libpulseaudio-17.0",
+        "/nix/store/xl3n26zm1kv1zhj3mma2x929f4sx3dlh-bash-5.3p20"
+      ]
+    },
+    "/nix/store/xgs0r5n1g5g6hsaiyvrnn65za4gvjmjr-zlib-1.3.2": {
+      "compressedBytes": 71870,
+      "narBytes": 147040,
+      "narHash": "sha256-VFuaxZH1zJVCooXG0gSS/rtqJrDO2bDVu1BH8vpGuBQ=",
+      "refs": [
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57"
+      ]
+    },
+    "/nix/store/xl3n26zm1kv1zhj3mma2x929f4sx3dlh-bash-5.3p20": {
+      "compressedBytes": 654845,
+      "narBytes": 4019864,
+      "narHash": "sha256-XiEV/Fkk7u4U5H+g+hw+luP1BndXS7qn/6aAqwF8sjY=",
+      "refs": [
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57",
+        "/nix/store/xl3n26zm1kv1zhj3mma2x929f4sx3dlh-bash-5.3p20"
+      ]
+    },
+    "/nix/store/y4n08a1p7h3i46bf79p01hwcgq1kgyqp-alsa-topology-conf-1.2.5.1": {
+      "compressedBytes": 14573,
+      "narBytes": 344168,
+      "narHash": "sha256-Pm9kI2/IV/+jMdf1acsOIPgSDXSIzWPio4gVFh+nVl4=",
+      "refs": []
+    },
+    "/nix/store/yd4k8n79f21dv7fydlgvy314kgvfn95p-libselinux-3.11": {
+      "compressedBytes": 188337,
+      "narBytes": 878504,
+      "narHash": "sha256-+D6mk+wVZ9SUo3Z15qrd5QP76oXoIjMv6Zuq90CbHDU=",
+      "refs": [
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57",
+        "/nix/store/qdfg7f6l6d61jsywqzx21zn6kvpn5pbi-pcre2-10.49",
+        "/nix/store/w79cl5jdx1hggkmy4miwhb1j9w1pb7qg-gcc-16.2.0-lib"
+      ]
+    },
+    "/nix/store/zh4wmlrq51lsfyqwmfjsi95zckq2ijxk-libidn2-2.3.8": {
+      "compressedBytes": 143292,
+      "narBytes": 374928,
+      "narHash": "sha256-QnQGuuazBi4GAWR/GnbPwNmYDZ+HOj1+x1c0U3joWKg=",
+      "refs": [
+        "/nix/store/rmyaaa0jky4184n36cxfxyb61sdyn8nl-libunistring-1.4.2",
+        "/nix/store/zh4wmlrq51lsfyqwmfjsi95zckq2ijxk-libidn2-2.3.8"
+      ]
+    },
+    "/nix/store/znnxphds3nc4bv19b2vp1rh52d7f2k9x-util-linux-minimal-2.42.4-mount": {
+      "compressedBytes": 55612,
+      "narBytes": 300456,
+      "narHash": "sha256-7SKsoV/4SdI8X1xswKO9SC79UbORe/WGQXXRs2Lcul0=",
+      "refs": [
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57",
+        "/nix/store/q3z2k03w70g0g1b1qc45r1aqk22xrvaw-util-linux-minimal-2.42.4-lib"
+      ]
+    },
+    "/nix/store/zzc1y7g3qzfrs6awhzcm6s7p3dbny7hl-util-linux-minimal-2.42.4-swap": {
+      "compressedBytes": 59355,
+      "narBytes": 232808,
+      "narHash": "sha256-2p25XF8Gx/FqtuCRYFmJW5x5KJSS3q8CGiBcVxqyswI=",
+      "refs": [
+        "/nix/store/1q857rs68rs3gijls9wdnsjqnwnv5zd8-glibc-2.44-57",
+        "/nix/store/q3z2k03w70g0g1b1qc45r1aqk22xrvaw-util-linux-minimal-2.42.4-lib"
+      ]
+    }
+  },
+  "publicKey": "centaur-omp-pilot-aarch64-linux-46386775682-1-1:pjFTF5/6BaLiGJL6ZDxrq0ewIKr8hM6uPFj3mcnXTr8=",
+  "root": "/nix/store/n6fh4fz76ifn9q421n893m075dmxhd4m-omp-19.3.0",
+  "run": 46386775682,
+  "system": "aarch64-linux",
+  "upstream": "828ffec8b1250c7da95df78d6ce27857ae9a8df7",
+  "version": "19.3.0"
+}

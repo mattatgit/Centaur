@@ -37,12 +37,19 @@ pkgs.testers.runNixOSTest {
     machine.succeed("grep -qx 'ID=nixos' /etc/os-release")
     run = "runuser -u pilot -- "
     probe = "python3 -B ${scripts}/experiments/host-runtime-pilot/"
-    machine.succeed(run + probe + "exercise.py /mnt/runtime-pilot/cache /mnt/runtime-pilot/receipt.json ${receiptHash} ${previous} /tmp/transfer.json", timeout=1800)
     emulated = not os.access("/dev/kvm", os.R_OK | os.W_OK)
-    machine.succeed(run + probe + "protocol.py ${receipt.root}/bin/omp ${centaur}/share/centaur-gtk4-test /tmp/protocol.json" + (" --emulated" if emulated else ""), timeout=900)
-    machine.succeed(run + "dbus-run-session -- xvfb-run -a " + probe + "peers.py --bin ${centaur}/bin --checker ${centaur}/bin/centaur-gtk4-preview --omp ${receipt.root}/bin/omp --out /tmp/peers.json", timeout=1000)
-    result = {test: json.loads(machine.succeed("cat /tmp/" + test + ".json")) for test in ["transfer","protocol","peers"]}
-    result.update(kernel=machine.succeed("uname -srmo").strip(), emulated=emulated)
-    Path(os.environ["CENTAUR_PILOT_RESULT"]).write_text(json.dumps(result, indent=2) + "\n")
+    output = Path(os.environ["CENTAUR_PILOT_RESULT"])
+    result = dict(kernel=machine.succeed("uname -srmo").strip(), emulated=emulated, completed=False)
+    def check(stage, command, timeout):
+        result["stage"] = stage
+        output.write_text(json.dumps(result, indent=2) + "\n")
+        machine.succeed(command, timeout=timeout)
+        result[stage] = json.loads(machine.succeed("cat /tmp/" + stage + ".json"))
+        output.write_text(json.dumps(result, indent=2) + "\n")
+    check("transfer", run + probe + "exercise.py /mnt/runtime-pilot/cache /mnt/runtime-pilot/receipt.json ${receiptHash} ${previous} /tmp/transfer.json", 1800)
+    check("protocol", run + probe + "protocol.py ${receipt.root}/bin/omp ${centaur}/share/centaur-gtk4-test /tmp/protocol.json" + (" --emulated" if emulated else ""), 900)
+    check("peers", run + "dbus-run-session -- xvfb-run -a " + probe + "peers.py --bin ${centaur}/bin --checker ${centaur}/bin/centaur-gtk4-preview --omp ${receipt.root}/bin/omp --out /tmp/peers.json", 1000)
+    result.update(stage="complete", completed=True)
+    output.write_text(json.dumps(result, indent=2) + "\n")
   '';
 }
