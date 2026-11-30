@@ -86,7 +86,7 @@ def environment(home, server):
         (home/"agent"/name).write_text(json.dumps(config))
     return env
 
-def rpc(cli, flags, env, cwd):
+def rpc(cli, flags, env, cwd, timeout=12):
     commands = {"get_state": {}, "get_available_models": {}, "get_login_providers": {},
                 "get_logout_accounts": {"providerId": "openai-codex"},
                 "set_model": {"provider": "fixture", "modelId": "inkpad"}}
@@ -99,7 +99,7 @@ def rpc(cli, flags, env, cwd):
         for cmd in commands:
             proc.stdin.write(json.dumps(dict(type=cmd,id=cmd,**commands[cmd]))+"\n")
         proc.stdin.flush()
-        end = time.monotonic()+12
+        end = time.monotonic()+timeout
         while time.monotonic()<end and any(cmd not in result for cmd in commands):
             try: event=json.loads(lines.get(timeout=.3))
             except (ValueError,queue.Empty):
@@ -117,7 +117,7 @@ def rpc(cli, flags, env, cwd):
         proc.communicate()
     return result
 
-def trial(command, env, work, server, cancel=False):
+def trial(command, env, work, server, cancel=False, timeout=18):
     before,len_before = time.monotonic(),len(server.seen)
     proc = subprocess.Popen(command, cwd=work, env=env, stdout=subprocess.PIPE,
                             stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
@@ -143,7 +143,7 @@ def trial(command, env, work, server, cancel=False):
         if cancel and server.hold.is_set() and stopped is None:
             stopped=time.monotonic()
             os.killpg(proc.pid,signal.SIGTERM)
-        if time.monotonic()-before>18 or (stopped and time.monotonic()-stopped>2):
+        if time.monotonic()-before>timeout or (stopped and time.monotonic()-stopped>2):
             os.killpg(proc.pid,signal.SIGKILL)
             forced=True
             break
@@ -160,7 +160,9 @@ def trial(command, env, work, server, cancel=False):
 def main():
     parser=argparse.ArgumentParser()
     for key in ("omp","pi","adapter","out"): parser.add_argument(key,type=Path)
+    parser.add_argument("--emulated", action="store_true", help="Allow slower startup on software-emulated guests")
     args=parser.parse_args()
+    operation_timeout=90 if args.emulated else 18
     versions={}
     with tempfile.TemporaryDirectory() as tmp, provider(lambda _:json.dumps({"kind":"question","message":"600"})) as server:
         root=Path(tmp)
@@ -176,19 +178,19 @@ def main():
             image.write_bytes(PNG)
             cmd=[cli,*flags,"--model","fixture/inkpad","@"+str(image),"@"+str(prompt),INSTRUCTION]
             prompt.write_text("Which default width is shown?")
-            record={"trials":[trial(cmd,env,work,server) for _ in range(3)]}
-            if name!="adapter": record["settings"]=rpc(cli,flags[3:],env,work)
+            record={"trials":[trial(cmd,env,work,server,timeout=operation_timeout) for _ in range(3)]}
+            if name!="adapter": record["settings"]=rpc(cli,flags[3:],env,work,timeout=60 if args.emulated else 12)
             server.hold.clear()
             server.release.clear()
             prompt.write_text("hold-open-fixture")
-            record["cancellation"]=trial(cmd,env,work,server,True)
+            record["cancellation"]=trial(cmd,env,work,server,True,timeout=operation_timeout)
             server.release.set()
             if name=="adapter":
                 prompt.write_text("Exercise a provider failure.")
                 record["failures"]={}
                 for status in (401,429,503):
                     server.failure=status
-                    record["failures"][str(status)]=trial(cmd,env,work,server)
+                    record["failures"][str(status)]=trial(cmd,env,work,server,timeout=operation_timeout)
                 server.failure=None
             versions[name]=record
             print(name, [(t["correct"],t["firstMs"]) for t in record["trials"]], flush=True)

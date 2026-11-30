@@ -31,6 +31,7 @@ jobs:
           cd "$RUNNER_TEMP"
           "$driver/bin/nixos-test-driver"
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: nixos-guest-${{ matrix.os }}
           path: experiments/lightweight-agent-runtime/out/guest.json
