@@ -1,0 +1,54 @@
+name: Build isolated signed OMP pilot cache
+on:
+  push:
+    branches: [codex/host-runtime-packaging-pilot]
+    paths:
+      - '.github/workflows/host-runtime-pilot-build.yml'
+      - 'experiments/host-runtime-pilot/build-cache.sh'
+      - 'experiments/host-runtime-pilot/receipt.py'
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04-arm, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@v31
+      - name: Reserve temporary memory for upstream native linking
+        run: |
+          set -euo pipefail
+          available=$(df -Pk /mnt | awk 'NR==2 {print int($4/1024/1024)}')
+          gib=$((available - 16))
+          if [ "$gib" -gt 16 ]; then gib=16; fi
+          if [ "$gib" -ge 2 ]; then
+            sudo fallocate -l "${gib}G" /mnt/centaur-pilot.swap
+            sudo chmod 600 /mnt/centaur-pilot.swap
+            sudo mkswap /mnt/centaur-pilot.swap
+            sudo swapon /mnt/centaur-pilot.swap
+          fi
+      - name: Build and sign the fixed upstream revision
+        run: bash experiments/host-runtime-pilot/build-cache.sh "$RUNNER_TEMP/pilot"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: omp-pilot-${{ runner.arch }}
+          path: ${{ runner.temp }}/pilot/
+          compression-level: 0
+          retention-days: 90
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: omp-receipt-${{ runner.arch }}
+          path: |
+            ${{ runner.temp }}/pilot/receipt.json
+            ${{ runner.temp }}/pilot/source.json
+            ${{ runner.temp }}/pilot/public-key.txt
+            ${{ runner.temp }}/pilot/version.txt
+            ${{ runner.temp }}/pilot/notices/
+          if-no-files-found: error
