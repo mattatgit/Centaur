@@ -17,6 +17,11 @@ pkgs.testers.runNixOSTest {
         target = "/mnt/runtime-pilot";
         writable = false;
       };
+      sharedDirectories.previousSignatures = {
+        source = exportDir + "-prior";
+        target = "/mnt/previous-signatures";
+        writable = false;
+      };
     };
     users.users.pilot.isNormalUser = true;
     nix.enable = true;
@@ -38,6 +43,8 @@ pkgs.testers.runNixOSTest {
     machine.start()
     machine.wait_for_unit("multi-user.target")
     machine.succeed("grep -qx 'ID=nixos' /etc/os-release")
+    machine.succeed("nix store copy-sigs --recursive --substituter file:///mnt/previous-signatures ${previous}")
+    machine.succeed("nix store verify --no-contents --recursive --sigs-needed 1 ${previous}")
     run = "runuser -u pilot -- "
     probe = "python3 -B ${scripts}/experiments/host-runtime-pilot/"
     emulated = not os.access("/dev/kvm", os.R_OK | os.W_OK)

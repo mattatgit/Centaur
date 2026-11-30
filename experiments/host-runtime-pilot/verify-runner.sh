@@ -23,6 +23,13 @@ else
 fi
 nix copy --from https://mattatgit-centaur.cachix.org "$CENTAUR_ACCEPTED"
 nix copy --from https://cache.nixos.org "$CENTAUR_PREVIOUS"
+# VM images register preloaded paths without their signatures. Supply the
+# distribution's original metadata for the rollback fixture, with no payloads.
+prior_metadata="$CENTAUR_PILOT_EXPORT-prior"
+mkdir -p "$prior_metadata"
+curl --fail --silent --show-error --retry 3 https://cache.nixos.org/nix-cache-info -o "$prior_metadata/nix-cache-info"
+nix path-info --recursive "$CENTAUR_PREVIOUS" | sed -E 's@^/nix/store/([a-z0-9]{32})-.*@\1.narinfo@' > "$RUNNER_TEMP/prior-narinfos"
+xargs -P8 -n1 sh -c 'curl --fail --silent --show-error --retry 3 "https://cache.nixos.org/$2" -o "$1/$2"' sh "$prior_metadata" < "$RUNNER_TEMP/prior-narinfos"
 if [ -e /dev/kvm ]; then sudo setfacl -m "u:$(id -un):rw" /dev/kvm; fi
 driver=$(nix build --impure --no-link --print-out-paths --expr '
   let pkgs=(builtins.getFlake "github:NixOS/nixpkgs/b0cafddb6da84ccdbe4debc8f2779c287bcff9a8").legacyPackages.${builtins.currentSystem};
@@ -35,5 +42,9 @@ driver=$(nix build --impure --no-link --print-out-paths --expr '
       previous=builtins.storePath (builtins.getEnv "CENTAUR_PREVIOUS");
       scripts=builtins.path { name="centaur-pilot-tests"; path=builtins.toPath (builtins.getEnv "CENTAUR_PILOT_SCRIPTS"); };
   }).driver')
-cd "$RUNNER_TEMP"
+scratch="/mnt/centaur-pilot-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+sudo install -d -m 700 -o "$(id -u)" -g "$(id -g)" "$scratch"
+export TMPDIR="$scratch" XDG_RUNTIME_DIR="$scratch"
+df -h "$scratch"
+cd "$scratch"
 "$driver/bin/nixos-test-driver"
