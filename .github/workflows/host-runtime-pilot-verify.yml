@@ -1,0 +1,55 @@
+name: Verify exact signed Host runtime in NixOS
+on:
+  push:
+    branches: [codex/host-runtime-packaging-pilot]
+    paths:
+      - '.github/workflows/host-runtime-pilot-verify.yml'
+      - 'experiments/host-runtime-pilot/pins.json'
+      - 'experiments/host-runtime-pilot/guest.nix'
+      - 'experiments/host-runtime-pilot/exercise.py'
+      - 'experiments/host-runtime-pilot/runtime.py'
+      - 'experiments/host-runtime-pilot/protocol.py'
+      - 'experiments/host-runtime-pilot/peers.py'
+      - 'experiments/host-runtime-pilot/verify-runner.sh'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  signed-guest:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04-arm, system: aarch64-linux}
+          - {os: ubuntu-24.04, system: x86_64-linux}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Identify the immutable build artifact
+        id: pin
+        env:
+          SYSTEM: ${{ matrix.system }}
+        run: |
+          jq -er --arg s "$SYSTEM" '.[$s] | "run=\(.buildRun)\nartifact=\(.artifactID)"' experiments/host-runtime-pilot/pins.json >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ steps.pin.outputs.artifact }}
+          run-id: ${{ steps.pin.outputs.run }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/pilot
+          merge-multiple: true
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            extra-trusted-public-keys = mattatgit-centaur.cachix.org-1:ouvsfGud6lFrvNNxpE1S5yGkNFm9J2WKtnIm38OSQ58=
+      - name: Exercise cache-only installation, rollback, Settings and shared edits
+        run: bash experiments/host-runtime-pilot/verify-runner.sh
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: verified-${{ matrix.system }}
+          path: ${{ runner.temp }}/verified.json
+          if-no-files-found: error
