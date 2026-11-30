@@ -276,11 +276,8 @@ class Composer(Gtk.Widget):
         self.placeholder.set_halign(Gtk.Align.START); self.placeholder.set_valign(Gtk.Align.START)
         self.placeholder.set_can_target(False)
         self.area.add_overlay(self.placeholder)
-        self.warning=label('','composer-warning',True)
-        self.body=box(True,4)
-        self.body.append(self.warning); self.warning.set_visible(False)
-        self.area.set_vexpand(True); self.body.append(self.area)
-        self.body.set_parent(self); row.set_parent(self)
+        self.area.set_parent(self); row.set_parent(self)
+        self.shake_timeout=None
         editor.get_buffer().connect('changed', self.changed)
         focus = Gtk.EventControllerFocus()
         focus.connect('enter', lambda c: self.add_css_class('focus'))
@@ -300,14 +297,28 @@ class Composer(Gtk.Widget):
         # independently so the draft and the conversation remain accessible.
         return self.flow.get_layout_manager().place(self.flow,max(1,width-32),row_limit=2)+8
 
-    def set_warning(self,text):
-        if self.warning.get_text()==text: return
-        self.warning.set_text(text); self.warning.set_visible(bool(text))
-        (self.add_css_class if text else self.remove_css_class)('offline')
-        self.changed(self.editor.get_buffer())
+    def set_prompt(self,text,offline):
+        if text!=self.placeholder.get_text(): self.placeholder.set_text(text)
+        (self.add_css_class if offline else self.remove_css_class)('offline')
+        if not offline and self.shake_timeout is not None: self.stop_shake()
+
+    def shake(self):
+        if self.shake_timeout is None:
+            self.add_css_class('blocked-submit')
+            def finished():
+                self.shake_timeout=None
+                self.remove_css_class('blocked-submit')
+                return False
+            self.shake_timeout=GLib.timeout_add(240,finished)
+
+    def stop_shake(self):
+        if self.shake_timeout is not None:
+            GLib.source_remove(self.shake_timeout)
+            self.shake_timeout=None
+            self.remove_css_class('blocked-submit')
 
     def changed(self, buffer):
-        self.placeholder.set_visible(not self.warning.get_visible() and not buffer.get_char_count()); self.queue_resize()
+        self.placeholder.set_visible(not buffer.get_char_count()); self.queue_resize()
 
     def do_get_request_mode(self):
         return Gtk.SizeRequestMode.HEIGHT_FOR_WIDTH
@@ -336,17 +347,18 @@ class Composer(Gtk.Widget):
             policy=Gtk.PolicyType.AUTOMATIC if natural>tray_height and tray_height>=36 else Gtk.PolicyType.EXTERNAL
             if self.tray.get_policy()[1]!=policy: self.tray.set_policy(Gtk.PolicyType.NEVER,policy)
             allocate(self.tray,width-32,tray_height,16,8)
-        allocate(self.body, width - 32, height - 56-extra, 16, 16+extra)
+        allocate(self.area, width - 32, height - 56-extra, 16, 16+extra)
         allocate(self.row, width - 16, 32, 8, height - 40)
 
     def do_snapshot(self, snapshot):
         snapshot.render_background(self.get_style_context(), 0, 0, self.get_width(), self.get_height())
         if getattr(self,"tray",None) and self.tray.get_visible(): self.snapshot_child(self.tray,snapshot)
-        self.snapshot_child(self.body, snapshot); self.snapshot_child(self.row, snapshot)
+        self.snapshot_child(self.area, snapshot); self.snapshot_child(self.row, snapshot)
 
     def release(self):
         if getattr(self,"tray",None): self.tray.unparent()
-        self.body.unparent(); self.row.unparent()
+        self.stop_shake()
+        self.area.unparent(); self.row.unparent()
 
 
 class WidthLimit(Gtk.Widget):

@@ -108,6 +108,7 @@ int main(int argc, char **argv) {
             char *name = request + 4;
             uint32_t mods = 0;
             while (!strncmp(name, "ctrl+", 5)) { mods |= modifier(map, XKB_MOD_NAME_CTRL); name += 5; }
+            if (!strncmp(name, "shift+", 6)) { mods |= modifier(map, XKB_MOD_NAME_SHIFT); name += 6; }
             failed = key(display, keyboard, map, xkb_keysym_from_name(name, XKB_KEYSYM_NO_FLAGS), mods);
         } else if (!strcmp(request, "scroll up") || !strcmp(request, "scroll down")) {
             int direction = !strcmp(request, "scroll up") ? -1 : 1;

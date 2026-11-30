@@ -695,7 +695,13 @@ SharedProject::SharedProject(QString root, QJsonObject connection, QObject *pare
     if (!m_connection.contains("invite") && !participantId().isEmpty())
         m_snapshot = readObject(path() + "/snapshot.json");
     m_ownMemberships = readObject(path() + "/profile-" + m_connection["pin"].toString() + ".json")["memberships"].toArray();
-    if (!m_snapshot.isEmpty()) Workspace::writeFile(path() + "/" + Workspace::sourceName(m_snapshot["state"].toObject()), m_snapshot["source"].toString().toUtf8());
+    if (!m_editLock->isLocked()) {
+        m_cacheWatcher = std::make_unique<QFileSystemWatcher>();
+        m_cacheWatcher->addPath(path());
+        connect(m_cacheWatcher.get(), &QFileSystemWatcher::directoryChanged, this, &SharedProject::followSavedSnapshot);
+    } else if (!m_snapshot.isEmpty()) {
+        Workspace::writeFile(path() + "/" + Workspace::sourceName(m_snapshot["state"].toObject()), m_snapshot["source"].toString().toUtf8());
+    }
     if (m_connection["transport"] == "iroh") {
         m_iroh = std::make_unique<IrohBridge>(m_root);
         connect(m_iroh.get(), &IrohBridge::tunnelReady, this, [this](quint16 port) {
@@ -748,7 +754,11 @@ SharedProject::SharedProject(QString root, QJsonObject connection, QObject *pare
                 status("This device left the project"); m_socket.abort(); return;
             }
             m_connection = saved; m_outbox = saved["outbox"].toArray(); m_inflight = false;
-            status("Connected · shared project"); flush();
+            // Start the new writer with a fresh host snapshot. Its former
+            // view-only stream can still have older frames in flight.
+            m_cacheWatcher.reset();
+            m_socket.abort();
+            return;
         }
         if (now() - m_lastReceived > 20000) m_socket.abort(); else write(&m_socket, {{"type", "ping"}});
     });
@@ -801,6 +811,7 @@ QJsonObject SharedProject::endNotice() const {
 }
 void SharedProject::release() {
     m_terminal = true; m_connected = false; m_retry.stop(); m_heartbeat.stop();
+    m_cacheWatcher.reset();
     if (m_iroh) m_iroh->disconnectTunnel();
     disconnect(&m_socket, nullptr, this, nullptr); m_socket.abort(); m_editLock.reset();
 }
@@ -832,6 +843,14 @@ void SharedProject::read() {
         m_lastReceived = now(); receive(doc.object());
     }
     if (m_buffer.size() > maxFrame) m_socket.abort();
+}
+void SharedProject::followSavedSnapshot() {
+    if (!m_cacheWatcher || !m_connected || m_terminal || leaving()) return;
+    const auto saved = readObject(path() + "/snapshot.json");
+    if (saved["state"].toObject()["id"] != id() || saved == m_snapshot) return;
+    m_snapshot = saved;
+    emit changed();
+    fetchNextAttachment();
 }
 void SharedProject::receive(const QJsonObject &data) {
     const auto type = data["type"].toString();
@@ -879,10 +898,17 @@ void SharedProject::receive(const QJsonObject &data) {
         const auto imported=state["import"].toObject();
         const bool awaitingImport=!imported.isEmpty() && !imported["previewReady"].toBool();
         if (state["id"] != id() || source.size() > 256000 || (source.trimmed().isEmpty() && !awaitingImport) || digest(source.toUtf8()) != data["sourceHash"].toString()) { m_socket.abort(); return; }
-        if (!privateFile(path() + "/snapshot.json", data) || !Workspace::writeFile(path() + "/" + Workspace::sourceName(state), source.toUtf8())) {
-            emit error("Could not save the shared app on this device."); m_socket.abort(); return;
+        if (m_editLock->isLocked()) {
+            // Publish the snapshot after its source. Other windows follow
+            // this one cache, regardless of the order their streams arrive.
+            if (!Workspace::writeFile(path() + "/" + Workspace::sourceName(state), source.toUtf8())
+                || !privateFile(path() + "/snapshot.json", data)) {
+                emit error("Could not save the shared app on this device."); m_socket.abort(); return;
+            }
+            m_snapshot = data;
         }
-        m_snapshot = data; m_connected = true; m_delay = 1000;
+        m_connected = true; m_delay = 1000;
+        if (m_cacheWatcher) followSavedSnapshot();
         // Check for the previous window releasing the writer lock even in a
         // project that publishes snapshots more often than the heartbeat.
         if (!m_heartbeat.isActive()) m_heartbeat.start();

@@ -7,6 +7,7 @@ from pathlib import Path
 from random import Random
 import shutil
 import signal
+import subprocess
 import time
 
 from PIL import Image
@@ -82,6 +83,49 @@ def check_multiplayer(driver, folder, launch, click, message, bridge, env, host,
         until(lambda:not guest()['error'],'Successful retry left the previous error visible')
         return code
 
+    def check_live_disconnect():
+        from composer_check import clipboard
+        draft='Live offline draft'
+        placeholder='The project host is currently offline'
+        click(guest,gw,'editor'); driver.type('before')
+        until(lambda:guest()['draft']['canSend'],'Connected draft did not enable Send')
+        with hold_coordinator():
+            until(lambda:guest()['collaborationUI']['peer']=='Host offline','Live Guest did not detect the lost Host',timeout=35)
+            driver.type(' after')
+            until(lambda:guest()['draft']['bytes']==len('before after'),'Losing the Host interrupted typing')
+            driver.key('ctrl+a','BackSpace')
+            until(lambda:guest()['collaborationUI']['placeholder']==placeholder,'Clearing the draft did not restore the offline prompt')
+            driver.screenshot(gw,evidence/'live-offline-empty.png')
+            driver.key('Tab')
+            until(lambda:guest()['focus']!='GtkTextView','Could not move focus away from the editor')
+            x,y,_,_=target(guest,'composer')
+            driver.click(gw,round(x+25),round(y+26)); driver.type(draft)
+            until(lambda:guest()['draft']['bytes']==len(draft),'Clicking the offline prompt did not focus the editor')
+            driver.key('shift+Return'); driver.type('second line')
+            draft+='\nsecond line'
+            until(lambda:guest()['draft']['sha256']==hashlib.sha256(draft.encode()).hexdigest(),'Offline multiline entry failed')
+            with clipboard(driver,'image',alpha):
+                driver.key('ctrl+v')
+                until(lambda:guest()['draft']['attachments']==['image'],'Live Guest could not attach an offline image')
+            current=guest()
+            assert current['collaborationUI']['offline'] and not current['collaborationUI']['placeholder']
+            assert current['collaborationUI']['peer']=='Host offline' and not current['draft']['canSend']
+            previous=current['project']['messages']
+            driver.key('Return')
+            until(lambda:guest()['collaborationUI']['blockedTravel']>=1,'Blocked Enter did not visibly move the composer')
+            current=guest()
+            assert current['draft']['sha256']==hashlib.sha256(draft.encode()).hexdigest() and current['draft']['attachments']==['image']
+            assert current['project']['messages']==previous and not current['form'] and not current['error']
+            driver.screenshot(gw,evidence/'live-offline-draft.png')
+        until(lambda:guest()['draft']['canSend'] and guest()['collaborationUI']['peer']=='Host online',
+              'Live reconnection did not enable the draft',timeout=35)
+        assert not guest()['collaborationUI']['offline']
+        assert guest()['draft']['sha256']==hashlib.sha256(draft.encode()).hexdigest() and guest()['draft']['attachments']==['image']
+        assert not any(m.get('text')==draft for m in host()['project']['messages'])
+        click(guest,gw,'send')
+        until(lambda:all(sum(m.get('text')==draft for m in s()['project']['messages'])==1 for s in (host,guest)),
+              'The manually sent live draft did not arrive exactly once')
+
     def reopen_guest(check_quiet_draft=False):
         nonlocal guest_process,guest,gw
         guest_process.send_signal(signal.SIGTERM)
@@ -92,12 +136,14 @@ def check_multiplayer(driver, folder, launch, click, message, bridge, env, host,
             click(guest,gw,'open-'+pid)
         if check_quiet_draft:
             draft='First guest post after reopening'
+            subprocess.run([env['CENTAUR_GTK_HOST'],'--stop','--data-dir',str(guest_root)],env=env,check=True,timeout=10)
             until(lambda:host()['collaborationUI']['peer']=='Guest offline','Host kept reporting a disconnected guest online')
             message(host,hw,'Host can keep working alone')
             until(lambda:any(m['text']=='Host can keep working alone' for m in host()['project']['messages']),'Host could not send with its guest offline')
             with hold_coordinator():
                 reopen()
                 until(lambda:opened(guest),'Guest could not open the cached project')
+                assert guest()['grid']['color']=='#396ab7','Incomplete entry replaced the saved grid colour across a full restart'
                 click(guest,gw,'editor'); driver.type(draft)
                 until(lambda:guest()['draft']['bytes']==len(draft),'Reopened project lost the offline draft')
                 from composer_check import clipboard
@@ -105,12 +151,12 @@ def check_multiplayer(driver, folder, launch, click, message, bridge, env, host,
                     click(guest,gw,'editor'); driver.key('ctrl+v')
                     until(lambda:guest()['draft']['attachments']==['image'],'Guest could not prepare an attachment before reconnection')
                 until(lambda:guest()['collaborationUI']['peer']=='Host offline','Guest never reported the failed connection',timeout=22)
-                assert guest()['collaborationUI']['warning']=='The project host is currently offline'
+                assert guest()['collaborationUI']['offline'] and not guest()['collaborationUI']['placeholder']
                 driver.screenshot(gw,evidence/'offline-guest-composer.png')
                 assert not guest()['draft']['canSend']
             until(lambda:guest()['draft']['canSend'],'Authenticated reconnect did not enable the existing draft')
             assert guest()['draft']['attachments']==['image'] and guest()['draft']['bytes']==len(draft)
-            assert not guest()['collaborationUI']['warning']
+            assert not guest()['collaborationUI']['offline']
             assert not any(m['text']==draft for m in host()['project']['messages'])
             click(guest,gw,'send')
             until(lambda:all(sum(m.get('text')==draft for m in s()['project']['messages'])==1 for s in (host,guest)),
@@ -181,6 +227,10 @@ def check_multiplayer(driver, folder, launch, click, message, bridge, env, host,
         click(guest,gw,'nav-settings'); click(guest,gw,'settings-name')
         driver.key('ctrl+a'); driver.type('Framework')
         until(lambda:guest()['author']=='Framework','Guest name did not save')
+        click(guest,gw,'settings-grid-colour'); driver.key('ctrl+a'); driver.type('#396ab7')
+        until(lambda:guest()['grid']['color']=='#396ab7','Guest grid colour did not save')
+        driver.key('ctrl+a'); driver.type('#ab'); driver.key('Return')
+        assert guest()['grid']['color']=='#396ab7'
         first_invitation=invite_and_join()
         from composer_check import check_composer
         check_composer(driver,evidence,click,host,hw,guest,gw,alpha,host_root,guest_root,hold_coordinator)
@@ -223,6 +273,7 @@ def check_multiplayer(driver, folder, launch, click, message, bridge, env, host,
             remote_image(host,host_root,'Framework',updated)
         finally:
             guest_control.close()
+        check_live_disconnect()
         reopen_guest(check_quiet_draft=True)
         remote_image(host,host_root,'Framework',updated); remote_image(guest,guest_root,'Matt',shared_host)
         print('PASS: remote avatar transfer, active replacement and reconnect',flush=True)

@@ -442,6 +442,62 @@ private slots:
         QTRY_VERIFY(guest->connected()); QTRY_VERIFY(objectFile(file)["outbox"].toArray().isEmpty());
         QCOMPARE(workspace.load(id)["messages"].toArray().size(), 1);
     }
+    void delayedViewOnlyWindowCannotRollBackTheSavedApp() {
+        QTemporaryDir home, guest;
+        const QString source = "import QtQuick\nRectangle { width: 520; height: 640; color: \"green\" }\n";
+        const auto fake = home.filePath("agent");
+        QVERIFY(fakeAgent(fake, {{"kind","proposal"},{"message","Make it green"},{"conflict",QJsonValue::Null},{"qml",source}}));
+        const AgentEnv env(fake);
+        Controller host(home.path()); host.start(); host.createProject("Shared editor", "");
+        host.invitePeople("127.0.0.1");
+        auto member = SharedProject::parseInvitation(host.invitationCode(), nullptr);
+        member["name"] = "Guest";
+        SharedProject editor(guest.path(), member); QVERIFY(editor.save()); editor.start();
+        QTRY_VERIFY(editor.writable());
+
+        // Delay only the second window's incoming bytes. Its real authenticated
+        // connection will receive revision one after the editor commits two.
+        QTcpServer gate;
+        QTcpSocket upstream;
+        QByteArray queued;
+        bool hold = false;
+        QTcpSocket *downstream = nullptr;
+        QVERIFY(gate.listen(QHostAddress::LocalHost));
+        connect(&gate, &QTcpServer::newConnection, this, [&] {
+            downstream = gate.nextPendingConnection();
+            connect(downstream, &QTcpSocket::readyRead, &upstream, [&] { upstream.write(downstream->readAll()); });
+            upstream.connectToHost(QHostAddress::LocalHost, quint16(member["port"].toInt()));
+        });
+        connect(&upstream, &QTcpSocket::readyRead, &gate, [&] {
+            const auto bytes = upstream.readAll();
+            if (hold) queued += bytes;
+            else downstream->write(bytes);
+        });
+        auto second = objectFile(editor.path() + "/connection.json");
+        second["port"] = int(gate.serverPort());
+        SharedProject viewer(guest.path(), second); viewer.start();
+        QTRY_VERIFY(viewer.connected()); QVERIFY(!viewer.writable());
+        hold = true;
+        QVERIFY(host.sendMessage("Message at revision one"));
+        QTRY_VERIFY(!queued.isEmpty());
+        QVERIFY(host.sendMessage("@centaur make it green"));
+        QTRY_COMPARE_WITH_TIMEOUT(editor.state()["revision"].toInt(), 2, 15000);
+        const auto sourceFile = editor.path() + "/App.qml";
+        const auto snapshotFile = editor.path() + "/snapshot.json";
+        auto savedIsCurrent = [&] {
+            QFile file(sourceFile);
+            return file.open(QIODevice::ReadOnly) && file.readAll() == source.toUtf8()
+                && objectFile(snapshotFile)["state"].toObject()["revision"].toInt() == 2;
+        };
+        QVERIFY(savedIsCurrent());
+        bool rolledBack = false;
+        QSignalSpy delivered(&viewer, &SharedProject::changed);
+        connect(&viewer, &SharedProject::changed, &gate, [&] { if (!savedIsCurrent()) rolledBack = true; });
+        hold = false; downstream->write(queued);
+        QTRY_VERIFY(!delivered.isEmpty());
+        QTRY_COMPARE(viewer.state()["revision"].toInt(), 2);
+        QVERIFY2(!rolledBack, "The delayed view-only window overwrote the editing window's committed app");
+    }
     void twoGuestWindowsDoNotRaceTheDevicesOutgoingQueue() {
         QTemporaryDir hostRoot, guestRoot;
         Controller host(hostRoot.path()); host.start(); host.setAuthor("Matt"); host.createProject("Two windows", "");

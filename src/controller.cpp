@@ -141,11 +141,7 @@ void Controller::refreshAvatar() {
 }
 bool Controller::canContribute() const { return remoteProject() ? m_shared.value(m_projectId)->writable() : m_session.connected(); }
 QString Controller::peerConnection() const {
-    if (remoteProject()) {
-        const auto *host = m_shared.value(m_projectId);
-        if (host->connected()) return "online";
-        return host->connecting() ? "connecting" : "offline";
-    }
+    if (remoteProject()) return canContribute() ? "online" : "offline";
     if (!hostsShare(m_projectId)) return {};
     return m_states.value(m_projectId)["sharing"].toObject()["guestOnline"].toBool() ? "online" : "offline";
 }

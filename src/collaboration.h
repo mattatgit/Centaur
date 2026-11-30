@@ -7,6 +7,7 @@
 #include <QTcpServer>
 #include <QTimer>
 #include <QLockFile>
+#include <QFileSystemWatcher>
 #include <memory>
 #include <QJsonObject>
 #include <QJsonArray>
@@ -101,7 +102,6 @@ public:
     bool busy() const { return m_snapshot["busy"].toBool(); }
     int pendingCount() const { return m_outbox.size(); }
     bool connected() const { return m_connected; }
-    bool connecting() const { return !m_terminal && !m_connected && m_status == "Connecting to project host…"; }
     QString joinErrorCode() const { return m_joinErrorCode; }
     bool failed() const { return m_terminal; }
     bool removed() const { return m_removed; }
@@ -125,10 +125,12 @@ private:
     void connectHost();
     void read();
     void receive(const QJsonObject &data);
+    void followSavedSnapshot();
     void flush();
     void finish(const QString &reason);
     void status(const QString &text);
     std::unique_ptr<QLockFile> m_editLock;
+    std::unique_ptr<QFileSystemWatcher> m_cacheWatcher;
     QString m_status;
     QString m_root;
     QJsonObject m_connection;

@@ -309,6 +309,10 @@ if cfg.get('fixtureProgressGate'):
               'The authenticated peer did not appear online on both machines')
         assert hs()['collaborationUI']['role']=='Host' and gs()['collaborationUI']['role']=='Guest'
         assert hs()['collaborationUI']['model']==gs()['collaborationUI']['model']=='OpenAI Codex • runtime-two'
+        for state in (hs,gs):
+            x,_,width,_=target(state,'composer-model')
+            label_x,_,label_width,_=target(state,'model-caption')
+            assert (round(label_x-x),round(x+width-label_x-label_width))==(8,8)
         click(gs,gw,'composer-model')
         until(lambda:gs()['page']=='settings' and gs()['collaborationUI']['modelSectionOffset']>0,'Model badge did not open and scroll Settings')
         click(gs,gw,'nav-projects'); click(gs,gw,'open-'+project_id)

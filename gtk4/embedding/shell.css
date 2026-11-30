@@ -122,8 +122,14 @@ popover.create-project-menu > contents { min-width: 96px; }
 .composer .tone-plain { padding: 0 8px; }
 .composer-placeholder { color: #9ea39e; }
 .composer.offline { background: #ffefee; }
-.composer-warning { color: #9ea39e; font-family: Inter; font-size: 14px; }
-.model-badge { background: #f3f3f3; border: 0; box-shadow: none; border-radius: 8px; color: #6b6b6b; padding: 1px 6px; min-height: 0; }
+@keyframes blocked-submit {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-4px); }
+    50% { transform: translateX(3px); }
+    75% { transform: translateX(-2px); }
+}
+.composer.blocked-submit { animation: blocked-submit 220ms ease-in-out; }
+.model-badge { background: #f3f3f3; border: 0; box-shadow: none; border-radius: 8px; color: #6b6b6b; padding: 1px 8px; min-height: 0; }
 .model-badge label { font-family: Inter; font-size: 12px; font-weight: 400; color: #9ea39e; }
 .composer.offline .model-badge { background: #f9e4e2; }
 .model-badge:focus-visible { outline: 2px solid #138ef5; outline-offset: -2px; }

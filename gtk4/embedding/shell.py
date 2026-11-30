@@ -36,7 +36,7 @@ from desktop import APP_ID, launch_settings, register as register_desktop
 from import_ui import show_import
 from agent_activity import caption as activity_caption, details_text as activity_details
 from build_display import project_build_mentions
-from workspace_motion import ModeSwitch, Motion, MotionLayer, fill_rounded, smoothstep
+from workspace_motion import ModeSwitch, Motion, MotionLayer, fill_rounded, reduced_motion, smoothstep
 from ui import (ASSETS, SIDEBAR, COMPACT_SIDEBAR, HEADER, CHAT_WIDTH, CHAT_MIN,
                 CHAT_MAX, Svg, original, picture, close_art, send_art, ProjectGrid, Composer, Stepper, Switch, WidthLimit, Modal, ZoomMenu,
                 label, box, margins, button, button_text, selected, accessible)
@@ -310,7 +310,7 @@ class Centaur(Gtk.Application):
         chat=box(True,0); chat.set_vexpand(True); self.chat.append(chat)
         heading=box(spacing=8,css='chat-header'); heading.set_size_request(-1,55)
         self.chat_role=label('','chat-heading'); heading.append(self.chat_role)
-        self.chat_status=label('Connecting…','chat-status muted'); self.chat_status.set_hexpand(True); self.chat_status.set_xalign(1); self.chat_status.set_ellipsize(Pango.EllipsizeMode.END); heading.append(self.chat_status)
+        self.chat_status=label('','chat-status muted'); self.chat_status.set_hexpand(True); self.chat_status.set_xalign(1); self.chat_status.set_ellipsize(Pango.EllipsizeMode.END); heading.append(self.chat_status)
         self.peer_dot=Gtk.Stack(valign=Gtk.Align.CENTER)
         for state,asset in [('online','71b82.svg'),('offline','8a8ca.svg')]:
             self.peer_dot.add_named(original(asset,8),state)
@@ -397,7 +397,11 @@ class Centaur(Gtk.Application):
         row.append(self.send_button); self.targets['send']=self.send_button
         self.composer=Composer(self.editor,row); chat.append(self.composer)
         self.composer_input=ComposerInput(self)
-        if self.reports: self.targets['attachment-tray']=self.composer.tray
+        if self.reports:
+            self.targets['attachment-tray']=self.composer.tray
+            self.targets['model-caption']=self.model_caption
+            self.blocked_travel=0
+            self.composer.connect('notify::css-classes',self.observe_blocked_motion)
         self.targets['composer']=self.composer
         self.editor.get_buffer().connect('changed',lambda b:self.update_send())
         self.update_footer=box(spacing=8); chat.append(self.update_footer)
@@ -447,16 +451,21 @@ class Centaur(Gtk.Application):
         if self.project:
             self.navigate('workspace'); GLib.idle_add(lambda:self.start_preview(force=True))
 
-    def update_send(self):
+    def draft_ready(self):
         buffer=self.editor.get_buffer()
         text=buffer.get_text(*buffer.get_bounds(),False)
         inputs=getattr(self,'composer_input',None)
-        ready=bool(text.strip() or (inputs and inputs.refs)) and self.data.get('connected',False) and self.pending_message is None
-        if inputs and any(r['type']=='loading' for r in inputs.refs): ready=False
+        refs=inputs.refs if inputs else []
+        return self.pending_message is None and bool(text.strip() or refs) and not any(r['type']=='loading' for r in refs)
+
+    def update_send(self):
+        ready=self.data.get('connected',False) and self.draft_ready()
+        if not self.data.get('connected') and self.window.get_focus()==self.send_button:
+            self.editor.grab_focus()
         self.send_button.set_sensitive(ready)
         self.send_icons.set_visible_child_name('enabled' if ready else 'disabled')
         submitted = (self.pending_message or {}).get('attachments',[])
-        if inputs: inputs.update_remove_controls(submitted)
+        if hasattr(self,'composer_input'): self.composer_input.update_remove_controls(submitted)
         count=sum(r['type']=='image' for r in submitted)
         self.upload_status.set_visible(bool(count))
         if count:
@@ -760,7 +769,6 @@ class Centaur(Gtk.Application):
                 self.open_id=None; self.navigate('workspace')
             self.breadcrumb.set_text(self.project.get('name',''))
             self.update_chat_header()
-            self.composer.placeholder.set_text('Message, or ask @'+self.composer_input.name())
             self.update_send()
             activity=self.current_activity()
             self.update_activity_caption(activity)
@@ -815,13 +823,12 @@ class Centaur(Gtk.Application):
         peer='Host' if guest else 'Guest'
         state=self.data.get('peerConnection','')
         self.chat_role.set_text(self.data.get('collaborationRole',''))
-        self.chat_status.set_text('Connecting to host…' if state=='connecting' else f'{peer} {state}' if state else '')
+        self.chat_status.set_text(f'{peer} {state}' if state else '')
         self.peer_dot.set_visible(state in ('online','offline'))
         if state in ('online','offline'): self.peer_dot.set_visible_child_name(state)
-        warning=''
-        if guest and state!='online':
-            warning='Connecting to the project host…' if state=='connecting' else 'The project host is currently offline'
-        self.composer.set_warning(warning)
+        offline=guest and not self.data.get('connected')
+        prompt='The project host is currently offline' if offline else 'Message, or ask @'+self.composer_input.name()
+        self.composer.set_prompt(prompt,offline)
         model=self.project.get('displayModel') or self.data.get('agentModel','')
         provider,separator,identifier=model.partition('/')
         names={'openai-codex':'OpenAI Codex','openai':'OpenAI','anthropic':'Anthropic','openrouter':'OpenRouter',
@@ -1289,10 +1296,24 @@ class Centaur(Gtk.Application):
             cr.translate(-bounds.get_x(),-bounds.get_y()); paint_arrow(cr,*self.comment_points(),self.draft_pointer_color()); del cr
         return snapshot.to_node()
 
+    def observe_blocked_motion(self,widget,prop):
+        if not widget.has_css_class('blocked-submit'): return
+        parent=widget.get_parent()
+        origin=widget.compute_bounds(parent)[1].get_x()
+        self.blocked_travel=0
+        def sample(widget,clock):
+            x=widget.compute_bounds(parent)[1].get_x()
+            self.blocked_travel=max(self.blocked_travel,abs(x-origin))
+            return widget.has_css_class('blocked-submit')
+        widget.add_tick_callback(sample)
+
     def editor_key(self,controller,keyval,keycode,state):
         if self.composer_input.key(keyval,state): return True
         if keyval in (Gdk.KEY_Return,Gdk.KEY_KP_Enter) and not state & Gdk.ModifierType.SHIFT_MASK:
-            self.send(); return True
+            if self.composer.has_css_class('offline') and self.draft_ready():
+                if not reduced_motion(self.composer): self.composer.shake()
+            else: self.send()
+            return True
         return False
 
     def dialog(self,title,width=424):
@@ -1795,7 +1816,9 @@ class Centaur(Gtk.Application):
             data['previewTiming']={k:v for k,v in self.preview_timing.items() if k!='started'}
             data['bridgePid']=self.service.process.pid
             data['collaborationUI']={'role':self.chat_role.get_text(),'peer':self.chat_status.get_text(),
-                'model':self.model_caption.get_text(),'warning':self.composer.warning.get_text(),
+                'model':self.model_caption.get_text(),'offline':self.composer.has_css_class('offline'),
+                'placeholder':self.composer.placeholder.get_text() if self.composer.placeholder.get_visible() else '',
+                'blockedTravel':self.blocked_travel,
                 'modelSectionOffset':self.settings.scroll.get_vadjustment().get_value()}
             data['stopSensitive']=self.stop_button.get_sensitive()
             data['activity']={'inConversation':self.busy.get_parent()==self.messages,
