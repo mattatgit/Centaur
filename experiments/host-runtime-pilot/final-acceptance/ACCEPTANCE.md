@@ -1,5 +1,7 @@
 # Host runtime final acceptance checkpoint
 
+**1 December 2026, ARM64 retest.** The disposable machine restarted and the installed executable SHA-256 matched the accepted receipt. In a fresh upstream login, the actual OpenAI authorization request identified its originator as OMP and supplied the exact client ID defined by OpenAI's Codex client. The request omitted both the third-party host identifier and the ChatGPT plan-usage scope. The test closed the login before account entry or callback delivery. This verifies the requested client identity. It leaves the provider's support for OMP using that identity, the work account's entitlement and all authenticated tests open. Resume with provider confirmation covering this route or a supported OMP sign-in that grants access to the intended application. [OpenAI Codex client identity](https://github.com/openai/codex/blob/b0b5cfcab87f5ad0c8a44072a1268ae76de9b996/codex-rs/login/src/auth/manager.rs#L1897) · [OpenAI third-party registration](https://developers.openai.com/siwc/token-sharing-open-source/sign-in)
+
 **30 November 2026. The installation checks passed in staging on both architectures. Work-account acceptance is open.** Use the current published Centaur guides for client installations until Architecture approves distribution and the public command passes from both machines.
 
 ## First-time installation
