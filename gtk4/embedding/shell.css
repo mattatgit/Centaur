@@ -295,7 +295,14 @@ popover.import-branch-menu > contents { min-width: 344px; padding: 8px; border: 
 .deploy-indicator.failed { background: #ff6157; }
 @keyframes deploy-pulse { from { opacity: 1; } 50% { opacity: .35; } to { opacity: 1; } }
 .deploy-version, .deploy-notes { padding: 8px 12px; background: #f6f6f6; border-radius: 8px; }
-.deploy-local { background: #ffefee; padding: 4px 8px; border-radius: 8px; }
+.deploy-device-name, .deploy-system, .deploy-local, .deploy-target-label { font-family: 'Inter Tight'; font-size: 10px; font-weight: 500; }
+.deploy-device-name, .deploy-system { line-height: 14px; }
+.deploy-system { color: #9ea39e; }
+.deploy-local { background: #ffefee; padding: 0 6px; min-height: 20px; border-radius: 6px; }
+.app-consent .tone-soft .button-label { color: #6b6b6b; }
+.app-consent:focus { outline: none; }
+.app-release-card .app-tile-control:hover,
+.centaur-modal .deploy-target:hover:not(:disabled) { background: transparent; transform: none; box-shadow: none; }
 .deploy-icon-row { background: #f8f8f8; border-radius: 12px; min-height: 88px; padding: 0 16px; }
 .deploy-device-row { background: #f8f8f8; border-radius: 12px; min-height: 40px; padding: 0 4px 0 16px; }
 .delete-hero.install-hero { background: #fafafa; }

@@ -109,6 +109,7 @@ public:
     void importGtkProject(const QJsonObject &data);
     bool deploymentAction(const QString &id, const QJsonObject &command);
     QJsonObject applicationOffers() const;
+    QJsonObject pendingDeployApprovals() const;
     void importAction(const QString &type, const QJsonObject &source = {});
     QJsonObject importSource() const;
     Q_INVOKABLE void openProject(const QString &id);

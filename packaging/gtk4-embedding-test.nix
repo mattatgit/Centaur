@@ -151,7 +151,7 @@ PY
       ''}
       gappsWrapperArgs+=(--set CENTAUR_DEPLOY_BROKER "$out/bin/centaur-deploy-broker")
       gappsWrapperArgs+=(--set CENTAUR_GTK_IMPORT_TOOL "$out/bin/centaur-gtk4-import")
-      gappsWrapperArgs+=(--prefix PATH : ${pkgs.lib.makeBinPath [ pkgs.git ]})
+      gappsWrapperArgs+=(--prefix PATH : ${pkgs.lib.makeBinPath [ pkgs.git pkgs.desktop-file-utils ]})
       gappsWrapperArgs+=(--set CENTAUR_GTK_PACKAGE "$out")
       gappsWrapperArgs+=(--set CENTAUR_GTK4_SOURCE_TIME ${toString sourceTimestamp})
     ''}

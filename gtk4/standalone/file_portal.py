@@ -32,7 +32,7 @@ DBUS_CONFIG = """<busconfig><type>session</type><listen>unix:tmpdir=/tmp</listen
 
 
 class Chooser:
-    def __init__(self, identity, name, address):
+    def __init__(self, identity, name, address, selected=None):
         self.identity, self.name = identity, name
         self.host = Gio.bus_get_sync(Gio.BusType.SESSION,None)
         self.private = Gio.DBusConnection.new_for_address_sync(address,
@@ -46,6 +46,7 @@ class Chooser:
         mount = self.host.call_sync(DOCS,'/org/freedesktop/portal/documents',DOCS,'GetMountPoint',
                                     None,None,0,5000,None).unpack()[0]
         self.app_documents = Path(os.fsdecode(bytes(mount).rstrip(b'\0')))/'by-app'/identity
+        self.initial_document = self.export(selected.as_uri(), False) if selected else None
         self.loop = GLib.MainLoop()
 
     def property(self,*args):
@@ -86,13 +87,18 @@ class Chooser:
         host_token = 'centaur'+uuid.uuid4().hex
         host_path = PATH+'/request/'+self.host.get_unique_name()[1:].replace('.','_')+'/'+host_token
         safe = dict(handle_token=GLib.Variant('s',host_token),modal=GLib.Variant('b',True))
+        filters = options.get('filters', [])
+        if (len(filters) <= 32 and all(len(label) <= 200 and len(rules) <= 50 and
+                all(kind in (0,1) and len(value) <= 256 for kind,value in rules) for label,rules in filters)):
+            if filters:
+                safe['filters'] = GLib.Variant('a(sa(us))', filters)
         if method=='OpenFile':
             safe['multiple']=GLib.Variant('b',bool(options.get('multiple')))
         else:
             name = str(options.get('current_name',''))
             if name and name==os.path.basename(name) and name.isprintable() and len(name)<=255:
                 safe['current_name']=GLib.Variant('s',name)
-        if not re.fullmatch(r'wayland:[a-zA-Z0-9_.-]{1,200}',parent): parent=''
+        if not re.fullmatch(r'wayland:[!-~]{1,512}',parent): parent=''
         title=('Save file from ' if method=='SaveFile' else 'Open file in ')+self.name
         def complete(code, uris=()):
             task = self.pending
@@ -108,6 +114,7 @@ class Chooser:
             self.host.call(DESKTOP,host_path,REQUEST,'Close',None,None,0,3000,None,None)
             invocation.return_value(None); complete(1)
         def response(bus,who,object_path,iface,signal,variant):
+            if object_path != host_path: return
             code, results=variant.unpack()
             try:
                 uris = results.get('uris',[])
@@ -115,11 +122,16 @@ class Chooser:
                 complete(code,[self.export(uri,method=='SaveFile') for uri in uris] if code==0 else [])
             except (OSError,ValueError,GLib.Error):
                 complete(2)
-        self.pending = dict(subscription=self.host.signal_subscribe(DESKTOP,REQUEST,'Response',host_path,None,0,response),
+        self.pending = dict(subscription=self.host.signal_subscribe(DESKTOP,REQUEST,'Response',None,None,0,response),
                             object=self.private.register_object(private_path,self.interfaces[1],closed,None,None))
         try:
+            if method == 'OpenFile' and self.initial_document:
+                uri, self.initial_document = self.initial_document, None
+                reply.return_value(GLib.Variant('(o)', (private_path,)))
+                GLib.idle_add(complete, 0, [uri])
+                return
             result=self.host.call_sync(DESKTOP,PATH,CHOOSER,method,GLib.Variant('(ssa{sv})',(parent,title,safe)),None,0,5000,None)
-            if result.unpack()[0]!=host_path: raise ValueError('Unexpected desktop request identity.')
+            host_path = result.unpack()[0]
             reply.return_value(GLib.Variant('(o)',(private_path,)))
         except (GLib.Error,ValueError):
             reply.return_dbus_error('org.freedesktop.portal.Error.Failed','The desktop file chooser is unavailable.')
@@ -127,7 +139,7 @@ class Chooser:
 
 
 @contextlib.contextmanager
-def document_access(identity,name):
+def document_access(identity,name,selected=None):
     with tempfile.TemporaryDirectory(prefix='centaur-chooser-',dir=os.environ['XDG_RUNTIME_DIR']) as temp:
         socket = Path(temp)/'bus'
         config = Path(temp)/'bus.conf'
@@ -138,11 +150,12 @@ def document_access(identity,name):
             try:
                 if not select.select([daemon.stdout],[],[],5)[0] or not daemon.stdout.readline():
                     raise RuntimeError('The private document connection could not start.')
-                chooser=Chooser(identity,name,'unix:path='+str(socket))
+                chooser=Chooser(identity,name,'unix:path='+str(socket),selected)
                 thread=threading.Thread(target=chooser.loop.run,daemon=True)
                 thread.start()
                 try:
-                    yield ['--ro-bind',str(socket),'/run/user/bus','--setenv','DBUS_SESSION_BUS_ADDRESS','unix:path=/run/user/bus',
+                    launch = ['--setenv','CENTAUR_OPEN_DOCUMENT','1'] if selected else []
+                    yield [*launch, '--ro-bind',str(socket),'/run/user/bus','--setenv','DBUS_SESSION_BUS_ADDRESS','unix:path=/run/user/bus',
                            '--bind',str(chooser.app_documents),'/run/user/doc','--setenv','GTK_USE_PORTAL','1',
                            '--setenv','GDK_DEBUG','portals']
                 finally:

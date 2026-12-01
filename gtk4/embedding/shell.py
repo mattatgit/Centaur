@@ -1421,7 +1421,8 @@ class Centaur(Gtk.Application):
         clay=picture(ASSETS/'v2/dc3c7.png',72); clay.set_halign(Gtk.Align.CENTER); clay.set_valign(Gtk.Align.CENTER)
         hero.add_overlay(clay); card.append(hero)
         title=label(heading,'dialog-title',True)
-        title.set_xalign(.5); title.set_size_request(-1,24); title.set_margin_top(25); card.append(title)
+        title.set_xalign(.5); title.set_justify(Gtk.Justification.CENTER)
+        title.set_size_request(-1,24); title.set_margin_top(25); card.append(title)
         text=label(description,'delete-description',True)
         text.set_size_request(-1,60 if target=='stop-sharing' else 36)
         text.set_xalign(.5); text.set_justify(Gtk.Justification.CENTER); card.append(text)
@@ -1433,7 +1434,18 @@ class Centaur(Gtk.Application):
         def done():
             if submit(): self.dismiss_dialog(dialog)
         confirm=button(action,done,css='delete-confirm' if destructive else None,tone='dark',width=112); row.append(confirm)
-        self.targets[target+'-cancel']=cancel; self.targets[target+'-confirm']=confirm; dialog.present(cancel)
+        self.targets[target+'-cancel']=cancel; self.targets[target+'-confirm']=confirm
+        if target == 'app':
+            card.add_css_class('app-consent')
+            title.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+            text.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+            text.set_margin_start(16); text.set_margin_end(16)
+            text.set_margin_top(1); text.set_size_request(-1,44)
+            row.set_margin_top(10)
+            card.set_focusable(True)
+            dialog.present(card)
+        else:
+            dialog.present(cancel)
         return dialog
 
     def refresh_ended_shares(self,notices):

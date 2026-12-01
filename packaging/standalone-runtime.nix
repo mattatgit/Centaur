@@ -8,7 +8,7 @@ let
   '';
 in pkgs.stdenvNoCC.mkDerivation {
   pname = "centaur-standalone-gtk4";
-  version = "1";
+  version = "1.1";
   dontUnpack = true;
   nativeBuildInputs = [ pkgs.wrapGAppsHook4 pkgs.gobject-introspection ];
   buildInputs = [ pkgs.gtk4 pkgs.librsvg ];
@@ -18,6 +18,7 @@ in pkgs.stdenvNoCC.mkDerivation {
     cp ${bundle} "$out/libexec/bundle.py"
     substitute ${../gtk4/standalone/file_portal.py} "$out/libexec/file_portal.py" \
       --replace-fail '@dbus@' '${pkgs.dbus}/bin/dbus-daemon'
+    cp ${../gtk4/standalone/documents.py} "$out/libexec/documents.py"
     cp ${../gtk4/standalone/window.py} "$out/libexec/window.py"
     cp ${../gtk4/standalone/launch.py} "$out/bin/standalone-launch"
     substituteInPlace "$out/bin/standalone-launch" \

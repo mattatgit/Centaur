@@ -51,12 +51,12 @@ def runtime_config(cancelled=None, progress=None):
     return config
 
 
-def validate(config, identity, source, cancelled=None):
+def validate(config, identity, source, cancelled=None, *, inspect_documents=False):
     unit = 'centaur-deploy-' + uuid.uuid4().hex + '.scope'
     command = ['/run/current-system/sw/bin/systemd-run', '--user', '--scope', '--collect', '--quiet', '--unit', unit,
                '-p', 'MemoryMax=768M', '-p', 'TasksMax=96', '-p', 'CPUQuota=100%', '-p', 'RuntimeMaxSec=30s',
                config['xvfb'], '-a', '-s', '-screen 0 800x600x24 -nolisten tcp',
-               config['runtime'] + '/bin/standalone-launch', 'validate', identity, str(source)]
+               config['runtime'] + '/bin/standalone-launch', 'inspect' if inspect_documents else 'validate', identity, str(source)]
     with tempfile.TemporaryDirectory() as temp:
         run = f'/run/user/{os.getuid()}'
         env = dict(HOME=temp, TMPDIR=temp, PATH=config['validationPath'], XDG_RUNTIME_DIR=run,
@@ -71,8 +71,11 @@ def validate(config, identity, source, cancelled=None):
                     if time.monotonic() >= deadline:
                         raise TimeoutError('Application validation timed out.')
                     time.sleep(.05)
+                if inspect_documents and child.returncode == 10:
+                    return ('text/markdown',)
                 if child.returncode:
                     raise ValueError('The saved application failed native GTK validation. Ask @build to correct the app.')
+                return ()
             finally:
                 if child.poll() is None:
                     with contextlib.suppress(ProcessLookupError):
@@ -96,17 +99,25 @@ def lock(root):
         yield
 
 
-def desktop_entry(root, identity, name):
+def desktop_entry(root, identity, name, document_types=()):
     executable = str(root/'current/runtime/bin/standalone-launch')
     if not re.fullmatch(r'[/a-zA-Z0-9_. +\-]+', executable):
         raise ValueError('This desktop installation path is unsupported.')
     title = name.replace('\\', '\\\\')
+    markdown = 'text/markdown' in document_types
+    file_arg = ' %f' if markdown else ''
+    mime = 'MimeType=text/markdown;\n' if markdown else ''
+    actions = 'OpenDocument;About;' if markdown else 'About;'
+    open_action = (f'\n[Desktop Action OpenDocument]\nName=Open document…\n'
+                   f'Exec="{executable}" open-chooser {identity}\n') if markdown else ''
     return (f'[Desktop Entry]\nType=Application\nName={title}\n'
-            f'Exec="{executable}" open {identity}\nIcon={root}/current/icon.png\n'
-            'Terminal=false\nCategories=Utility;\n').encode()
+            f'Exec="{executable}" open {identity}{file_arg}\nIcon={root}/current/icon.png\n'
+            f'Terminal=false\nCategories=Utility;\n{mime}Actions={actions}\n{open_action}'
+            f'\n[Desktop Action About]\nName=About {title}\nExec="{executable}" about {identity}\n').encode()
 
 
 def select(root, desktop, digest):
+    old_claim = desktop.is_file() and b'MimeType=' in read_limit(desktop, 16384)
     if not digest:
         desktop.unlink(missing_ok=True)
         fsync_dir(desktop.parent)
@@ -119,6 +130,10 @@ def select(root, desktop, digest):
         link.symlink_to(digest)
         link.replace(root/'current')
         atomic_file(desktop, read_limit(root/digest/'application.desktop', 16384))
+    if old_claim or (digest and b'MimeType=' in read_limit(desktop, 16384)):
+        with (root.parent/'.desktop-cache.lock').open('ab') as cache:
+            fcntl.flock(cache, fcntl.LOCK_EX)
+            subprocess.run(['update-desktop-database', '-q', str(desktop.parent)], check=True, timeout=10)
     fsync_dir(root)
 
 
@@ -187,12 +202,12 @@ def install(offer, source, icon, authorise, cancelled=None):
         with tempfile.TemporaryDirectory(prefix='.stage-', dir=root) as tmp:
             stage = Path(tmp)/'release'
             stage.mkdir(mode=0o700)
-            for filename, data in [('App.gtk.json', source), ('icon.png', icon), ('offer.json', encode(offer)),
-                                   ('application.desktop', desktop_entry(root, identity, offer['name']))]:
+            for filename, data in [('App.gtk.json', source), ('icon.png', icon), ('offer.json', encode(offer))]:
                 atomic_file(stage/filename, data)
             (stage/'runtime').symlink_to(config['runtime'])
             fsync_dir(stage)
-            validate(config, identity, stage/'App.gtk.json', cancelled)
+            types = validate(config, identity, stage/'App.gtk.json', cancelled, inspect_documents=True)
+            atomic_file(stage/'application.desktop', desktop_entry(root, identity, offer['name'], types))
             pin_runtime(root, config['runtime'])
             if (root/digest).exists():
                 shutil.rmtree(root/digest)

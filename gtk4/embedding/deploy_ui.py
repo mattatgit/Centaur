@@ -11,7 +11,7 @@ from gi.repository import Gdk, Gio, GLib, Gtk, Pango, Rsvg
 from agent_activity import caption
 from deploy_device import contents, decide, decision, folder, local_apps, membership
 from deploy_install import data_dir, install, uninstall
-from deploy_release import app_id, deploy_system, local_deploy_system, read_limit, release_file
+from deploy_release import HASH, app_id, deploy_system, local_deploy_system, read_limit, release_file, sha
 from ui import ASSETS, OriginalSvg, ProjectGrid, WidthLimit, accessible, box, button, label, margins, picture
 from v2_ui import ProjectStatusCard
 
@@ -54,7 +54,7 @@ class DeploymentView:
         self.local = local_apps()
         self.pending = {}
         self.receipts = {}
-        self.source_request = None
+        self.seen_approvals = set()
         self.notified = set()
         self.recent_installs = set()
         self.update_form = None
@@ -92,13 +92,6 @@ class DeploymentView:
             if observed != choice and self.receipts.get(digest) != (choice,observed):
                 self.receipts[digest]=(choice,observed)
                 self.report(offer,choice)
-        if self.source_request:
-            requested=self.offers.get(self.source_request)
-            if not requested or not requested.get('connected'):
-                self.source_request=None
-            elif release_file(folder(self.root,requested),requested['digest']).is_file():
-                self.source_request=None
-                GLib.idle_add(self.source,requested)
         for digest, pending in list(self.pending.items()):
             offer = self.offers.get(digest)
             if not offer or (offer['remote'] and not offer['connected']):
@@ -121,6 +114,12 @@ class DeploymentView:
     def next_invitation(self):
         if self.owner.closing or self.owner.active_form:
             return False
+        approvals = self.owner.data.get('deployApprovals', {})
+        self.seen_approvals.intersection_update(p['deployJob']['id'] for p in approvals.values())
+        for project, review in approvals.items():
+            if review['deployJob']['id'] not in self.seen_approvals:
+                self.form(approval_project=project)
+                return False
         for offer in self.latest().values():
             key = offer['digest']
             if key in self.notified or not offer['connected'] or key in self.pending:
@@ -132,15 +131,20 @@ class DeploymentView:
             break
         return False
 
-    def form(self, instructions=None):
+    def form(self, instructions=None, *, approval_project=None):
         shell = self.owner
-        project = shell.project
+        def displayed_project():
+            return shell.data.get('deployApprovals', {}).get(approval_project, {}) if approval_project else shell.project
+        project = displayed_project()
         if not project or project.get('appFormat') != 'gtk4-v1':
             return False
         project_key = project['id']
         job = (project.get('deployJob') or {})
         settings = (project.get('deploySettings') or {})
-        local_member = shell.data.get('participantId') if shell.data.get('remote') else 'host'
+        remote = not approval_project and shell.data.get('remote')
+        local_member = shell.data.get('participantId') if remote else 'host'
+        if not remote and job.get('phase') == 'approval':
+            self.seen_approvals.add(job['id'])
         form, card = shell.dialog('Deploy application', 408)
         card.add_css_class('deploy-form')
         fields = box(True, 10)
@@ -189,8 +193,8 @@ class DeploymentView:
         next_version = project.get('deployNextVersion', max([v['version'] for v in (project.get('releases') or {}).values()]+[0])+1)
         release_version = label('V'+str(job['version'] if job.get('active') else next_version),'deploy-version')
         fields.append(release_version)
-        fields.append(label('Deploy to'))
-        devices = box(True, 10)
+        fields.append(label('Deploy to', 'deploy-target-label'))
+        devices = box(True, 8)
         fields.append(devices)
         choices = {}
         roster = None
@@ -215,12 +219,14 @@ class DeploymentView:
             accessible(check,'Deploy to '+title)
             check.set_sensitive(eligible)
             check.set_tooltip_text(system or 'Reconnect with a Deploy-capable Centaur to select this computer.')
-            info = box(True,1)
+            info = box(True,0)
             info.set_hexpand(True)
             info.set_valign(Gtk.Align.CENTER)
-            info.append(label(title))
+            device_name = label(title,'deploy-device-name')
+            device_name.set_ellipsize(Pango.EllipsizeMode.END)
+            info.append(device_name)
             arch_name = {'aarch64-linux':'ARM64 NixOS','x86_64-linux':'x86-64 NixOS'}.get(system,'System unknown')
-            info.append(label(arch_name,'small muted'))
+            info.append(label(arch_name,'deploy-system'))
             row.append(info)
             if this:
                 badge=label('This computer','deploy-local')
@@ -232,8 +238,8 @@ class DeploymentView:
 
         def sync_devices(current):
             nonlocal roster
-            people = shell.project.get('sharing', {}).get('participants') or []
-            if not people and not shell.data.get('remote'):
+            people = displayed_project().get('sharing', {}).get('participants') or []
+            if not people and not remote:
                 people = [dict(id='host', name='Host computer')]
             rows = []
             for person in people:
@@ -281,9 +287,9 @@ class DeploymentView:
         tracking = job['id'] if job.get('active') else None
         def submit():
             nonlocal sent,tracking
-            current = (shell.project.get('deployJob') or {})
+            current = (displayed_project().get('deployJob') or {})
             if current.get('active'):
-                if current.get('phase')=='approval' and not shell.data.get('remote'):
+                if current.get('phase')=='approval' and not remote:
                     shell.service.send('deploy',projectId=project_key,job=current['id'],approve=True)
                 else:
                     shell.service.send('stopDeploy',projectId=project_key,job=current['id'])
@@ -303,22 +309,25 @@ class DeploymentView:
         def sync(*unused):
             nonlocal sent
             if form.closed: return
-            if shell.project.get('id') != project_key:
+            if displayed_project().get('id') != project_key:
                 shell.dismiss_dialog(form); return
-            current = (shell.project.get('deployJob') or {})
+            current = (displayed_project().get('deployJob') or {})
             if tracking and current.get('id')==tracking:
                 sent=False
                 if not current.get('active'):
                     shell.dismiss_dialog(form)
                     if current.get('phase')=='failed': shell.show_error(self.job_caption(current))
                     return
+            if not tracking and current.get('phase') == 'approval' and not remote:
+                shell.dismiss_dialog(form)
+                return
             sync_devices(current)
             active = current.get('active',False)
             fields.set_sensitive(not (active or sent))
             feedback.set_text(self.job_caption(current) if active else ('Preparing application…' if sent else ''))
             statusrow.set_visible(active or sent)
             button_text(close,'Close' if active or sent else 'Cancel')
-            approve = active and current['phase']=='approval' and not shell.data.get('remote')
+            approve = active and current['phase']=='approval' and not remote
             button_text(action,'Approve deployment' if approve else 'Stop deployment' if active else 'Deploy now')
             action.set_sensitive(not sent and bool(name.get_text().strip()) and any(v.get_active() for v in choices.values()) and
                                  (not active or local_member in ('host', current.get('origin'))))
@@ -368,9 +377,9 @@ class DeploymentView:
     def confirm(self, offer, remove=False):
         shell = self.owner
         title = 'Please confirm uninstall' if remove else 'Are you ready to install this app?'
-        name = offer['name']+' '+version(offer)
-        description = (f'Uninstall {name} from this computer? Your documents and preferences will be kept.'
-                       if remove else f'Centaur has deployed {name}. Would you like to install it now?')
+        name = offer['name']
+        description = ('Only the app will be removed.\nYour source and documents will be kept.'
+                       if remove else f'Centaur has deployed {name}.\nWould you like to install it now?')
         def later():
             if not remove:
                 decide(self.root,offer,'deferred')
@@ -465,24 +474,31 @@ class DeploymentView:
             if not entry or not entry.launch([],None): raise ValueError('The installed application could not be opened.')
         except (GLib.Error,ValueError) as exc: self.owner.show_error(str(exc))
 
+    def source_directory(self, offer):
+        digest = offer.get('digest', '')
+        if not HASH.fullmatch(digest):
+            return None
+        # An installed generation retains the exact source even after disconnection.
+        slots = [data_dir()/'centaur-apps'/app_id(offer['project'])/digest]
+        if digest in self.offers:
+            slots.append(folder(self.root, offer))
+        for directory in slots:
+            try:
+                source = directory/'App.gtk.json'
+                if source.is_file() and not source.is_symlink() and sha(read_limit(source, 256000)) == offer.get('sourceSHA256'):
+                    return directory
+            except (OSError, ValueError):
+                continue
+        return None
+
     def source(self, offer):
-        if offer['remote'] and not release_file(folder(self.root,offer),offer['digest']).is_file():
-            if not offer['connected']:
-                self.owner.show_error('Reconnect to the Host to view this release.'); return False
-            self.source_request = offer['digest']
-            self.owner.service.send('getRelease',projectId=offer['project'],digest=offer['digest'])
-            return False
-        try:
-            raw,_ = contents(self.root,offer)
-            form,card = self.owner.dialog('Source · '+version(offer),640)
-            editor = Gtk.TextView(editable=False,monospace=True,wrap_mode=Gtk.WrapMode.WORD_CHAR)
-            editor.get_buffer().set_text(raw.decode())
-            scroll = Gtk.ScrolledWindow(min_content_height=320)
-            scroll.set_child(editor); card.append(scroll)
-            card.append(button('Close',lambda:self.owner.dismiss_dialog(form),tone='dark'))
-            form.present()
-        except Exception:
-            self.owner.show_error('The verified release source is unavailable on this computer.')
+        path = self.source_directory(offer)
+        if path:
+            launcher = Gtk.FileLauncher.new(Gio.File.new_for_path(str(path)))
+            def opened(sender, result):
+                try: sender.launch_finish(result)
+                except GLib.Error as error: self.owner.show_error(error.message)
+            launcher.launch(self.owner.window, None, opened)
 
     def edit(self, offer):
         if self.owner.project.get('id')==offer['project']: self.form()
@@ -524,8 +540,12 @@ class DeploymentView:
                 item=button(text,invoke,tone='plain',height=24)
                 item.get_child().set_halign(Gtk.Align.START)
                 item.set_sensitive(enabled); actions.append(item)
+                return item
             action('Edit',lambda o=offer:self.edit(o),project in latest)
-            action('Show source',lambda o=offer:self.source(o),project in latest)
+            source_item = action('Show source',lambda o=offer:self.source(o),False)
+            def check_folder(p, unused, o=offer, item=source_item):
+                if p.get_visible(): item.set_sensitive(self.source_directory(o) is not None)
+            pop.connect('notify::visible', check_folder)
             repo=offer.get('repo','')
             action('Open repo',lambda url=repo:Gtk.UriLauncher.new(url).launch(self.owner.window,None,None),bool(re.fullmatch(r'https://github\.com/[\w.-]+/[\w.-]+',repo)))
             action('Uninstall',lambda o=current:self.confirm(o,True),bool(current))
@@ -546,6 +566,7 @@ class DeploymentView:
             hero.set_child(box())
             if current:
                 open_button=button('',lambda o=current:self.open(o),tone='plain')
+                open_button.add_css_class('app-tile-control')
                 open_button.set_child(art)
                 open_button.set_halign(Gtk.Align.CENTER); open_button.set_valign(Gtk.Align.CENTER)
                 accessible(open_button,'Open '+current['name'])
@@ -568,6 +589,7 @@ class DeploymentView:
                 elif is_current: self.open(o)
                 else: self.confirm(o)
             item=button('',control,tone='plain',width=24,height=24)
+            item.add_css_class('app-tile-control')
             item.set_child(illustration(activity_icon,24))
             item.set_valign(Gtk.Align.CENTER)
             accessible(item,'Stop installation' if busy else 'Open application' if same else 'Install release')

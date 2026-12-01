@@ -33,6 +33,15 @@ class DeploymentTests(unittest.TestCase):
         env.start(); self.addCleanup(env.stop)
         self.offer=dict(project=self.project,digest='a'*64,version=1,name='Sketch',publisher='c'*64)
 
+    def test_desktop_commands_advertise_only_validated_file_support(self):
+        identity = releases.app_id(self.project)
+        for types in ((), ('text/markdown',)):
+            entry = device.desktop_entry(self.root, identity, 'My App', types).decode()
+            self.assertIn(f'about {identity}', entry)
+            self.assertEqual('MimeType=text/markdown;\n' in entry, bool(types))
+            self.assertEqual(f'open {identity} %f\n' in entry, bool(types))
+            self.assertEqual('[Desktop Action OpenDocument]' in entry, bool(types))
+
     def test_recipient_system_aliases_match_the_signed_runtime_platforms(self):
         for advertised, expected in [('arm64-linux','aarch64-linux'), ('aarch64-linux','aarch64-linux'),
                                      ('x86_64-linux','x86_64-linux'), ('arm64-darwin',''), ('i686-linux',''), (None,'')]:
