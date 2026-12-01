@@ -147,7 +147,7 @@ class DeploymentView:
             self.seen_approvals.add(job['id'])
         form, card = shell.dialog('Deploy application', 408)
         card.add_css_class('deploy-form')
-        fields = box(True, 10)
+        fields = box(True, 10, 'deploy-fields')
         scroller = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True)
         scroller.set_max_content_height(max(300, min(550, shell.window.get_height()-218)))
         scroller.set_child(fields)

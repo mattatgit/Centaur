@@ -1,5 +1,6 @@
 """FileChooser on a private per-app bus. Only the real desktop chooser can grant a file."""
 import contextlib
+import logging
 import os
 from pathlib import Path
 import re
@@ -87,11 +88,9 @@ class Chooser:
         host_token = 'centaur'+uuid.uuid4().hex
         host_path = PATH+'/request/'+self.host.get_unique_name()[1:].replace('.','_')+'/'+host_token
         safe = dict(handle_token=GLib.Variant('s',host_token),modal=GLib.Variant('b',True))
-        filters = options.get('filters', [])
-        if (len(filters) <= 32 and all(len(label) <= 200 and len(rules) <= 50 and
-                all(kind in (0,1) and len(value) <= 256 for kind,value in rules) for label,rules in filters)):
-            if filters:
-                safe['filters'] = GLib.Variant('a(sa(us))', filters)
+        filters = params.get_child_value(2).lookup_value('filters', GLib.VariantType.new('a(sa(us))'))
+        if filters is not None and filters.get_size() <= 16384:
+            safe['filters'] = filters
         if method=='OpenFile':
             safe['multiple']=GLib.Variant('b',bool(options.get('multiple')))
         else:
@@ -120,7 +119,9 @@ class Chooser:
                 uris = results.get('uris',[])
                 if len(uris)>16: raise ValueError('Choose at most 16 files.')
                 complete(code,[self.export(uri,method=='SaveFile') for uri in uris] if code==0 else [])
-            except (OSError,ValueError,GLib.Error):
+            except (OSError,ValueError,GLib.Error) as error:
+                reason = Gio.DBusError.get_remote_error(error) if isinstance(error, GLib.Error) else type(error).__name__
+                logging.warning('Desktop document grant failed (%s)', reason or 'portal error')
                 complete(2)
         self.pending = dict(subscription=self.host.signal_subscribe(DESKTOP,REQUEST,'Response',None,None,0,response),
                             object=self.private.register_object(private_path,self.interfaces[1],closed,None,None))

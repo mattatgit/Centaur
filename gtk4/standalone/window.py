@@ -35,13 +35,13 @@ def main():
         except Exception:
             return 26
         return 0
-    bundle = load_bundle("/app/App.gtk.json")
     GLib.set_prgname(sys.argv[2])
     app = Gtk.Application(application_id=sys.argv[2], flags=Gio.ApplicationFlags.NON_UNIQUE)
 
     def about(*unused):
         dialog = Gtk.AboutDialog(program_name=os.environ['CENTAUR_APP_NAME'],
                                  version=os.environ['CENTAUR_APP_VERSION'], modal=True)
+        dialog.set_system_information('Source revision\n' + os.environ['CENTAUR_APP_REVISION'])
         parent = app.get_active_window()
         dialog.set_application(app)
         if parent and parent != dialog:
@@ -57,7 +57,7 @@ def main():
         if sys.argv[1] == "about":
             about()
             return
-        window = construct(bundle)
+        window = construct(load_bundle("/app/App.gtk.json"))
         # Standalone windows use GTK's native client-side frame and shadow.
         # A hidden titlebar preserves the saved canvas and its logical dimensions.
         window.set_decorated(True)

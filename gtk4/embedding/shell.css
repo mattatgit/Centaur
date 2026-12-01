@@ -298,6 +298,9 @@ popover.import-branch-menu > contents { min-width: 344px; padding: 8px; border: 
 .deploy-device-name, .deploy-system, .deploy-local, .deploy-target-label { font-family: 'Inter Tight'; font-size: 10px; font-weight: 500; }
 .deploy-device-name, .deploy-system { line-height: 14px; }
 .deploy-system { color: #9ea39e; }
+.deploy-fields:disabled label, .deploy-fields:disabled entry, .deploy-fields:disabled entry text,
+.deploy-fields:disabled textview text { color: #171717; opacity: 1; }
+.deploy-fields:disabled label.deploy-system, .deploy-fields:disabled label.muted { color: #9ea39e; }
 .deploy-local { background: #ffefee; padding: 0 6px; min-height: 20px; border-radius: 6px; }
 .app-consent .tone-soft .button-label { color: #6b6b6b; }
 .app-consent:focus { outline: none; }

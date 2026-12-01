@@ -1,6 +1,4 @@
 """Discover a Markdown handler from the generated window's real Open action."""
-from unittest.mock import patch
-
 from gi.repository import Gdk, Gtk
 
 
@@ -17,6 +15,7 @@ def request_open(window):
 
 
 def accepts_markdown(window):
+    from unittest.mock import patch
     filters = []
     def inspect(dialog):
         if dialog.get_action() == Gtk.FileChooserAction.OPEN:

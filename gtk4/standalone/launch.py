@@ -1,5 +1,6 @@
 #!@python@ -I
 """Trusted desktop entry point for installed native GTK applications."""
+import contextlib
 import fcntl
 import json
 import os
@@ -39,7 +40,7 @@ def isolated(mode, identity, source, home, portals=(), release=None):
         raise ValueError("A local Wayland display is required")
     if release:
         args += ["--setenv", "CENTAUR_APP_NAME", release['name'], "--setenv", "CENTAUR_APP_VERSION",
-                 f"V{release['version']} {release['revision'][:7]}"]
+                 f"V{release['version']} {release['revision'][:7]}", "--setenv", "CENTAUR_APP_REVISION", release['revision']]
     args += [*portals, "--", "@worker@", mode, identity]
     # A caller cancelling validation kills the group, including bubblewrap's PID namespace.
     if not testing:
