@@ -1,5 +1,7 @@
 # Deploy and Apps engineering acceptance
 
+The [direct deployment review](direct-deployment.md) covers the owner's revised decision at `84f524c`. Either collaborator can deploy. The Host signs the release and each selected computer separately decides whether to install or update. Earlier reports below describe the approval step used by their respective candidates.
+
 The [desktop review candidate](desktop-review/README.md) addresses the owner's follow-up on Host approval, Deploy and Apps visuals, native GNOME windows and Markdown handling.
 
 The [Guest target selection correction](guest-targets.md) follows the owner's Step 2 report on `bd2bad6`. It includes the corrected candidate and the native Guest modal on both builds.
