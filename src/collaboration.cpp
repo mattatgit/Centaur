@@ -1,4 +1,4 @@
-#include <QSysInfo>
+#include "deploysystem.h"
 #include "collaboration.h"
 #include "attachments.h"
 #include "activitytiming.h"
@@ -271,7 +271,7 @@ QJsonObject CollaborationHost::sharing(const QString &id) const {
     const auto share = m_shares[id].toObject();
     QJsonArray names;
     QJsonArray participants;
-    if (!share.isEmpty()) participants.append(QJsonObject{{"id", "host"}, {"system", QSysInfo::currentCpuArchitecture()+"-"+QSysInfo::kernelType()}, {"name", share["owner"]}, {"displayName", share["displayOwner"].toString(share["owner"].toString())},
+    if (!share.isEmpty()) participants.append(QJsonObject{{"id", "host"}, {"system", DeploySystem::local()}, {"name", share["owner"]}, {"displayName", share["displayOwner"].toString(share["owner"].toString())},
         {"color", hostColour}, {"avatar", m_avatar}});
     for (const auto &value : share["members"].toObject()) {
         auto member = value.toObject();
@@ -482,7 +482,6 @@ void CollaborationHost::receive(QSslSocket *socket, QJsonObject data) {
                 if (available) member["color"] = color;
             }
             if (profileAvailable) member["profileKey"] = profileKey;
-            members[hash] = member; share["members"] = members;
             share["formerProfiles"] = formerProfiles;
             invites.remove(invitationHash); share["invites"] = invites;
             // Keep bounded fingerprints for feedback. Only active invites
@@ -490,28 +489,23 @@ void CollaborationHost::receive(QSslSocket *socket, QJsonObject data) {
             auto used=share["usedInvites"].toArray(); used.append(invitationHash);
             while (used.size()>256) used.removeFirst();
             share["usedInvites"]=used;
-            const auto previous = m_shares;
-            m_shares[id] = share;
-            QString error;
-            if (!save(&error)) { m_shares = previous; reject("Could not save your membership. Ask the owner to check storage."); return; }
         } else {
             // Existing members can adopt a proof on an authenticated connection.
-            const auto previous = m_shares;
             if (profileAvailable && member["profileKey"].toString().isEmpty() && !share["formerProfiles"].toObject().contains(profileKey))
                 member["profileKey"] = profileKey;
             if (!displayName.isEmpty()) member["displayName"] = displayName;
-            members[hash] = member;
-            share["members"] = members;
-            m_shares[id] = share;
-            if (m_shares != previous) {
-                if (!save(nullptr)) { m_shares = previous; reject("Could not save your profile. Please retry."); return; }
-                emit membershipChanged();
-            }
         }
-        const auto architecture = data["system"].toString();
-        if ((architecture == "aarch64-linux" || architecture == "x86_64-linux") && member["system"] != architecture) {
-            member["system"] = architecture; members[hash] = member; share["members"] = members;
-            m_shares[id] = share; save(nullptr);
+        const auto system = DeploySystem::canonical(data["system"].toString());
+        if (system.isEmpty()) member.remove("system");
+        else member["system"] = system;
+        members[hash] = member;
+        share["members"] = members;
+        const auto previous = m_shares;
+        m_shares[id] = share;
+        if (m_shares != previous && !save(nullptr)) {
+            m_shares = previous;
+            reject(joined ? "Could not save your membership. Ask the owner to check storage." : "Could not save your profile. Please retry.");
+            return;
         }
         peer.project = id; peer.member = member["id"].toString(); peer.name = member["name"].toString();
         peer.credential = hash; peer.avatars = data["avatars"] == 1; peer.attachments = data["attachments"] == 1; m_peers[socket] = peer;
@@ -774,7 +768,7 @@ SharedProject::SharedProject(QString root, QJsonObject connection, QObject *pare
             const auto candidate = secret();
             if (privateFile(file, {{"token", candidate}})) profileToken = candidate;
         }
-        write(&m_socket, {{"type", "hello"}, {"system", QSysInfo::currentCpuArchitecture()+"-"+QSysInfo::kernelType()}, {"version", 1}, {"appFormats", qEnvironmentVariable("CENTAUR_GTK_CLIENT") == "1" ? QJsonArray{"qml", "gtk4-v1"} : QJsonArray{"qml"}}, {"project", id()}, {"memberToken", m_connection["memberToken"]}, {"invite", m_connection["invite"]}, {"name", author()}, {"displayName", m_editLock->isLocked() ? author() : QString()}, {"leave", leaving()}, {"avatars", 1}, {"attachments", 1}, {"profileToken", profileToken}});
+        write(&m_socket, {{"type", "hello"}, {"system", DeploySystem::local()}, {"version", 1}, {"appFormats", qEnvironmentVariable("CENTAUR_GTK_CLIENT") == "1" ? QJsonArray{"qml", "gtk4-v1"} : QJsonArray{"qml"}}, {"project", id()}, {"memberToken", m_connection["memberToken"]}, {"invite", m_connection["invite"]}, {"name", author()}, {"displayName", m_editLock->isLocked() ? author() : QString()}, {"leave", leaving()}, {"avatars", 1}, {"attachments", 1}, {"profileToken", profileToken}});
     });
     connect(&m_socket, &QSslSocket::readyRead, this, &SharedProject::read);
     connect(&m_socket, &QSslSocket::disconnected, this, [this] {

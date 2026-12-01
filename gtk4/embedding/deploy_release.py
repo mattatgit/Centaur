@@ -5,6 +5,7 @@ import io
 import json
 import os
 from pathlib import Path
+import platform
 import re
 import ssl
 import subprocess
@@ -18,6 +19,15 @@ MAX_ARTIFACT = 1024 * 1024
 HASH = re.compile(r'[a-f0-9]{64}')
 CHECKPOINT = re.compile(r'(?:[a-f0-9]{40}|[a-f0-9]{64})')
 MANIFEST = Path(__file__).with_name('deploy-runtime-v1.json')
+
+def deploy_system(system):
+    if system == 'arm64-linux':  # Older Qt peers used this spelling.
+        return 'aarch64-linux'
+    return system if system in SYSTEMS else ''
+
+
+def local_deploy_system():
+    return deploy_system(platform.machine() + '-' + platform.system().lower())
 
 
 def encode(value):

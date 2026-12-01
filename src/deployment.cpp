@@ -1,4 +1,5 @@
 #include "session.h"
+#include "deploysystem.h"
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QFile>
@@ -8,10 +9,19 @@
 #include <QUuid>
 
 namespace {
-bool eligible(const QString &member, const QJsonObject &sharing) {
+bool projectMember(const QString &member, const QJsonObject &sharing) {
     if (member == "host") return true;
     for (const auto &person : sharing["participants"].toArray())
         if (person.toObject()["id"] == member) return true;
+    return false;
+}
+
+bool deployTarget(const QString &member, const QJsonObject &sharing) {
+    if (member == "host") return !DeploySystem::local().isEmpty();
+    for (const auto &value : sharing["participants"].toArray()) {
+        const auto person = value.toObject();
+        if (person["id"] == member) return !DeploySystem::canonical(person["system"].toString()).isEmpty();
+    }
     return false;
 }
 
@@ -56,7 +66,7 @@ void Session::deployCommand(QJsonObject state, const QJsonObject &command, const
     if (approve && (member != "host" || job["id"] != request || job["phase"] != "approval")) {
         fail("This deployment is no longer awaiting Host approval."); return;
     }
-    if (state["archived"].toBool() || state["appFormat"] != "gtk4-v1" || !eligible(member,sharing) ||
+    if (state["archived"].toBool() || state["appFormat"] != "gtk4-v1" || !projectMember(member,sharing) ||
         (!approve && revision != state["revision"].toInt()) || !m_updateToken.isEmpty()) {
         fail("Reopen Deploy on the current saved application."); return;
     }
@@ -77,8 +87,8 @@ void Session::deployCommand(QJsonObject state, const QJsonObject &command, const
         }
         QSet<QString> seen;
         for (const auto &target : targets) {
-            if (!target.isString() || seen.contains(target.toString()) || !eligible(target.toString(),sharing)) {
-                fail("A selected computer is no longer a project participant."); return;
+            if (!target.isString() || seen.contains(target.toString()) || !deployTarget(target.toString(),sharing)) {
+                fail("A selected computer is no longer an eligible deployment target. Check the project participants and their systems."); return;
             }
             seen.insert(target.toString());
         }
@@ -99,8 +109,8 @@ void Session::deployCommand(QJsonObject state, const QJsonObject &command, const
         if (!save() || member != "host") return;
     }
     for (const auto &target : job["targets"].toArray()) {
-        if (!eligible(target.toString(),sharing) || !eligible(job["origin"].toString(),sharing)) {
-            job["active"]=false; job["phase"]="failed"; job["error"]="Project membership changed. Choose the targets again.";
+        if (!deployTarget(target.toString(),sharing) || !projectMember(job["origin"].toString(),sharing)) {
+            job["active"]=false; job["phase"]="failed"; job["error"]="The project participants or their systems changed. Choose the targets again.";
             save(); return;
         }
     }
@@ -135,8 +145,8 @@ void Session::deployCommand(QJsonObject state, const QJsonObject &command, const
         if (job["id"]!=request || !job["active"].toBool()) { publish(id); return; }
         auto offer=(*result)["offer"].toObject();
         const auto sharing=m_network->sharing(id);
-        for (const auto &target : job["targets"].toArray()) success &= eligible(target.toString(),sharing);
-        success &= eligible(job["origin"].toString(),sharing);
+        for (const auto &target : job["targets"].toArray()) success &= deployTarget(target.toString(),sharing);
+        success &= projectMember(job["origin"].toString(),sharing);
         success &= offer["project"]==id && offer["revision"]==job["revision"] && offer["version"]==job["version"]
             && QRegularExpression("^[a-f0-9]{64}$").match(offer["digest"].toString()).hasMatch();
         job["active"]=false;

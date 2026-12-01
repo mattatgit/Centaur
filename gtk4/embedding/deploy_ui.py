@@ -3,7 +3,6 @@ import base64
 import io
 import os
 from pathlib import Path
-import platform
 import re
 import threading
 from uuid import uuid4
@@ -12,7 +11,7 @@ from gi.repository import Gdk, Gio, GLib, Gtk, Pango, Rsvg
 from agent_activity import caption
 from deploy_device import contents, decide, decision, folder, local_apps, membership
 from deploy_install import data_dir, install, uninstall
-from deploy_release import app_id, read_limit, release_file
+from deploy_release import app_id, deploy_system, local_deploy_system, read_limit, release_file
 from ui import ASSETS, OriginalSvg, ProjectGrid, WidthLimit, accessible, box, button, label, margins, picture
 from v2_ui import ProjectStatusCard
 
@@ -191,15 +190,14 @@ class DeploymentView:
         release_version = label('V'+str(job['version'] if job.get('active') else next_version),'deploy-version')
         fields.append(release_version)
         fields.append(label('Deploy to'))
-        people = project.get('sharing',{}).get('participants') or [dict(id='host',name='Host computer')]
+        devices = box(True, 10)
+        fields.append(devices)
         choices = {}
-        selected = settings.get('targets',[]) if job.get('active') or settings.get('origin')==local_member else [local_member]
-        for person in people:
-            member = person['id']
-            this = member == local_member
-            title = person.get('displayName') or person.get('name') or ('Host' if member=='host' else 'Guest')
-            system = person.get('system') or (platform.machine()+'-linux' if this else '')
-            eligible = system in ('aarch64-linux','x86_64-linux')
+        roster = None
+        default_targets = settings.get('targets', []) if settings.get('origin') == local_member else [local_member]
+
+        def device_row(title, system, this, checked):
+            eligible = bool(system)
             row = box(spacing=6,css='deploy-device-row')
             check = Gtk.ToggleButton(css_classes=['deploy-target'])
             check.set_size_request(32,32)
@@ -212,12 +210,11 @@ class DeploymentView:
             def mark_target(toggle, artwork=mark):
                 artwork.set_visible_child_name('checked' if toggle.get_active() else 'empty')
             check.connect('toggled',mark_target)
-            check.set_active(member in selected and eligible)
+            check.set_active(checked and eligible)
             mark_target(check)
             accessible(check,'Deploy to '+title)
             check.set_sensitive(eligible)
             check.set_tooltip_text(system or 'Reconnect with a Deploy-capable Centaur to select this computer.')
-            choices[member] = check
             info = box(True,1)
             info.set_hexpand(True)
             info.set_valign(Gtk.Align.CENTER)
@@ -230,7 +227,40 @@ class DeploymentView:
                 badge.set_valign(Gtk.Align.CENTER)
                 row.append(badge)
             row.append(check)
-            fields.append(row)
+            devices.append(row)
+            return check
+
+        def sync_devices(current):
+            nonlocal roster
+            people = shell.project.get('sharing', {}).get('participants') or []
+            if not people and not shell.data.get('remote'):
+                people = [dict(id='host', name='Host computer')]
+            rows = []
+            for person in people:
+                member = person['id']
+                title = person.get('displayName') or person.get('name') or ('Host' if member == 'host' else 'Guest')
+                system = deploy_system(person.get('system'))
+                if member == local_member and not person.get('system'):
+                    system = local_deploy_system()
+                rows.append((member, title, system))
+            locked_targets = tuple(current['targets']) if current.get('active') else None
+            signature = (rows, locked_targets)
+            if roster == signature:
+                return
+            roster = signature
+            selected = {k: v.get_active() for k, v in choices.items() if v.get_sensitive()}
+            for member in choices:
+                shell.targets.pop('deploy-target-' + member, None)
+            choices.clear()
+            while child := devices.get_first_child():
+                devices.remove(child)
+            for member, title, system in rows:
+                checked = member in locked_targets if locked_targets is not None else selected.get(member, member in default_targets)
+                check = device_row(title, system, member == local_member, checked)
+                choices[member] = check
+                shell.targets['deploy-target-' + member] = check
+                check.connect('toggled', sync)
+
         fields.append(label('Additional instructions'))
         notes = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR, css_classes=['deploy-notes'])
         notes.set_size_request(-1,68)
@@ -282,6 +312,7 @@ class DeploymentView:
                     shell.dismiss_dialog(form)
                     if current.get('phase')=='failed': shell.show_error(self.job_caption(current))
                     return
+            sync_devices(current)
             active = current.get('active',False)
             fields.set_sensitive(not (active or sent))
             feedback.set_text(self.job_caption(current) if active else ('Preparing application…' if sent else ''))
@@ -292,8 +323,11 @@ class DeploymentView:
             action.set_sensitive(not sent and bool(name.get_text().strip()) and any(v.get_active() for v in choices.values()) and
                                  (not active or local_member in ('host', current.get('origin'))))
         self.update_form = sync
-        form.on_close = lambda:setattr(self,'update_form',None)
-        for check in choices.values(): check.connect('toggled',sync)
+        def closed():
+            self.update_form = None
+            for member in choices:
+                shell.targets.pop('deploy-target-' + member, None)
+        form.on_close = closed
         name.connect('changed',sync)
         shell.targets.update({'deploy-name':name,'deploy-submit':action,'deploy-close':close,'deploy-version':release_version})
         sync()

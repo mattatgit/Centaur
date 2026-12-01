@@ -4,7 +4,6 @@ import fcntl
 import json
 import os
 from pathlib import Path
-import platform
 import re
 import shutil
 import signal
@@ -13,13 +12,14 @@ import tempfile
 import time
 import uuid
 
-from deploy_release import ABI, HASH, MANIFEST, app_id, atomic_file, encode, fsync_dir, read_limit, sha
+from deploy_release import ABI, HASH, MANIFEST, app_id, atomic_file, encode, fsync_dir, local_deploy_system, read_limit, sha
 
 
 def runtime_config(cancelled=None, progress=None):
     config = json.loads(MANIFEST.read_bytes())
     runtime = Path(config['runtime'])
-    if (config['version'] != 1 or config['abi'] != ABI or config['system'] != platform.machine() + '-linux'
+    system = local_deploy_system()
+    if (config['version'] != 1 or config['abi'] != ABI or not system or config['system'] != system
             or runtime.parent != Path('/nix/store') or not re.fullmatch(r'[0-9a-z]{32}-centaur-standalone-gtk4-[0-9.]+',runtime.name)):
         raise ValueError('This computer requires a compatible native application runtime.')
     if not runtime.is_dir():

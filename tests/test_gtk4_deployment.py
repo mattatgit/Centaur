@@ -33,6 +33,12 @@ class DeploymentTests(unittest.TestCase):
         self.offer=dict(project=self.project,digest='a'*64,version=1,name='Sketch',publisher='c'*64)
 
     @unittest.skipUnless(shutil.which('openssl'),'OpenSSL is required for signature verification')
+    def test_recipient_system_aliases_match_the_signed_runtime_platforms(self):
+        for advertised, expected in [('arm64-linux','aarch64-linux'), ('aarch64-linux','aarch64-linux'),
+                                     ('x86_64-linux','x86_64-linux'), ('arm64-darwin',''), ('i686-linux',''), (None,'')]:
+            with self.subTest(advertised=advertised):
+                self.assertEqual(releases.deploy_system(advertised), expected)
+
     def test_release_is_bound_to_project_member_revision_and_independent_publisher_trust(self):
         try: from PIL import Image
         except ImportError: self.skipTest('The packaged Python supplies Pillow')

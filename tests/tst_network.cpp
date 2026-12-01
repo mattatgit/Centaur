@@ -35,10 +35,12 @@ struct Probe {
     QSslSocket socket;
     QByteArray buffer;
     QList<QJsonObject> messages;
-    Probe(const QJsonObject &connection) {
+    Probe(const QJsonObject &connection, const QString &system = {}) {
         socket.setPeerVerifyMode(QSslSocket::VerifyNone);
-        QObject::connect(&socket, &QSslSocket::encrypted, &socket, [this, connection] {
-            send({{"type", "hello"}, {"version", 1}, {"project", connection["project"]}, {"memberToken", connection["memberToken"]}});
+        QObject::connect(&socket, &QSslSocket::encrypted, &socket, [this, connection, system] {
+            QJsonObject hello{{"type", "hello"}, {"version", 1}, {"project", connection["project"]}, {"memberToken", connection["memberToken"]}};
+            if (!system.isEmpty()) hello["system"] = system;
+            send(hello);
         });
         QObject::connect(&socket, &QSslSocket::readyRead, &socket, [this] {
             buffer += socket.readAll();
@@ -53,6 +55,43 @@ struct Probe {
 class NetworkTests : public QObject {
     Q_OBJECT
 private slots:
+    void deploySystemsTravelInTheAuthenticatedRoster() {
+        QTemporaryDir hostRoot, guestRoot;
+        Controller host(hostRoot.path());
+        host.start(); host.setAuthor("Host"); host.createProject("Deployment targets", "");
+        host.invitePeople("127.0.0.1");
+        auto connection = SharedProject::parseInvitation(host.invitationCode(), nullptr);
+        connection["name"] = "Guest";
+        QString localSystem;
+#if defined(Q_OS_LINUX) && defined(Q_PROCESSOR_ARM_64)
+        localSystem = "aarch64-linux";
+#elif defined(Q_OS_LINUX) && defined(Q_PROCESSOR_X86_64)
+        localSystem = "x86_64-linux";
+#endif
+        {
+            SharedProject guest(guestRoot.path(), connection);
+            QVERIFY(guest.save()); guest.start();
+            QTRY_COMPARE(guest.state()["sharing"].toObject()["participants"].toArray().size(), 2);
+            const auto people = guest.state()["sharing"].toObject()["participants"].toArray();
+            QCOMPARE(people.first().toObject()["id"].toString(), QString("host"));
+            for (const auto &person : people) QCOMPARE(person.toObject()["system"].toString(), localSystem);
+            connection = objectFile(guest.path() + "/connection.json");
+        }
+        // One existing membership reconnects with a legacy spelling, an unknown
+        // platform, a supported system and finally a client with no system field.
+        const QList<QPair<QString,QString>> advertisements{
+            {"arm64-linux","aarch64-linux"}, {"x86_64-darwin",""}, {"x86_64-linux","x86_64-linux"}, {"",""}};
+        for (const auto &systems : advertisements) {
+            Probe peer(connection, systems.first);
+            QTRY_VERIFY(peer.has("project"));
+            for (const auto &packet : std::as_const(peer.messages)) {
+                if (packet["type"] != "project") continue;
+                const auto people = packet["state"].toObject()["sharing"].toObject()["participants"].toArray();
+                QCOMPARE(people.size(), 2);
+                QCOMPARE(people.last().toObject()["system"].toString(), systems.second);
+            }
+        }
+    }
     void mixedAttachmentsTravelBothWays() {
         QTemporaryDir hostRoot, guestRoot;
         Controller host(hostRoot.path());
