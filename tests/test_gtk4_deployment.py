@@ -76,6 +76,13 @@ class DeploymentTests(unittest.TestCase):
             view.form()
             host = 'deploy-target-host'
             guest = 'deploy-target-' + self.member
+            def assert_first_local(local, other):
+                local_row = owner.targets[local].get_parent()
+                self.assertEqual(local_row.get_parent().get_first_child(), local_row)
+                self.assertEqual(local_row.get_next_sibling(), owner.targets[other].get_parent())
+                self.assertEqual(owner.targets[local].get_prev_sibling().get_text(), 'This computer')
+
+            assert_first_local(guest, host)
             self.assertTrue(owner.targets[guest].get_active())
             self.assertFalse(owner.targets[host].get_sensitive())
             owner.targets['deploy-name'].set_text('My release')
@@ -85,6 +92,7 @@ class DeploymentTests(unittest.TestCase):
             owner.targets[host].set_active(True)
             people[0]['system'] = 'aarch64-linux'
             view.update_form()
+            assert_first_local(guest, host)
             self.assertTrue(owner.targets[host].get_active())
             people[0]['system'] = 'arm64-darwin'
             view.update_form()
@@ -98,7 +106,14 @@ class DeploymentTests(unittest.TestCase):
             args, fields = owner.service.send.call_args
             self.assertEqual(args, ('deploy',))
             self.assertEqual(fields['name'], 'My release')
-            self.assertEqual(fields['targets'], ['host', self.member])
+            self.assertCountEqual(fields['targets'], ['host', self.member])
+
+            people.reverse()
+            owner.data = dict(remote=False)
+            view.form()
+            assert_first_local(host, guest)
+            self.assertTrue(owner.targets[host].get_active())
+            self.assertFalse(owner.targets[guest].get_active())
 
     @unittest.skipUnless(shutil.which('openssl'),'OpenSSL is required for signature verification')
     def test_release_is_bound_to_project_member_revision_and_independent_publisher_trust(self):

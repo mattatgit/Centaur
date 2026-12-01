@@ -486,21 +486,6 @@ bool Controller::deploymentAction(const QString &id, const QJsonObject &command)
     if (!m_states.contains(id) || m_states[id]["appFormat"] != "gtk4-v1") return false;
     return route(id,command);
 }
-QJsonObject Controller::pendingDeployApprovals() const {
-    QJsonObject result;
-    for (auto it = m_states.cbegin(); it != m_states.cend(); ++it) {
-        const auto &state = it.value();
-        const auto job = state["deployJob"].toObject();
-        if (m_shared.contains(it.key()) || state["archived"].toBool() || !job["active"].toBool()
-                || job["phase"] != "approval" || job["origin"] == "host") continue;
-        QJsonObject review;
-        for (const auto key : {"id", "name", "appFormat", "revision", "sharing", "deploySettings", "deployJob"})
-            review[key] = state[key];
-        result[it.key()] = review;
-    }
-    return result;
-}
-
 QJsonObject Controller::applicationOffers() const {
     QJsonObject result;
     for (auto it = m_states.begin(); it != m_states.end(); ++it) {

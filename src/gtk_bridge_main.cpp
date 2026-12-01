@@ -39,7 +39,7 @@ int main(int argc, char **argv) {
             projects.append(project);
         }
         output({{"type", "snapshot"}, {"projects", projects},
-            {"deployApprovals", controller.pendingDeployApprovals()}, {"apps", controller.applicationOffers()}, {"project", state}, {"author", controller.author()}, {"remote", controller.remoteProject()},
+            {"apps", controller.applicationOffers()}, {"project", state}, {"author", controller.author()}, {"remote", controller.remoteProject()},
             {"collaborationRole", controller.collaborationRole()}, {"endedShares", controller.endedShares()},
             {"participantId", controller.participantId()}, {"ownMemberships", controller.ownMemberships()}, {"drawingColor", controller.drawingColor()},
             {"connected", controller.canContribute()}, {"status", controller.connectionStatus()}, {"peerConnection",controller.peerConnection()},

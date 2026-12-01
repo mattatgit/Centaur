@@ -56,72 +56,66 @@ void Session::deployCommand(QJsonObject state, const QJsonObject &command, const
     if (type == "stopDeploy") {
         if (job["id"] != request || !job["active"].toBool()) return;
         if (member != "host" && member != job["origin"].toString()) { fail("Only the requester or Host can stop this deployment."); return; }
-        job["active"] = false; job["phase"] = "cancelled";
-        if (save() && m_deployments.contains(id)) m_deployments[id]->terminate();
+        if (job["phase"] == "stopping") return;
+        if (auto *worker = m_deployments.value(id)) {
+            job["phase"] = "stopping";
+            if (save()) {
+                worker->terminate();
+                QTimer::singleShot(2000,worker,[worker]{if (worker->state()!=QProcess::NotRunning) worker->kill();});
+            }
+        } else {
+            job["active"] = false; job["phase"] = "cancelled"; save();
+        }
         return;
     }
     const auto revision = command["baseRevision"].toInt(-1);
     const auto sharing = m_network->sharing(id);
-    const bool approve = command["approve"].toBool();
-    if (approve && (member != "host" || job["id"] != request || job["phase"] != "approval")) {
-        fail("This deployment is no longer awaiting Host approval."); return;
-    }
     if (state["archived"].toBool() || state["appFormat"] != "gtk4-v1" || !projectMember(member,sharing) ||
-        (!approve && revision != state["revision"].toInt()) || !m_updateToken.isEmpty()) {
+        revision != state["revision"].toInt() || !m_updateToken.isEmpty()) {
         fail("Reopen Deploy on the current saved application."); return;
     }
-    if (m_deployments.contains(id) || (job["active"].toBool() && !approve)) {
+    if (m_deployments.contains(id) || job["active"].toBool()) {
         if (job["id"] != request) fail("A deployment is already in progress.");
         return;
     }
-    if (state["deployJobs"].toObject().contains(request) || (job["id"] == request && !approve)) return;
+    if (state["deployJobs"].toObject().contains(request) || job["id"] == request) return;
     QString error;
-    if (!approve) {
-        const auto targets = command["targets"].toArray();
-        const auto name = command["name"].toString().trimmed();
-        const auto icon = command["icon"].toString();
-        const auto instructions = command["instructions"].toString().trimmed();
-        if (name.isEmpty() || name.size()>100 || name.contains(QRegularExpression("[\\x00-\\x1f\\x7f]")) ||
-            targets.isEmpty() || targets.size()>64 || icon.size()>430000 || instructions.size()>2000) {
-            fail("Check the application name, icon, instructions and selected computers."); return;
-        }
-        QSet<QString> seen;
-        for (const auto &target : targets) {
-            if (!target.isString() || seen.contains(target.toString()) || !deployTarget(target.toString(),sharing)) {
-                fail("A selected computer is no longer an eligible deployment target. Check the project participants and their systems."); return;
-            }
-            seen.insert(target.toString());
-        }
-        const auto checkpoints = m_workspace.history(id,&error);
-        if (checkpoints.isEmpty()) { fail("Deploy requires a saved application checkpoint."); return; }
-        const auto checkpoint = checkpoints.first().toObject()["checkpoint"].toString();
-        auto settings = state["deploySettings"].toObject();
-        if (command.contains("icon")) settings["icon"] = icon;
-        settings["origin"] = member; settings["name"] = name; settings["instructions"] = instructions; settings["targets"] = targets;
-        const auto releases = state["releases"].toObject();
-        int nextVersion = 1;
-        for (const auto &offer : releases) nextVersion = qMax(nextVersion,offer.toObject()["version"].toInt()+1);
-        archiveJob(state);
-        job = {{"id",request},{"startedAt",Workspace::now()},{"origin",member},{"project",id},{"active",true},{"revision",checkpoint},
-               {"version",nextVersion},{"name",name},{"targets",targets},{"phase",member=="host" ? "preparing" : "approval"}};
-        state["deploySettings"] = settings;
-        addMessage(state,"Deploy","Deployment requested.","deploy",{}, {}, {}, {},request);
-        if (!save() || member != "host") return;
+    const auto targets = command["targets"].toArray();
+    const auto name = command["name"].toString().trimmed();
+    const auto icon = command["icon"].toString();
+    const auto instructions = command["instructions"].toString().trimmed();
+    if (name.isEmpty() || name.size()>100 || name.contains(QRegularExpression("[\\x00-\\x1f\\x7f]")) ||
+        targets.isEmpty() || targets.size()>64 || icon.size()>430000 || instructions.size()>2000) {
+        fail("Check the application name, icon, instructions and selected computers."); return;
     }
-    for (const auto &target : job["targets"].toArray()) {
-        if (!deployTarget(target.toString(),sharing) || !projectMember(job["origin"].toString(),sharing)) {
-            job["active"]=false; job["phase"]="failed"; job["error"]="The project participants or their systems changed. Choose the targets again.";
-            save(); return;
+    QSet<QString> seen;
+    for (const auto &target : targets) {
+        if (!target.isString() || seen.contains(target.toString()) || !deployTarget(target.toString(),sharing)) {
+            fail("A selected computer is no longer an eligible deployment target. Check the project participants and their systems."); return;
         }
+        seen.insert(target.toString());
     }
+    const auto checkpoints = m_workspace.history(id,&error);
+    if (checkpoints.isEmpty()) { fail("Deploy requires a saved application checkpoint."); return; }
+    const auto checkpoint = checkpoints.first().toObject()["checkpoint"].toString();
+    auto settings = state["deploySettings"].toObject();
+    if (command.contains("icon")) settings["icon"] = icon;
+    settings["origin"] = member; settings["name"] = name; settings["instructions"] = instructions; settings["targets"] = targets;
+    const auto releases = state["releases"].toObject();
+    int nextVersion = 1;
+    for (const auto &offer : releases) nextVersion = qMax(nextVersion,offer.toObject()["version"].toInt()+1);
+    archiveJob(state);
+    job = {{"id",request},{"startedAt",Workspace::now()},{"origin",member},{"project",id},{"active",true},{"revision",checkpoint},
+           {"version",nextVersion},{"name",name},{"targets",targets},{"phase","preparing"}};
+    state["deploySettings"] = settings;
+    addMessage(state,"Deploy","Preparing release.","deploy",{}, {}, {}, {},request);
+    if (!save()) return;
     const auto source = m_workspace.sourceAt(id,job["revision"].toString(),&error);
     const auto broker = qEnvironmentVariable("CENTAUR_DEPLOY_BROKER");
     if (source.isEmpty() || broker.isEmpty() || !m_network->ensurePublisher(&error)) {
         job["active"]=false; job["phase"]="failed"; job["error"]="The saved application or deployment runtime is unavailable.";
         save(); return;
     }
-    job["phase"]="preparing";
-    if (!save()) return;
     auto *worker = new QProcess(this);
     m_deployments[id] = worker;
     auto result = std::make_shared<QJsonObject>();
@@ -132,7 +126,7 @@ void Session::deployCommand(QJsonObject state, const QJsonObject &command, const
             const auto phase = line["phase"].toString();
             if (phase!="provisioning" && phase!="validating" && phase!="packaging") continue;
             auto state = m_workspace.load(id), job=state["deployJob"].toObject();
-            if (job["id"]!=request || !job["active"].toBool()) continue;
+            if (job["id"]!=request || !job["active"].toBool() || job["phase"]=="stopping") continue;
             job["phase"]=phase; state["deployJob"]=job;
             if (persist(id,state)) publish(id);
         }
@@ -143,6 +137,11 @@ void Session::deployCommand(QJsonObject state, const QJsonObject &command, const
         consume(); m_deployments.remove(id); worker->deleteLater();
         auto state=m_workspace.load(id), job=state["deployJob"].toObject();
         if (job["id"]!=request || !job["active"].toBool()) { publish(id); return; }
+        if (job["phase"]=="stopping") {
+            job["active"]=false; job["phase"]="cancelled"; state["deployJob"]=job;
+            if (persist(id,state)) publish(id);
+            return;
+        }
         auto offer=(*result)["offer"].toObject();
         const auto sharing=m_network->sharing(id);
         for (const auto &target : job["targets"].toArray()) success &= deployTarget(target.toString(),sharing);

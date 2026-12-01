@@ -54,7 +54,6 @@ class DeploymentView:
         self.local = local_apps()
         self.pending = {}
         self.receipts = {}
-        self.seen_approvals = set()
         self.notified = set()
         self.recent_installs = set()
         self.update_form = None
@@ -114,12 +113,6 @@ class DeploymentView:
     def next_invitation(self):
         if self.owner.closing or self.owner.active_form:
             return False
-        approvals = self.owner.data.get('deployApprovals', {})
-        self.seen_approvals.intersection_update(p['deployJob']['id'] for p in approvals.values())
-        for project, review in approvals.items():
-            if review['deployJob']['id'] not in self.seen_approvals:
-                self.form(approval_project=project)
-                return False
         for offer in self.latest().values():
             key = offer['digest']
             if key in self.notified or not offer['connected'] or key in self.pending:
@@ -131,20 +124,16 @@ class DeploymentView:
             break
         return False
 
-    def form(self, instructions=None, *, approval_project=None):
+    def form(self, instructions=None):
         shell = self.owner
-        def displayed_project():
-            return shell.data.get('deployApprovals', {}).get(approval_project, {}) if approval_project else shell.project
-        project = displayed_project()
+        project = shell.project
         if not project or project.get('appFormat') != 'gtk4-v1':
             return False
         project_key = project['id']
         job = (project.get('deployJob') or {})
         settings = (project.get('deploySettings') or {})
-        remote = not approval_project and shell.data.get('remote')
+        remote = shell.data.get('remote')
         local_member = shell.data.get('participantId') if remote else 'host'
-        if not remote and job.get('phase') == 'approval':
-            self.seen_approvals.add(job['id'])
         form, card = shell.dialog('Deploy application', 408)
         card.add_css_class('deploy-form')
         fields = box(True, 10, 'deploy-fields')
@@ -238,7 +227,7 @@ class DeploymentView:
 
         def sync_devices(current):
             nonlocal roster
-            people = displayed_project().get('sharing', {}).get('participants') or []
+            people = shell.project.get('sharing', {}).get('participants') or []
             if not people and not remote:
                 people = [dict(id='host', name='Host computer')]
             rows = []
@@ -249,6 +238,7 @@ class DeploymentView:
                 if member == local_member and not person.get('system'):
                     system = local_deploy_system()
                 rows.append((member, title, system))
+            rows.sort(key=lambda row: row[0] != local_member)
             locked_targets = tuple(current['targets']) if current.get('active') else None
             signature = (rows, locked_targets)
             if roster == signature:
@@ -287,12 +277,9 @@ class DeploymentView:
         tracking = job['id'] if job.get('active') else None
         def submit():
             nonlocal sent,tracking
-            current = (displayed_project().get('deployJob') or {})
+            current = (shell.project.get('deployJob') or {})
             if current.get('active'):
-                if current.get('phase')=='approval' and not remote:
-                    shell.service.send('deploy',projectId=project_key,job=current['id'],approve=True)
-                else:
-                    shell.service.send('stopDeploy',projectId=project_key,job=current['id'])
+                shell.service.send('stopDeploy',projectId=project_key,job=current['id'])
                 return
             if sent: return
             buf = notes.get_buffer()
@@ -309,27 +296,23 @@ class DeploymentView:
         def sync(*unused):
             nonlocal sent
             if form.closed: return
-            if displayed_project().get('id') != project_key:
+            if shell.project.get('id') != project_key:
                 shell.dismiss_dialog(form); return
-            current = (displayed_project().get('deployJob') or {})
+            current = (shell.project.get('deployJob') or {})
             if tracking and current.get('id')==tracking:
                 sent=False
                 if not current.get('active'):
                     shell.dismiss_dialog(form)
                     if current.get('phase')=='failed': shell.show_error(self.job_caption(current))
                     return
-            if not tracking and current.get('phase') == 'approval' and not remote:
-                shell.dismiss_dialog(form)
-                return
             sync_devices(current)
             active = current.get('active',False)
             fields.set_sensitive(not (active or sent))
             feedback.set_text(self.job_caption(current) if active else ('Preparing application…' if sent else ''))
             statusrow.set_visible(active or sent)
             button_text(close,'Close' if active or sent else 'Cancel')
-            approve = active and current['phase']=='approval' and not remote
-            button_text(action,'Approve deployment' if approve else 'Stop deployment' if active else 'Deploy now')
-            action.set_sensitive(not sent and bool(name.get_text().strip()) and any(v.get_active() for v in choices.values()) and
+            button_text(action,'Stop deployment' if active else 'Deploy now')
+            action.set_sensitive(not sent and current.get('phase') != 'stopping' and bool(name.get_text().strip()) and any(v.get_active() for v in choices.values()) and
                                  (not active or local_member in ('host', current.get('origin'))))
         self.update_form = sync
         def closed():
@@ -348,8 +331,10 @@ class DeploymentView:
         phase = job.get('phase')
         if phase in ('preparing','provisioning','validating','packaging'):
             return caption(dict(phase='deploy_'+phase,startedAt=job.get('startedAt')))
-        return {'approval':'Waiting for Host approval…','cancelled':'Deployment stopped.','interrupted':'Deployment was interrupted.',
-                'available':'Release available. Manage installation and updates in Apps.'}.get(phase,job.get('error','Preparing application…'))
+        if phase == 'approval':  # A Guest can still receive a snapshot from an older Host.
+            return 'Retry deployment after the Host updates.'
+        return {'stopping':'Stopping deployment…','cancelled':'Deployment stopped.','interrupted':'Deployment was interrupted.',
+                'available':'Release available to the selected computers.'}.get(phase,job.get('error','Preparing application…'))
 
     def job_card(self, column, message, body, head):
         project = self.owner.project
@@ -364,7 +349,7 @@ class DeploymentView:
         body.set_text(f"{job['name']} {version(job)}\n{self.job_caption(job)}")
         offer = self.offers.get(job.get('digest'))
         if job.get('active'):
-            column.append(button('View deployment',self.form,tone='plain'))
+            column.append(button('View progress',self.form,tone='plain'))
         elif offer:
             here = self.local.get(offer['project'],{}).get('digest') == offer['digest']
             column.append(button('Open '+offer['name'] if here else 'Install application',

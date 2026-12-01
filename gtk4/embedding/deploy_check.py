@@ -98,25 +98,24 @@ def main():
             guest.send('join',code=invitation,name='Test Guest')
             participant=guest.wait(lambda s:s.get('participantId') if s.get('remote') and s.get('connected') else None,'guest membership')
             stopped=str(uuid.uuid4())
-            guest.send('deploy',job=stopped,projectId=project,name='Cancelled release',
+            host.send('deploy',job=stopped,projectId=project,name='Cancelled release',
                        baseRevision=host.snapshot['project']['revision'],targets=[participant])
-            host.wait(lambda s:s.get('project',{}).get('deployJob',{}).get('phase')=='approval','cancellable request')
-            for client in (guest,host):
-                client.send('stopDeploy',projectId=project,job=stopped)
+            host.send('stopDeploy',projectId=project,job=stopped)
+            host.send('stopDeploy',projectId=project,job=stopped)
             guest.wait(lambda s:s.get('project',{}).get('deployJob',{}).get('phase')=='cancelled','shared cancellation')
-            assert not host.snapshot.get('apps')
+            assert not host.snapshot['project'].get('releases')
             job=str(uuid.uuid4())
             guest.send('deploy',job=job,projectId=project,name='Private Editor',baseRevision=host.snapshot['project']['revision'],
                        targets=['host',participant],instructions='Keep existing documents.')
-            host.wait(lambda s:s.get('project',{}).get('deployJob',{}).get('phase')=='approval','Host approval')
-            assert not host.snapshot.get('apps')
-            host.send('deploy',job=job,projectId=project,approve=True)
-            offer=guest.wait(lambda s:next(iter(s.get('apps',{}).values()),None),'signed release')
-            assert not installed(project)
+            offer=guest.wait(lambda s:next(iter(s.get('apps',{}).values()),None),'signed Guest-initiated release')
+            local=host.wait(lambda s:s.get('apps',{}).get(offer['digest']),'matching Host offer')
+            assert offer['origin']==participant and offer['job']==job
+            assert offer['outcomes']=={'host':'available',participant:'available'}
+            assert not decision(host.root,local) and not decision(guest.root,offer) and not installed(project)
             decide(guest.root,offer,'deferred')
             guest.send('deployOutcome',projectId=project,digest=offer['digest'],outcome='deferred')
             host.wait(lambda s:s['apps'][offer['digest']]['outcomes'].get(participant)=='deferred','Not now')
-            assert decision(guest.root,offer)=='deferred' and not installed(project)
+            assert decision(guest.root,offer)=='deferred' and not decision(host.root,local) and not installed(project)
             decide(guest.root,offer,'install')
             guest.send('getRelease',projectId=project,digest=offer['digest'])
             artifact=release_file(folder(guest.root,offer),offer['digest'])
@@ -127,6 +126,7 @@ def main():
             assert installed(project)['digest']==offer['digest']
             guest.send('deployOutcome',projectId=project,digest=offer['digest'],outcome='installed')
             host.wait(lambda s:s['apps'][offer['digest']]['outcomes'].get(participant)=='installed','receipt')
+            assert host.snapshot['apps'][offer['digest']]['outcomes']['host']=='available' and not decision(host.root,local)
             if args.editor:
                 # Model an invalid saved checkpoint in this disposable project only.
                 def checkpoint(data, message):
@@ -170,6 +170,7 @@ def main():
             guest.send('open',projectId=project)
             guest.wait(lambda s:s.get('connected') and s.get('participantId')==participant,'reconnected original member')
             new=guest.wait(lambda s:next((v for v in s.get('apps',{}).values() if v['version']==2),None),'release 2 available')
+            assert new['origin']=='host' and new['targets']==[participant] and new['digest'] not in host.snapshot.get('apps',{})
             assert not decision(guest.root,new)
             assert installed(project)['digest']==offer['digest']
             guest.send('getRelease',projectId=project,digest=new['digest'])
@@ -234,7 +235,7 @@ def main():
             else:
                 uninstall(project)
                 assert not installed(project)
-            print('PASS repeated cancellation, Host approval, signed saved revision, deferred consent, P2P transfer, native install and receipt, Build fixture edit, offline offer on reconnect, explicit release 2, idempotent update, reinstall with preserved document and revocation',flush=True)
+            print('PASS repeated cancellation, direct Guest and Host deployment, independent recipient consent, signed saved revision, P2P transfer, native install and receipt, Build fixture edit, offline offer on reconnect, explicit release 2, idempotent update, reinstall with preserved document and revocation',flush=True)
         finally:
             guest.close(); host.close()
 
