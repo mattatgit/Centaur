@@ -7,8 +7,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import uuid
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'gtk4/embedding'))
@@ -32,13 +33,65 @@ class DeploymentTests(unittest.TestCase):
         env.start(); self.addCleanup(env.stop)
         self.offer=dict(project=self.project,digest='a'*64,version=1,name='Sketch',publisher='c'*64)
 
-    @unittest.skipUnless(shutil.which('openssl'),'OpenSSL is required for signature verification')
     def test_recipient_system_aliases_match_the_signed_runtime_platforms(self):
         for advertised, expected in [('arm64-linux','aarch64-linux'), ('aarch64-linux','aarch64-linux'),
                                      ('x86_64-linux','x86_64-linux'), ('arm64-darwin',''), ('i686-linux',''), (None,'')]:
             with self.subTest(advertised=advertised):
                 self.assertEqual(releases.deploy_system(advertised), expected)
 
+    @unittest.skipUnless(os.getenv('DISPLAY') or os.getenv('WAYLAND_DISPLAY'), 'GTK display required')
+    def test_guest_deploy_form_selects_remote_arm_host_when_its_capability_arrives(self):
+        try:
+            import gi
+            gi.require_version('Gtk','4.0')
+            gi.require_version('Gdk','4.0')
+            gi.require_version('Rsvg','2.0')
+            from gi.repository import Gtk
+        except (ImportError, ValueError):
+            self.skipTest('The packaged GTK runtime is required')
+        Gtk.init()
+        # The Guest's local machine cannot determine the architecture of its Host.
+        people = [dict(id='host', name='Host'), dict(id=self.member, name='Guest', system='x86_64-linux')]
+        project = dict(id=self.project, appFormat='gtk4-v1', name='Inkpad', revision=5,
+                       sharing=dict(participants=people))
+        owner = SimpleNamespace(
+            root=self.root, project=project, data=dict(remote=True, participantId=self.member),
+            targets={}, stack=Gtk.Stack(), window=Gtk.Window(), service=Mock(),
+            dialog=Mock(return_value=(Mock(closed=False), Gtk.Box())),
+        )
+        self.addCleanup(owner.window.destroy)
+        assets = Path(__file__).resolve().parents[1]/'assets/figma'
+        with patch.dict(os.environ, CENTAUR_GTK_ASSETS=str(assets)):
+            import deploy_ui
+            view = deploy_ui.DeploymentView(owner)
+            view.form()
+            host = 'deploy-target-host'
+            guest = 'deploy-target-' + self.member
+            self.assertTrue(owner.targets[guest].get_active())
+            self.assertFalse(owner.targets[host].get_sensitive())
+            owner.targets['deploy-name'].set_text('My release')
+            people[0]['system'] = 'arm64-linux'
+            view.update_form()
+            self.assertTrue(owner.targets[host].get_sensitive())
+            owner.targets[host].set_active(True)
+            people[0]['system'] = 'aarch64-linux'
+            view.update_form()
+            self.assertTrue(owner.targets[host].get_active())
+            people[0]['system'] = 'arm64-darwin'
+            view.update_form()
+            self.assertFalse(owner.targets[host].get_sensitive())
+            self.assertFalse(owner.targets[host].get_active())
+            people[0]['system'] = 'arm64-linux'
+            view.update_form()
+            owner.targets[host].set_active(True)
+            self.assertTrue(owner.targets[guest].get_active())
+            owner.targets['deploy-submit'].emit('clicked')
+            args, fields = owner.service.send.call_args
+            self.assertEqual(args, ('deploy',))
+            self.assertEqual(fields['name'], 'My release')
+            self.assertEqual(fields['targets'], ['host', self.member])
+
+    @unittest.skipUnless(shutil.which('openssl'),'OpenSSL is required for signature verification')
     def test_release_is_bound_to_project_member_revision_and_independent_publisher_trust(self):
         try: from PIL import Image
         except ImportError: self.skipTest('The packaged Python supplies Pillow')
