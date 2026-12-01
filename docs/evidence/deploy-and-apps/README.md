@@ -37,7 +37,7 @@ The packaged Python suite ran 114 tests on each architecture in disposable NixOS
 
 The first x86-64 screenshot check tried to capture a GTK frame before it had been painted. Waiting for the actual frame within the existing test deadline produced all three screenshots, including the confirmation and Apps tile, on both architectures.
 
-On the implementation commit, the native ARM64 GitHub integration job passed. The x86-64 job reached the clipboard test and timed out reading the external Wayland selection. The review candidate retries that read, still requiring an exact byte match. [Implementation CI](https://github.com/mattatgit/Centaur/actions/runs/46559649562) · [Review candidate CI](https://github.com/mattatgit/Centaur/actions/runs/46561658164)
+On the implementation commit, the native ARM64 GitHub integration job passed. The x86-64 job reached the clipboard test and timed out reading the external Wayland selection. The review candidate retries that read, still requiring an exact byte match. Both native integration jobs passed on `bd2bad6`, and the branch workflow skipped update publication. [Implementation CI](https://github.com/mattatgit/Centaur/actions/runs/46559649562) · [Review candidate CI](https://github.com/mattatgit/Centaur/actions/runs/46561658164)
 
 ## Release boundary
 
