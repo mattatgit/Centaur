@@ -1412,10 +1412,12 @@ class Centaur(Gtk.Application):
             'Sharing will end and guests will\nlose access to this project.',
             'Yes, proceed',lambda:self.service.send('stopSharing',projectId=project['id']),'stop-sharing')
 
-    def confirm_project_action(self,caption,heading,description,action,submit,target):
+    def confirm_project_action(self,caption,heading,description,action,submit,target,
+                               cancel_label='Cancel',on_cancel=None,destructive=True):
         dialog,card=self.dialog(caption,288)
         self.clear(card); card.add_css_class('delete-dialog'); card.set_spacing(0); card.set_overflow(Gtk.Overflow.HIDDEN)
         hero=Gtk.Overlay(css_classes=['delete-hero']); hero.set_size_request(-1,128); hero.set_child(box())
+        if not destructive: hero.add_css_class('install-hero')
         clay=picture(ASSETS/'v2/dc3c7.png',72); clay.set_halign(Gtk.Align.CENTER); clay.set_valign(Gtk.Align.CENTER)
         hero.add_overlay(clay); card.append(hero)
         title=label(heading,'dialog-title',True)
@@ -1424,11 +1426,15 @@ class Centaur(Gtk.Application):
         text.set_size_request(-1,60 if target=='stop-sharing' else 36)
         text.set_xalign(.5); text.set_justify(Gtk.Justification.CENTER); card.append(text)
         row=box(spacing=16); row.set_margin_top(19); row.set_margin_bottom(24); row.set_margin_start(24); row.set_margin_end(24); card.append(row)
-        cancel=button('Cancel',lambda:self.dismiss_dialog(dialog),tone='soft',width=112); row.append(cancel)
+        def dismiss():
+            if on_cancel: on_cancel()
+            self.dismiss_dialog(dialog)
+        cancel=button(cancel_label,dismiss,tone='soft',width=112); row.append(cancel)
         def done():
             if submit(): self.dismiss_dialog(dialog)
-        confirm=button(action,done,css='delete-confirm',tone='dark',width=112); row.append(confirm)
+        confirm=button(action,done,css='delete-confirm' if destructive else None,tone='dark',width=112); row.append(confirm)
         self.targets[target+'-cancel']=cancel; self.targets[target+'-confirm']=confirm; dialog.present(cancel)
+        return dialog
 
     def refresh_ended_shares(self,notices):
         self.ended_shares=notices

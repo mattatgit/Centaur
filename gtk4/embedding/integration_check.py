@@ -44,9 +44,9 @@ class Checks(list):
 
 
 def main():
-    if sys.argv[1:] == ['--deploy-ui']:
+    if len(sys.argv) in (2,3) and sys.argv[1] == '--deploy-ui':
         from deploy_check import check_interface
-        return check_interface()
+        return check_interface(Path(sys.argv[2]).resolve() if len(sys.argv)==3 else None)
     if len(sys.argv)==3 and sys.argv[1]=="--composer-peer":
         from composer_peer_check import run
         return run(sys.argv[2])

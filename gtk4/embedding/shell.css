@@ -296,7 +296,18 @@ popover.import-branch-menu > contents { min-width: 344px; padding: 8px; border: 
 @keyframes deploy-pulse { from { opacity: 1; } 50% { opacity: .35; } to { opacity: 1; } }
 .deploy-version, .deploy-notes { padding: 8px 12px; background: #f6f6f6; border-radius: 8px; }
 .deploy-local { background: #ffefee; padding: 4px 8px; border-radius: 8px; }
-.app-release-card { border-radius: 12px; background: white; padding: 16px; border: 1px solid #ebebeb; }
+.deploy-icon-row { background: #f8f8f8; border-radius: 12px; min-height: 88px; padding: 0 16px; }
+.deploy-device-row { background: #f8f8f8; border-radius: 12px; min-height: 40px; padding: 0 4px 0 16px; }
+.delete-hero.install-hero { background: #fafafa; }
+.app-release-card { border-radius: 16px; background: #ebebeb; }
+.app-release-details { background: #f8f8f8; min-height: 72px; padding: 0 16px; }
+.app-release-details .flat-button { padding: 0; }
+.app-release-version { font-size: 12px; color: #6b6b6b; background: #ebebeb; border-radius: 6px; padding: 0 4px; }
+.app-release-status { background: #f8f8f8; color: #505750; font-size: 10px; min-height: 24px; border-radius: 8px; padding: 0 10px; }
+.app-release-status.available { background: #17b239; color: white; }
+.app-release-status.failed { background: #ffefee; color: #96342e; }
 @media (prefers-reduced-motion: reduced) {
   .deploy-indicator.working { animation: none; }
 }
+.deploy-target, .deploy-target:checked { background: transparent; border: none; padding: 0; box-shadow: none; }
+.deploy-target-ring { min-width: 14px; min-height: 14px; border: 1px solid #9ea39e; border-radius: 50%; }

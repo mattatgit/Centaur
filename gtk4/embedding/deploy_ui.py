@@ -57,6 +57,7 @@ class DeploymentView:
         self.receipts = {}
         self.source_request = None
         self.notified = set()
+        self.recent_installs = set()
         self.update_form = None
         self.edit_project = None
         self.catalog_key = None
@@ -86,7 +87,7 @@ class DeploymentView:
                 self.receipts.pop(digest,None)
                 continue
             choice = decision(self.root,offer)
-            if choice not in ('installed','uninstalled','failed','deferred'): continue
+            if choice not in ('installed','uninstalled','failed','deferred','cancelled'): continue
             observed = offer.get('outcomes',{}).get(offer['member'])
             if choice=='installed' and self.local.get(offer['project'],{}).get('digest')!=digest: continue
             if observed != choice and self.receipts.get(digest) != (choice,observed):
@@ -152,20 +153,23 @@ class DeploymentView:
         name = Gtk.Entry(text=settings.get('name') or project['name'],max_length=100)
         fields.append(name)
         fields.append(label('App icon'))
-        icon = button('',lambda:choose_icon(),tone='soft',width=88,height=88)
+        icon = button('',lambda:choose_icon(),tone='soft',width=56,height=56)
         encoded = settings.get('icon','')
         changed_icon = None
         def show_icon(raw=None):
             if raw:
                 pic = Gtk.Picture.new_for_paintable(Gdk.Texture.new_from_bytes(GLib.Bytes.new(raw)))
-                pic.set_size_request(64,64)
+                pic.set_size_request(36,36)
             else:
-                pic = picture(ASSETS/'v2/dc3c7.png',64)
+                pic = picture(ASSETS/'v2/dc3c7.png',36)
             icon.set_child(pic)
         show_icon(base64.b64decode(encoded) if encoded else None)
-        iconrow = box(spacing=12)
+        iconrow = box(spacing=24,css='deploy-icon-row')
+        icon.set_valign(Gtk.Align.CENTER)
         iconrow.append(icon)
-        iconrow.append(label('SVG or 1024 × 1024 PNG','small muted',True))
+        hint = label('Upload a 1024 × 1024px PNG or SVG file.','small muted',True)
+        hint.set_hexpand(True)
+        iconrow.append(hint)
         fields.append(iconrow)
         def choose_icon():
             chooser = Gtk.FileDialog(title='Choose an application icon')
@@ -189,32 +193,54 @@ class DeploymentView:
         fields.append(label('Deploy to'))
         people = project.get('sharing',{}).get('participants') or [dict(id='host',name='Host computer')]
         choices = {}
-        selected = settings.get('targets',[]) if job.get('active') else [local_member]
+        selected = settings.get('targets',[]) if job.get('active') or settings.get('origin')==local_member else [local_member]
         for person in people:
             member = person['id']
             this = member == local_member
             title = person.get('displayName') or person.get('name') or ('Host' if member=='host' else 'Guest')
             system = person.get('system') or (platform.machine()+'-linux' if this else '')
             eligible = system in ('aarch64-linux','x86_64-linux')
-            row = box(spacing=6)
-            check = Gtk.CheckButton(active=member in selected and eligible)
+            row = box(spacing=6,css='deploy-device-row')
+            check = Gtk.ToggleButton(css_classes=['deploy-target'])
+            check.set_size_request(32,32)
+            mark = Gtk.Stack(hhomogeneous=True,vhomogeneous=True)
+            ring = box(css='deploy-target-ring')
+            ring.set_halign(Gtk.Align.CENTER); ring.set_valign(Gtk.Align.CENTER)
+            mark.add_named(ring,'empty')
+            mark.add_named(illustration('c57e9.svg',24),'checked')
+            check.set_child(mark)
+            def mark_target(toggle, artwork=mark):
+                artwork.set_visible_child_name('checked' if toggle.get_active() else 'empty')
+            check.connect('toggled',mark_target)
+            check.set_active(member in selected and eligible)
+            mark_target(check)
+            accessible(check,'Deploy to '+title)
             check.set_sensitive(eligible)
             check.set_tooltip_text(system or 'Reconnect with a Deploy-capable Centaur to select this computer.')
             choices[member] = check
-            row.append(check)
             info = box(True,1)
+            info.set_hexpand(True)
+            info.set_valign(Gtk.Align.CENTER)
             info.append(label(title))
-            info.append(label(('Host' if member=='host' else 'Guest')+' · '+(system or 'System unknown'),'small muted'))
+            arch_name = {'aarch64-linux':'ARM64 NixOS','x86_64-linux':'x86-64 NixOS'}.get(system,'System unknown')
+            info.append(label(arch_name,'small muted'))
             row.append(info)
-            if this: row.append(label('This computer','deploy-local'))
+            if this:
+                badge=label('This computer','deploy-local')
+                badge.set_valign(Gtk.Align.CENTER)
+                row.append(badge)
+            row.append(check)
             fields.append(row)
         fields.append(label('Additional instructions'))
         notes = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR, css_classes=['deploy-notes'])
         notes.set_size_request(-1,68)
         notes.get_buffer().set_text(instructions if instructions is not None else settings.get('instructions',''))
         fields.append(notes)
+        statusrow = box(spacing=8)
+        dot = box(css='deploy-indicator working')
+        dot.set_valign(Gtk.Align.CENTER); statusrow.append(dot)
         feedback = label('','small',True)
-        card.append(feedback)
+        statusrow.append(feedback); card.append(statusrow)
         row = box(spacing=12)
         row.set_halign(Gtk.Align.END)
         card.append(row)
@@ -259,7 +285,7 @@ class DeploymentView:
             active = current.get('active',False)
             fields.set_sensitive(not (active or sent))
             feedback.set_text(self.job_caption(current) if active else ('Preparing application…' if sent else ''))
-            feedback.set_visible(active or sent)
+            statusrow.set_visible(active or sent)
             button_text(close,'Close' if active or sent else 'Cancel')
             approve = active and current['phase']=='approval' and not shell.data.get('remote')
             button_text(action,'Approve deployment' if approve else 'Stop deployment' if active else 'Deploy now')
@@ -308,28 +334,22 @@ class DeploymentView:
     def confirm(self, offer, remove=False):
         shell = self.owner
         title = 'Please confirm uninstall' if remove else 'Are you ready to install this app?'
-        form,card = shell.dialog(title,320)
-        form.on_close = lambda:GLib.idle_add(self.next_invitation)
-        card.prepend(picture(ASSETS/'v2/dc3c7.png',72))
-        card.append(label(offer['name']+' '+version(offer), 'dialog-title',True))
-        card.append(label('Documents and preferences will be kept on this computer.' if remove else 'Install this release on this computer?',None,True))
-        row = box(spacing=8)
-        card.append(row)
+        name = offer['name']+' '+version(offer)
+        description = (f'Uninstall {name} from this computer? Your documents and preferences will be kept.'
+                       if remove else f'Centaur has deployed {name}. Would you like to install it now?')
         def later():
             if not remove:
                 decide(self.root,offer,'deferred')
                 self.report(offer,'deferred')
-            shell.dismiss_dialog(form)
         def yes():
-            shell.dismiss_dialog(form)
             if remove: self.work(offer,True)
             else: self.start(offer)
-        cancel = button('Cancel' if remove else 'Not now',later,tone='soft')
-        row.append(cancel)
-        yes_btn = button('Uninstall' if remove else 'Yes, install',yes,tone='dark')
-        row.append(yes_btn)
-        shell.targets.update({'app-confirm':yes_btn,'app-not-now':cancel})
-        form.present(cancel)
+            return True
+        form=shell.confirm_project_action(title,title,description,'Yes, uninstall' if remove else 'Yes, install',
+                                          yes,'app',cancel_label='Cancel' if remove else 'Not now',
+                                          on_cancel=later,destructive=remove)
+        form.on_close = lambda:GLib.idle_add(self.next_invitation)
+        shell.targets['app-not-now']=shell.targets['app-cancel']
 
     def start(self, offer):
         digest = offer['digest']
@@ -338,19 +358,29 @@ class DeploymentView:
         if not offer.get('connected'):
             self.owner.show_error('Reconnect to the project Host to install this release.'); return
         decide(self.root,offer,'install')
-        self.pending[digest] = dict(running=False,cancel=threading.Event())
+        task = dict(running=False,cancel=threading.Event())
+        self.pending[digest] = task
         self.report(offer,'installing')
         if release_file(folder(self.root,offer),digest).is_file(): self.activate(offer)
         elif offer['remote']:
             self.owner.service.send('getRelease',projectId=offer['project'],digest=digest)
             def timeout():
-                task = self.pending.get(digest)
-                if task and not task['running']:
+                if self.pending.get(digest) is task and not task['running']:
                     self.finished(offer,'The transfer did not finish. Reconnect and retry.',False)
                 return False
             GLib.timeout_add_seconds(30,timeout)
         else: self.finished(offer,'The local release file is missing.',False)
         self.render()
+
+    def stop_install(self, offer):
+        task=self.pending.get(offer['digest'])
+        if not task: return
+        task['cancel'].set()
+        decide(self.root,offer,'cancelled')
+        if not task['running']:
+            self.pending.pop(offer['digest'],None)
+            self.report(offer,'cancelled')
+            self.render()
 
     def activate(self, offer):
         self.pending[offer['digest']]['running'] = True
@@ -374,14 +404,22 @@ class DeploymentView:
         threading.Thread(target=execute,daemon=True).start()
 
     def finished(self, offer, error, remove):
-        self.pending.pop(offer['digest'],None)
+        task=self.pending.pop(offer['digest'],None)
+        stopped=bool(task and task['cancel'].is_set() and error)
         self.local = local_apps()
         if offer['digest'] in self.offers:
-            outcome = 'failed' if error else 'uninstalled' if remove else 'installed'
+            outcome = 'cancelled' if stopped else 'failed' if error else 'uninstalled' if remove else 'installed'
             decide(self.root,offer,outcome)
             self.report(offer,outcome)
         if self.owner.closing: return False
-        if error: self.owner.show_error(error)
+        if error and not stopped: self.owner.show_error(error)
+        elif not error and not remove:
+            self.recent_installs.add(offer['digest'])
+            def settled():
+                self.recent_installs.discard(offer['digest'])
+                self.render()
+                return False
+            GLib.timeout_add_seconds(3,settled)
         self.render()
         if self.owner.project: self.owner.message_key=None; self.owner.refresh_messages()
         return False
@@ -421,7 +459,7 @@ class DeploymentView:
     def render(self):
         latest = self.latest()
         items = {**self.local,**latest}
-        key = repr((items,self.local,sorted(self.pending)))
+        key = repr((items,self.local,sorted(self.pending),sorted(self.recent_installs)))
         if key==self.catalog_key: return
         self.catalog_key = key
         self.cards.clear()
@@ -432,19 +470,26 @@ class DeploymentView:
             same = current.get('digest') == offer['digest']
             status = ('Installing…' if busy else 'Installed' if same else 'Update available' if current else 'Available to install')
             if not busy and not same and offer.get('outcomes',{}).get(offer.get('member'))=='failed': status='Installation failed · Retry'
-            card = box(True,12,'app-release-card')
-            head = box(spacing=8)
-            card.append(head)
-            menu = Gtk.MenuButton(css_classes=['flat-button'])
-            menu.set_child(OriginalSvg('v2/a7b49.svg',24))
-            head.append(menu)
+            card = box(True,0,'app-release-card')
+            card.set_overflow(Gtk.Overflow.HIDDEN)
+            hero = Gtk.Overlay()
+            hero.set_size_request(-1,208)
+            card.append(hero)
+            details = box(spacing=16,css='app-release-details')
+            card.append(details)
+            menu = Gtk.MenuButton(css_classes=['meatball'],valign=Gtk.Align.CENTER)
+            menu_art=OriginalSvg('v2/a7b49.svg',16)
+            menu_art.set_content_height(4)
+            menu.set_child(menu_art)
             accessible(menu,'Application options')
-            actions = box(True,2)
-            pop = Gtk.Popover(has_arrow=False)
+            actions = box(True,0)
+            pop = Gtk.Popover(has_arrow=False,css_classes=['project-menu'])
             pop.set_child(actions); menu.set_popover(pop)
             def action(text, callback, enabled, pop=pop, actions=actions):
                 def invoke(): pop.popdown(); callback()
-                item=button(text,invoke,tone='plain'); item.set_sensitive(enabled); actions.append(item)
+                item=button(text,invoke,tone='plain',height=24)
+                item.get_child().set_halign(Gtk.Align.START)
+                item.set_sensitive(enabled); actions.append(item)
             action('Edit',lambda o=offer:self.edit(o),project in latest)
             action('Show source',lambda o=offer:self.source(o),project in latest)
             repo=offer.get('repo','')
@@ -462,16 +507,47 @@ class DeploymentView:
                     art=picture(ASSETS/'v2/dc3c7.png',80)
             else:
                 art=picture(image if current and image.is_file() else ASSETS/'v2/dc3c7.png',80)
-            art.set_halign(Gtk.Align.CENTER); card.append(art)
-            name = label(offer['name'],'dialog-title')
-            name.set_ellipsize(Pango.EllipsizeMode.END)
-            card.append(name)
-            card.append(label(version(offer),'small muted'))
-            row = box(spacing=8); card.append(row)
-            row.append(label(status,'small muted',True))
-            activity_icon = '0fd85.svg' if busy else '2f197.svg' if same else 'f407f.svg'
-            item = button('',lambda o=offer,installed=same:self.open(o) if installed else self.confirm(o),tone='plain')
+            art.set_size_request(122,122)
+            art.set_halign(Gtk.Align.CENTER); art.set_valign(Gtk.Align.CENTER)
+            hero.set_child(box())
+            if current:
+                open_button=button('',lambda o=current:self.open(o),tone='plain')
+                open_button.set_child(art)
+                open_button.set_halign(Gtk.Align.CENTER); open_button.set_valign(Gtk.Align.CENTER)
+                accessible(open_button,'Open '+current['name'])
+                open_button.set_tooltip_text('Open '+current['name'])
+                hero.add_overlay(open_button)
+            else:
+                hero.add_overlay(art)
+            badge=label(status,'app-release-status')
+            if same or current: badge.add_css_class('available')
+            if status.startswith('Installation failed'): badge.add_css_class('failed')
+            badge.set_halign(Gtk.Align.END); badge.set_valign(Gtk.Align.START)
+            badge.set_margin_top(8); badge.set_margin_end(8)
+            hero.add_overlay(badge)
+            if same:
+                activity_icon='2f197.svg' if offer['digest'] in self.recent_installs else '7b823.svg'
+            else:
+                activity_icon='0fd85.svg' if busy else 'f407f.svg'
+            def control(o=offer,waiting=busy,is_current=same):
+                if waiting: self.stop_install(o)
+                elif is_current: self.open(o)
+                else: self.confirm(o)
+            item=button('',control,tone='plain',width=24,height=24)
             item.set_child(illustration(activity_icon,24))
-            accessible(item,'Open application' if same else 'Install release')
-            item.set_sensitive(not busy and (same or offer.get('connected',False)))
-            row.append(item); self.cards.append(card)
+            item.set_valign(Gtk.Align.CENTER)
+            accessible(item,'Stop installation' if busy else 'Open application' if same else 'Install release')
+            item.set_tooltip_text('Stop installation' if busy else 'Open application' if same else 'Install release')
+            item.set_sensitive(same or busy or offer.get('connected',False))
+            details.append(item)
+            text=box(True,5)
+            text.set_hexpand(True); text.set_valign(Gtk.Align.CENTER)
+            name=label(offer['name'],'project-title')
+            name.set_ellipsize(Pango.EllipsizeMode.END)
+            text.append(name)
+            meta=box(spacing=8)
+            meta.append(label('GTK4 app','project-meta muted'))
+            meta.append(label(version(offer),'app-release-version'))
+            text.append(meta)
+            details.append(text); details.append(menu)
+            self.cards.append(card)

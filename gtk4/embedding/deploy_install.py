@@ -173,6 +173,7 @@ def install(offer, source, icon, authorise, cancelled=None):
         recover(root, desktop)
         previous = os.readlink(root/'current') if (root/'current').is_symlink() else ''
         if previous == digest:
+            authorise()
             if (not desktop.is_file() or not (root/'current/runtime/bin/standalone-launch').is_file()
                     or sha(read_limit(root/'current/App.gtk.json', 256000)) != sha(source)):
                 raise ValueError('The installed release could not be verified.')

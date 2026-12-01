@@ -56,7 +56,7 @@ class Chooser:
         if not path or not os.path.isabs(path):
             raise ValueError('A local file is required.')
         path = Path(path)
-        flags = os.O_PATH | os.O_NOFOLLOW | os.O_CLOEXEC
+        flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
         fd = os.open(path.parent if save else path, flags | (os.O_DIRECTORY if save else 0))
         try:
             fds = Gio.UnixFDList.new()

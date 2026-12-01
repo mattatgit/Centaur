@@ -34,7 +34,7 @@ void Session::deployCommand(QJsonObject state, const QJsonObject &command, const
         auto releases = state["releases"].toObject();
         auto offer = releases[hash].toObject();
         if (!offer["targets"].toArray().contains(member) ||
-            !QStringList{"deferred","installing","installed","failed","uninstalled"}.contains(outcome)) {
+            !QStringList{"deferred","installing","installed","failed","uninstalled","cancelled"}.contains(outcome)) {
             fail("This installation report does not match an offer to this computer."); return;
         }
         auto outcomes = offer["outcomes"].toObject();
@@ -87,7 +87,7 @@ void Session::deployCommand(QJsonObject state, const QJsonObject &command, const
         const auto checkpoint = checkpoints.first().toObject()["checkpoint"].toString();
         auto settings = state["deploySettings"].toObject();
         if (command.contains("icon")) settings["icon"] = icon;
-        settings["name"] = name; settings["instructions"] = instructions; settings["targets"] = targets;
+        settings["origin"] = member; settings["name"] = name; settings["instructions"] = instructions; settings["targets"] = targets;
         const auto releases = state["releases"].toObject();
         int nextVersion = 1;
         for (const auto &offer : releases) nextVersion = qMax(nextVersion,offer.toObject()["version"].toInt()+1);

@@ -29,7 +29,7 @@ def decision(root, offer):
 
 
 def decide(root, offer, choice):
-    if choice not in ('deferred','install','installed','failed','uninstalled'):
+    if choice not in ('deferred','cancelled','install','installed','failed','uninstalled'):
         raise ValueError('Invalid installation decision.')
     atomic_file(decision_file(root, offer), encode(dict(choice=choice, digest=offer['digest'],
                                                        project=offer['project'], member=offer['member'])))
