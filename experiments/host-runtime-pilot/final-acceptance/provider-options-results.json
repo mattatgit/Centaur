@@ -1,0 +1,283 @@
+{
+  "date": "2026-12-01",
+  "checkpoint": "b6c59119cdbc0df85296b6bee963a8cc3d829315",
+  "omp": "19.3.0",
+  "endpoint": "loopback-only synthetic Responses stream",
+  "accountUse": "none",
+  "platforms": {
+    "aarch64-linux": {
+      "installedExecutableSHA256": "31f3fe2678e5f6e81d34ff54363de24b1a8965906c3a6980ed64f40780d67253",
+      "settingsListsStandardOpenAI": true,
+      "targetListedOffline": true,
+      "settingsSelectedModel": "openai/gpt-6.1-sol",
+      "cases": {
+        "apiKeyHTTP": {
+          "allRequests": 8,
+          "imageRequests": 1,
+          "allUsedFixtureBearer": true,
+          "userRequest": {
+            "bodyKeys": [
+              "include",
+              "input",
+              "instructions",
+              "max_output_tokens",
+              "model",
+              "prompt_cache_key",
+              "reasoning",
+              "store",
+              "stream",
+              "stream_options",
+              "tools"
+            ],
+            "endpointPath": "/v1/responses",
+            "expectedBearer": true,
+            "imageInput": true,
+            "inputIsArray": true,
+            "model": "centaur-fixture-probe",
+            "store": false,
+            "stream": true,
+            "toolsDeclared": false
+          },
+          "processExit": 0,
+          "assistantStopReasons": [
+            "stop"
+          ],
+          "decodedFixtureJSON": true
+        },
+        "statelessHTTP": {
+          "allRequests": 1,
+          "imageRequests": 1,
+          "allUsedFixtureBearer": true,
+          "userRequest": {
+            "bodyKeys": [
+              "include",
+              "input",
+              "instructions",
+              "model",
+              "prompt_cache_key",
+              "reasoning",
+              "store",
+              "stream",
+              "stream_options",
+              "tools"
+            ],
+            "endpointPath": "/v1/responses",
+            "expectedBearer": true,
+            "imageInput": true,
+            "inputIsArray": true,
+            "model": "centaur-fixture-probe",
+            "store": false,
+            "stream": true,
+            "toolsDeclared": false
+          },
+          "processExit": 0,
+          "assistantStopReasons": [
+            "stop"
+          ],
+          "decodedFixtureJSON": true
+        },
+        "catalogModel": {
+          "allRequests": 1,
+          "imageRequests": 1,
+          "allUsedFixtureBearer": true,
+          "userRequest": {
+            "bodyKeys": [
+              "include",
+              "input",
+              "instructions",
+              "model",
+              "prompt_cache_key",
+              "reasoning",
+              "store",
+              "stream",
+              "stream_options",
+              "tools"
+            ],
+            "endpointPath": "/v1/responses",
+            "expectedBearer": true,
+            "imageInput": true,
+            "inputIsArray": true,
+            "model": "gpt-6.1-sol",
+            "store": false,
+            "stream": true,
+            "toolsDeclared": false
+          },
+          "processExit": 0,
+          "assistantStopReasons": [
+            "stop"
+          ],
+          "decodedFixtureJSON": true
+        },
+        "incomplete": {
+          "allRequests": 1,
+          "imageRequests": 1,
+          "allUsedFixtureBearer": true,
+          "userRequest": {
+            "bodyKeys": [
+              "include",
+              "input",
+              "instructions",
+              "model",
+              "prompt_cache_key",
+              "reasoning",
+              "store",
+              "stream",
+              "stream_options",
+              "tools"
+            ],
+            "endpointPath": "/v1/responses",
+            "expectedBearer": true,
+            "imageInput": true,
+            "inputIsArray": true,
+            "model": "centaur-fixture-probe",
+            "store": false,
+            "stream": true,
+            "toolsDeclared": false
+          },
+          "processExit": 0,
+          "assistantStopReasons": [
+            "length"
+          ],
+          "decodedFixtureJSON": true
+        }
+      }
+    },
+    "x86_64-linux": {
+      "installedExecutableSHA256": "ff66b9bfaf91efedadf6ad8c51b2c429cbebbbbba3d857df7de9dd467c714713",
+      "settingsListsStandardOpenAI": true,
+      "targetListedOffline": true,
+      "settingsSelectedModel": "openai/gpt-6.1-sol",
+      "cases": {
+        "apiKeyHTTP": {
+          "allRequests": 8,
+          "imageRequests": 1,
+          "allUsedFixtureBearer": true,
+          "userRequest": {
+            "bodyKeys": [
+              "include",
+              "input",
+              "instructions",
+              "max_output_tokens",
+              "model",
+              "prompt_cache_key",
+              "reasoning",
+              "store",
+              "stream",
+              "stream_options",
+              "tools"
+            ],
+            "endpointPath": "/v1/responses",
+            "expectedBearer": true,
+            "imageInput": true,
+            "inputIsArray": true,
+            "model": "centaur-fixture-probe",
+            "store": false,
+            "stream": true,
+            "toolsDeclared": false
+          },
+          "processExit": 0,
+          "assistantStopReasons": [
+            "stop"
+          ],
+          "decodedFixtureJSON": true
+        },
+        "statelessHTTP": {
+          "allRequests": 1,
+          "imageRequests": 1,
+          "allUsedFixtureBearer": true,
+          "userRequest": {
+            "bodyKeys": [
+              "include",
+              "input",
+              "instructions",
+              "model",
+              "prompt_cache_key",
+              "reasoning",
+              "store",
+              "stream",
+              "stream_options",
+              "tools"
+            ],
+            "endpointPath": "/v1/responses",
+            "expectedBearer": true,
+            "imageInput": true,
+            "inputIsArray": true,
+            "model": "centaur-fixture-probe",
+            "store": false,
+            "stream": true,
+            "toolsDeclared": false
+          },
+          "processExit": 0,
+          "assistantStopReasons": [
+            "stop"
+          ],
+          "decodedFixtureJSON": true
+        },
+        "catalogModel": {
+          "allRequests": 1,
+          "imageRequests": 1,
+          "allUsedFixtureBearer": true,
+          "userRequest": {
+            "bodyKeys": [
+              "include",
+              "input",
+              "instructions",
+              "model",
+              "prompt_cache_key",
+              "reasoning",
+              "store",
+              "stream",
+              "stream_options",
+              "tools"
+            ],
+            "endpointPath": "/v1/responses",
+            "expectedBearer": true,
+            "imageInput": true,
+            "inputIsArray": true,
+            "model": "gpt-6.1-sol",
+            "store": false,
+            "stream": true,
+            "toolsDeclared": false
+          },
+          "processExit": 0,
+          "assistantStopReasons": [
+            "stop"
+          ],
+          "decodedFixtureJSON": true
+        },
+        "incomplete": {
+          "allRequests": 1,
+          "imageRequests": 1,
+          "allUsedFixtureBearer": true,
+          "userRequest": {
+            "bodyKeys": [
+              "include",
+              "input",
+              "instructions",
+              "model",
+              "prompt_cache_key",
+              "reasoning",
+              "store",
+              "stream",
+              "stream_options",
+              "tools"
+            ],
+            "endpointPath": "/v1/responses",
+            "expectedBearer": true,
+            "imageInput": true,
+            "inputIsArray": true,
+            "model": "centaur-fixture-probe",
+            "store": false,
+            "stream": true,
+            "toolsDeclared": false
+          },
+          "processExit": 0,
+          "assistantStopReasons": [
+            "length"
+          ],
+          "decodedFixtureJSON": true
+        }
+      }
+    }
+  }
+}
