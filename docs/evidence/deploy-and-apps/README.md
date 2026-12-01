@@ -1,5 +1,7 @@
 # Deploy and Apps engineering acceptance
 
+The [desktop review candidate](desktop-review/README.md) addresses the owner's follow-up on Host approval, Deploy and Apps visuals, native GNOME windows and Markdown handling.
+
 The [Guest target selection correction](guest-targets.md) follows the owner's Step 2 report on `bd2bad6`. It includes the corrected candidate and the native Guest modal on both builds.
 
 The product implementation at `6adaf31f27183552bb3f2e1f751da530e0f539e6` follows the accepted Phase A revision `f6b797c`. The owner candidate is `0.4.0-preview+bd2bad6`, source `bd2bad6a909d36a0a0643994d34b433ca89a929c`. The only intervening change lets a timed-out clipboard read retry within the integration test’s existing deadline. Owner acceptance covers the physical x86-64 Framework and the ARM64 NixOS VM on the Mac. A separate physical ARM64 NixOS computer is unavailable. Final release authority remains with Architecture.
