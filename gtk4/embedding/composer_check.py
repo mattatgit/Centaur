@@ -41,7 +41,10 @@ def clipboard(driver,kind,value):
             # click. The check still requires the exact bytes from wl-paste.
             rect=driver.rect(fixture)
             driver.click(fixture,rect['width']//2,rect['height']//2)
-            result=subprocess.run(['wl-paste','--no-newline','--type',mime],capture_output=True,timeout=3)
+            try:
+                result=subprocess.run(['wl-paste','--no-newline','--type',mime],capture_output=True,timeout=3)
+            except subprocess.TimeoutExpired:
+                return False
             return result.returncode==0 and result.stdout==data
         until(owns_selection,'The external window did not copy the requested bytes')
         yield helper
