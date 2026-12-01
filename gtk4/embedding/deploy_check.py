@@ -127,6 +127,21 @@ def main():
             assert installed(project)['digest']==offer['digest']
             guest.send('deployOutcome',projectId=project,digest=offer['digest'],outcome='installed')
             host.wait(lambda s:s['apps'][offer['digest']]['outcomes'].get(participant)=='installed','receipt')
+            if args.editor:
+                # Model an invalid saved checkpoint in this disposable project only.
+                def checkpoint(data, message):
+                    path.write_bytes(data)
+                    subprocess.run(['git','-C',path.parent,'-c','user.name=Test','-c','user.email=test@invalid',
+                                    'commit','-qm',message,'--','App.gtk.json'],check=True)
+                checkpoint(b'{}','Invalid saved application for packaging check')
+                rejected=str(uuid.uuid4())
+                host.send('deploy',job=rejected,projectId=project,name='Private Editor',
+                          baseRevision=host.snapshot['project']['revision'],targets=[participant])
+                host.wait(lambda s:s.get('project',{}).get('deployJob',{}).get('phase')=='failed','native validation failure')
+                failure=host.snapshot['project']['deployJob']
+                assert failure['id']==rejected and 'validation' in failure['error'] and len(host.snapshot['apps'])==1
+                assert installed(project)['digest']==offer['digest']
+                checkpoint(raw,'Restore the valid disposable editor')
             # A normal Build request commits the edit. The installed generation must stay byte-identical.
             bundle=json.loads(raw)
             bundle['width']+=20
@@ -140,6 +155,9 @@ def main():
             assert (installation/'current/App.gtk.json').read_bytes()==raw
             docs=data_dir()/'centaur-app-data'/app_id(project)/'Documents'
             docs.mkdir(parents=True,exist_ok=True)
+            prefs=docs.parent/'.config'/'editor-preferences.json'
+            prefs.parent.mkdir(exist_ok=True)
+            prefs.write_text('{"wrap":true}')
             (docs/'test.md').write_text('Saved Markdown')
             job2=str(uuid.uuid4())
             guest.close()
@@ -166,6 +184,7 @@ def main():
             assert not installed(project) and (docs/'test.md').read_text()=='Saved Markdown'
             install(new,changed,art,lambda:membership(guest.root,new))
             assert installed(project)['digest']==new['digest']
+            assert prefs.read_text()=='{"wrap":true}'
             offer=new
             if args.rotate_publisher:
                 old_member=participant
@@ -247,12 +266,18 @@ def check_interface(evidence=None):
         sys.excepthook=record
         if evidence: evidence.mkdir(parents=True,exist_ok=True)
         def capture(name):
-            if evidence:
-                widget=app.root_overlay
-                shot=Gtk.Snapshot.new()
-                Gtk.WidgetPaintable.new(widget).snapshot(shot,widget.get_width(),widget.get_height())
-                node=shot.to_node()
-                assert node and app.window.get_renderer().render_texture(node,None).save_to_png(str(evidence/(name+'.png')))
+            if not evidence:
+                return True
+            widget=app.root_overlay
+            if not widget.get_mapped() or min(widget.get_width(),widget.get_height()) <= 0:
+                return False
+            shot=Gtk.Snapshot.new()
+            Gtk.WidgetPaintable.new(widget).snapshot(shot,widget.get_width(),widget.get_height())
+            node=shot.to_node()
+            if node is None:
+                return False
+            assert app.window.get_renderer().render_texture(node,None).save_to_png(str(evidence/(name+'.png')))
+            return True
         def start():
             app.navigate('apps')
             assert app.deployment.empty.get_visible()
@@ -266,7 +291,7 @@ def check_interface(evidence=None):
             GLib.timeout_add(500,submit)
             return False
         def submit():
-            capture('deploy-form')
+            if not capture('deploy-form'): return True
             assert app.targets['deploy-name'].get_text()=='Release Preview'
             assert app.targets['deploy-submit'].get_sensitive()
             app.targets['deploy-submit'].emit('clicked')
@@ -280,13 +305,13 @@ def check_interface(evidence=None):
             GLib.timeout_add(400,defer)
             return False
         def defer():
-            capture('install-consent')
+            if not capture('install-consent'): return True
             app.targets['app-not-now'].emit('clicked')
             app.navigate('apps')
             GLib.timeout_add(400,finish)
             return False
         def finish():
-            capture('apps-available')
+            if not capture('apps-available'): return True
             assert not app.deployment.empty.get_visible()
             assert any(row.has_css_class('deploy-card') for _,row,_,_,_ in app.message_widgets.values())
             assert len(app.deployment.cards.cards)==1
