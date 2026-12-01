@@ -287,3 +287,16 @@ popover.import-branch-menu > contents { min-width: 344px; padding: 8px; border: 
 .composer-send { background: #ebebeb; }
 .composer-send:hover, .composer-send:active { background: #d9d9d9; }
 .composer-send:disabled { background: transparent; }
+
+.chat-card.deploy-card { background: #f1faf8; border-radius: 12px; }
+.deploy-indicator { min-width: 8px; min-height: 8px; border-radius: 50%; }
+.deploy-indicator.working { background: #fd9643; animation: deploy-pulse 2.4s ease-in-out infinite; }
+.deploy-indicator.available { background: #17b239; }
+.deploy-indicator.failed { background: #ff6157; }
+@keyframes deploy-pulse { from { opacity: 1; } 50% { opacity: .35; } to { opacity: 1; } }
+.deploy-version, .deploy-notes { padding: 8px 12px; background: #f6f6f6; border-radius: 8px; }
+.deploy-local { background: #ffefee; padding: 4px 8px; border-radius: 8px; }
+.app-release-card { border-radius: 12px; background: white; padding: 16px; border: 1px solid #ebebeb; }
+@media (prefers-reduced-motion: reduced) {
+  .deploy-indicator.working { animation: none; }
+}

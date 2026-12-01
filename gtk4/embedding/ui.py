@@ -157,7 +157,7 @@ def button(text, callback, icon=None, css=None, *, tone='soft', width=None, heig
     row = box(spacing=8); row.set_halign(Gtk.Align.CENTER); row.set_valign(Gtk.Align.CENTER)
     widget.centaur_label = label(text, 'button-label')
     if icon:
-        image = OriginalSvg(icon, icon_size) if icon.startswith('v2/') else Svg(icon, icon_size)
+        image = OriginalSvg(icon, icon_size) if icon.startswith(('v2/','deploy/')) else Svg(icon, icon_size)
         row.append(image); widget.centaur_image = image; widget.centaur_icon = icon
         widget.connect('state-flags-changed', lambda b, previous: image.queue_draw())
     if text: row.append(widget.centaur_label)

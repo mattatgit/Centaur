@@ -53,6 +53,8 @@ private:
     void endActivity(const QString &id);
     void settleActivity(const QString &id);
     QByteArray appDigest(const QString &id) const;
+    void deployCommand(QJsonObject state, const QJsonObject &command, const QString &member, QIODevice *sender);
+    QHash<QString, QProcess *> m_deployments;
     bool importCommand(const QJsonObject &command, QIODevice *sender);
     bool correctImportBranch(const QString &id, QJsonObject &state, const QString &text, const QString &author);
     void importJob(const QString &id, const QString &mode, QJsonObject payload = {});

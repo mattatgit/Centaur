@@ -1,3 +1,4 @@
+#include <QSysInfo>
 #include "collaboration.h"
 #include "attachments.h"
 #include "activitytiming.h"
@@ -178,7 +179,11 @@ bool CollaborationHost::certificate(QString *error) {
     if (!QDir().mkpath(folder)) return false;
     QFile::setPermissions(folder, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
     const auto cert = folder + "/certificate.pem", key = folder + "/key.pem";
-    if (!QFileInfo::exists(cert) || !QFileInfo::exists(key)) {
+    if (QFileInfo::exists(cert) != QFileInfo::exists(key)) {
+        if (error) *error = "The Host identity is incomplete. Restore the existing identity before sharing or deploying.";
+        return false;
+    }
+    if (!QFileInfo::exists(cert)) {
         QProcess openssl;
         openssl.start("openssl", {"req", "-x509", "-newkey", "rsa:2048", "-nodes", "-sha256", "-days", "3650",
             "-subj", "/CN=Centaur local project host", "-keyout", key, "-out", cert});
@@ -266,7 +271,7 @@ QJsonObject CollaborationHost::sharing(const QString &id) const {
     const auto share = m_shares[id].toObject();
     QJsonArray names;
     QJsonArray participants;
-    if (!share.isEmpty()) participants.append(QJsonObject{{"id", "host"}, {"name", share["owner"]}, {"displayName", share["displayOwner"].toString(share["owner"].toString())},
+    if (!share.isEmpty()) participants.append(QJsonObject{{"id", "host"}, {"system", QSysInfo::currentCpuArchitecture()+"-"+QSysInfo::kernelType()}, {"name", share["owner"]}, {"displayName", share["displayOwner"].toString(share["owner"].toString())},
         {"color", hostColour}, {"avatar", m_avatar}});
     for (const auto &value : share["members"].toObject()) {
         auto member = value.toObject();
@@ -503,11 +508,29 @@ void CollaborationHost::receive(QSslSocket *socket, QJsonObject data) {
                 emit membershipChanged();
             }
         }
+        const auto architecture = data["system"].toString();
+        if ((architecture == "aarch64-linux" || architecture == "x86_64-linux") && member["system"] != architecture) {
+            member["system"] = architecture; members[hash] = member; share["members"] = members;
+            m_shares[id] = share; save(nullptr);
+        }
         peer.project = id; peer.member = member["id"].toString(); peer.name = member["name"].toString();
         peer.credential = hash; peer.avatars = data["avatars"] == 1; peer.attachments = data["attachments"] == 1; m_peers[socket] = peer;
         write(socket, {{"type", "welcome"}, {"version", 1}, {"memberId", peer.member}, {"name", peer.name}, {"profileNames", 1}, {"avatars", 1}});
         emit membershipChanged();
         sendSnapshot(socket);
+        return;
+    }
+    if (data["type"] == "getRelease") {
+        const auto hash = data["digest"].toString();
+        const auto offer = m_workspace.load(peer.project)["releases"].toObject().value(hash).toObject();
+        const auto members = m_shares[peer.project].toObject()["members"].toObject();
+        if (!members.contains(peer.credential) || !offer["targets"].toArray().contains(peer.member)
+            || !QRegularExpression("^[a-f0-9]{64}$").match(hash).hasMatch()) return;
+        QFile file(m_workspace.projectPath(peer.project)+"/.centaur/releases/"+hash+".json");
+        if (!file.open(QIODevice::ReadOnly) || file.size()>1024*1024) {
+            write(socket, {{"type","error"},{"message","The release could not be transferred. Retry in Apps."}}); return;
+        }
+        write(socket, {{"type","release"},{"digest",hash},{"bytes",QString::fromLatin1(file.readAll().toBase64())}});
         return;
     }
     if (data["type"] == "getAttachment") {
@@ -565,7 +588,7 @@ void CollaborationHost::receive(QSslSocket *socket, QJsonObject data) {
     if (sequence <= 0 || sequence > last + 1) { reject("The connection needs to synchronise again."); return; }
     if (sequence <= last) { sendSnapshot(socket); write(socket, {{"type", "ack"}, {"sequence", double(sequence)}}); return; }
     const auto type = data["type"].toString();
-    const QSet<QString> allowed{"message", "annotation", "undo", "accept", "rejectProposal", "cancel"};
+    const QSet<QString> allowed{"message", "annotation", "undo", "accept", "rejectProposal", "cancel", "deploy", "stopDeploy", "deployOutcome"};
     if (!allowed.contains(type) || data["projectId"].toString() != peer.project) {
         write(socket, {{"type", "error"}, {"message", "Only the owner can manage this project or its invitations."}});
         acknowledge(socket, sequence); return;
@@ -626,6 +649,23 @@ void CollaborationHost::sendSnapshot(QSslSocket *socket) {
     const auto source = m_workspace.source(peer.project);
     // Authenticated members receive display names for this project only.
     state["sharing"] = sharing(peer.project);
+    auto releases = state["releases"].toObject();
+    int nextVersion = 1;
+    for (const auto &release : releases) nextVersion = qMax(nextVersion,release.toObject()["version"].toInt()+1);
+    state["deployNextVersion"] = nextVersion;
+    QJsonObject latest;
+    for (const auto &hash : releases.keys()) {
+        auto release=releases.value(hash).toObject();
+        if (!release["targets"].toArray().contains(peer.member)) { releases.remove(hash); continue; }
+        if (release["version"].toInt()>latest["version"].toInt()) latest=release;
+        release.remove("iconPreview");
+        releases[hash]=release;
+    }
+    if (!latest.isEmpty()) releases[latest["digest"].toString()]=latest;
+    state["releases"] = releases;
+    auto settings = state["deploySettings"].toObject();
+    settings.remove("icon");
+    state["deploySettings"] = settings;
     if (peer.avatars) {
         QSet<QString> sent;
         for (const auto &value : state["sharing"].toObject()["participants"].toArray()) {
@@ -734,7 +774,7 @@ SharedProject::SharedProject(QString root, QJsonObject connection, QObject *pare
             const auto candidate = secret();
             if (privateFile(file, {{"token", candidate}})) profileToken = candidate;
         }
-        write(&m_socket, {{"type", "hello"}, {"version", 1}, {"appFormats", qEnvironmentVariable("CENTAUR_GTK_CLIENT") == "1" ? QJsonArray{"qml", "gtk4-v1"} : QJsonArray{"qml"}}, {"project", id()}, {"memberToken", m_connection["memberToken"]}, {"invite", m_connection["invite"]}, {"name", author()}, {"displayName", m_editLock->isLocked() ? author() : QString()}, {"leave", leaving()}, {"avatars", 1}, {"attachments", 1}, {"profileToken", profileToken}});
+        write(&m_socket, {{"type", "hello"}, {"system", QSysInfo::currentCpuArchitecture()+"-"+QSysInfo::kernelType()}, {"version", 1}, {"appFormats", qEnvironmentVariable("CENTAUR_GTK_CLIENT") == "1" ? QJsonArray{"qml", "gtk4-v1"} : QJsonArray{"qml"}}, {"project", id()}, {"memberToken", m_connection["memberToken"]}, {"invite", m_connection["invite"]}, {"name", author()}, {"displayName", m_editLock->isLocked() ? author() : QString()}, {"leave", leaving()}, {"avatars", 1}, {"attachments", 1}, {"profileToken", profileToken}});
     });
     connect(&m_socket, &QSslSocket::readyRead, this, &SharedProject::read);
     connect(&m_socket, &QSslSocket::disconnected, this, [this] {
@@ -859,6 +899,9 @@ void SharedProject::receive(const QJsonObject &data) {
         if (!m_connection.contains("displayName")) m_connection["displayName"] = author();
         m_connection["name"] = data["name"]; m_connection["memberId"] = data["memberId"]; m_connection.remove("invite");
         if (!save()) { m_terminal = true; emit error("Could not save your project membership."); m_socket.abort(); return; }
+        if (m_editLock->isLocked() && !Workspace::writeFile(path()+"/publisher.pem", m_socket.peerCertificate().toPem())) {
+            emit error("Could not retain the project publisher identity."); m_socket.abort(); return;
+        }
         // Only record IDs received from this project's certificate-pinned host.
         const auto file = path() + "/profile-" + m_connection["pin"].toString() + ".json";
         auto profile = readObject(file);
@@ -875,6 +918,18 @@ void SharedProject::receive(const QJsonObject &data) {
         m_avatarProtocol = data["avatars"] == 1;
         if (m_nameProtocol && m_editLock->isLocked()) write(&m_socket, {{"type","profileName"},{"displayName",author()}});
         refreshAvatar();
+        emit changed();
+    } else if (type == "release") {
+        const auto hash = data["digest"].toString();
+        const auto offer = state()["releases"].toObject().value(hash).toObject();
+        if (!writable() || !offer["targets"].toArray().contains(participantId())
+            || !QRegularExpression("^[a-f0-9]{64}$").match(hash).hasMatch()) return;
+        const auto bytes = QByteArray::fromBase64(data["bytes"].toString().toLatin1(), QByteArray::AbortOnBase64DecodingErrors);
+        const auto directory = path()+"/.centaur/releases";
+        if (bytes.size()>1024*1024 || digest(bytes)!=hash || !QDir().mkpath(directory)
+            || !Workspace::writeFile(directory+"/"+hash+".json",bytes)) {
+            emit error("Could not verify or save the release. Retry in Apps."); return;
+        }
         emit changed();
     } else if (type=="attachment") {
         if (m_terminal || leaving() || m_attachmentRequest.isEmpty() || data["hash"]!=m_attachmentRequest["hash"]) return;
@@ -1046,6 +1101,9 @@ void SharedProject::finish(const QString &reason) {
 }
 bool SharedProject::send(QJsonObject command) {
     if (!writable()) { emit error("Use the connected editing window to send. Your draft stays here."); return false; }
+    if (command["type"] == "getRelease") {
+        write(&m_socket, {{"type","getRelease"},{"digest",command["digest"]}}); return true;
+    }
     if (m_outbox.size() >= 100) { emit error("Wait for your pending actions to synchronise."); return false; }
     if (command["type"] == "message" && !command["image"].toString().isEmpty()) {
         QFile image(command["image"].toString());

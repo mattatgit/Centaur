@@ -481,3 +481,32 @@ QString Controller::capturePath() const {
 void Controller::revealProject() {
     if (!m_projectId.isEmpty()) QDesktopServices::openUrl(QUrl::fromLocalFile(projectPath()));
 }
+
+bool Controller::deploymentAction(const QString &id, const QJsonObject &command) {
+    if (!m_states.contains(id) || m_states[id]["appFormat"] != "gtk4-v1") return false;
+    return route(id,command);
+}
+QJsonObject Controller::applicationOffers() const {
+    QJsonObject result;
+    for (auto it = m_states.begin(); it != m_states.end(); ++it) {
+        const auto state = it.value();
+        const auto remote = m_shared.value(it.key(), nullptr);
+        if (remote && (remote->leaving() || remote->ended() || remote->removed())) continue;
+        const auto member = remote ? remote->participantId() : QString("host");
+        QJsonObject newest;
+        for (const auto &value : state["releases"].toObject()) {
+            const auto release = value.toObject();
+            if (!release["targets"].toArray().contains(member)) continue;
+            if (release["version"].toInt() <= newest["version"].toInt()) continue;
+            newest=release;
+        }
+        if (!newest.isEmpty()) {
+            auto entry = newest;
+            entry["remote"] = remote != nullptr;
+            entry["member"] = member;
+            entry["connected"] = !remote || remote->writable();
+            result[newest["digest"].toString()] = entry;
+        }
+    }
+    return result;
+}

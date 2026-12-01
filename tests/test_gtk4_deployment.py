@@ -1,0 +1,97 @@
+import base64
+import errno
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+import uuid
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'gtk4/embedding'))
+import deploy_install as device
+import deploy_release as releases
+
+PNG = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=')
+
+
+class DeploymentTests(unittest.TestCase):
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root=Path(self.temp.name).resolve()
+        self.project,self.member=str(uuid.uuid4()),str(uuid.uuid4())
+        self.runtime=self.root/'runtime-1'
+        launcher=self.runtime/'bin/standalone-launch'
+        launcher.parent.mkdir(parents=True)
+        launcher.touch()
+        env=patch.dict(os.environ,XDG_DATA_HOME=str(self.root/'data'))
+        env.start(); self.addCleanup(env.stop)
+        self.offer=dict(project=self.project,digest='a'*64,version=1,name='Sketch',publisher='c'*64)
+
+    @unittest.skipUnless(shutil.which('openssl'),'OpenSSL is required for signature verification')
+    def test_release_is_bound_to_project_member_revision_and_independent_publisher_trust(self):
+        try: from PIL import Image
+        except ImportError: self.skipTest('The packaged Python supplies Pillow')
+        manifest=self.root/'manifest'
+        manifest.write_text(json.dumps(dict(openssl=shutil.which('openssl'))))
+        def pair(prefix):
+            cert=self.root/(prefix+'.pem')
+            key=self.root/(prefix+'.key')
+            subprocess.run(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-days','1',
+                            '-subj','/CN=Disposable','-keyout',str(key),'-out',str(cert)],check=True,capture_output=True)
+            return cert,key
+        cert,key=pair('host')
+        foreign,_=pair('other')
+        record=releases.metadata(self.project,1,'a'*40,'Sketch',[self.member],releases.cert_pin(cert))
+        with patch.object(releases,'MANIFEST',manifest):
+            offer,artifact=releases.sign_release(record,b'{}',PNG,key)
+            self.assertEqual(releases.verify_release(artifact,offer,self.project,self.member,cert),(b'{}',PNG))
+            for data,claim,project,who,publisher in (
+                    (artifact+b' ',offer,self.project,self.member,cert),
+                    (artifact,dict(offer,version=2),self.project,self.member,cert),
+                    (artifact,offer,str(uuid.uuid4()),self.member,cert),
+                    (artifact,offer,self.project,'host',cert),
+                    (artifact,offer,self.project,self.member,foreign)):
+                with self.assertRaises(ValueError):
+                    releases.verify_release(data,claim,project,who,publisher)
+            envelope=json.loads(artifact)
+            envelope['content']['source']=base64.b64encode(b'changed').decode()
+            raw=releases.encode(envelope)
+            with self.assertRaises(subprocess.CalledProcessError):
+                releases.verify_release(raw,dict(offer,digest=releases.sha(raw)),self.project,self.member,cert)
+
+    def test_interruption_disk_error_and_cross_runtime_rollback(self):
+        doc=device.data_dir()/'centaur-app-data'/releases.app_id(self.project)/'Documents'/'sample.md'
+        doc.parent.mkdir(parents=True); doc.write_text('saved text')
+        cfg=dict(runtime=str(self.runtime))
+        with patch.object(device,'runtime_config',return_value=cfg), patch.object(device,'pin_runtime'), patch.object(device,'validate'):
+            device.install(self.offer,b'one',PNG,lambda:None)
+            old=dict(self.offer)
+            new=dict(self.offer,version=2,digest='b'*64,name='Renamed')
+            root=device.data_dir()/'centaur-apps'/releases.app_id(self.project)
+            desktop=next((device.data_dir()/'applications').glob('*.desktop'))
+            old_desktop=desktop.read_bytes()
+            runtime2=self.root/'runtime-2'
+            shutil.copytree(self.runtime,runtime2)
+            cfg['runtime']=str(runtime2)
+            def full(): raise OSError(errno.ENOSPC,'disk full')
+            with self.assertRaises(OSError): device.install(new,b'two',PNG,full)
+            self.assertEqual(device.installed(self.project),old)
+            device.install(new,b'two',PNG,lambda:None)
+            device.install(new,b'two',PNG,lambda:None)
+            releases.atomic_file(root/'activating',old['digest'].encode())
+            self.assertEqual(device.installed(self.project),old)
+            with device.lock(root): device.recover(root,desktop)
+            self.assertEqual((root/'current/runtime').resolve(),self.runtime)
+            self.assertEqual(desktop.read_bytes(),old_desktop)
+            with self.assertRaises(InterruptedError): device.install(new,b'two',PNG,lambda:None,lambda:True)
+            self.assertEqual(device.installed(self.project),old)
+            device.uninstall(self.project)
+            self.assertFalse(desktop.exists())
+            self.assertEqual(doc.read_text(),'saved text')
+            device.install(old,b'one',PNG,lambda:None)
+            self.assertEqual(doc.read_text(),'saved text')

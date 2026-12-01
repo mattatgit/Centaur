@@ -133,6 +133,7 @@
             meta.mainProgram = "centaur-landline-test";
           };
         } // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+          standalone-gtk-runtime = import ./packaging/standalone-runtime.nix { pkgs = gtk-nixpkgs.legacyPackages.${system}; };
           gtk4-preview = import ./packaging/gtk4-embedding-test.nix {
             pkgs = gtk-nixpkgs.legacyPackages.${system};
             buildId = self.shortRev or self.dirtyShortRev or "dev";

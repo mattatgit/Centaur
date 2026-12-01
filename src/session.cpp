@@ -339,7 +339,9 @@ Session::Session(const QString &root, QObject *parent, int agentDeadlineMs, int 
 }
 
 Session::~Session() {
-    for (auto *process : m_imports) {
+    auto workers = m_imports.values();
+    workers.append(m_deployments.values());
+    for (auto *process : workers) {
         disconnect(process,nullptr,this,nullptr); process->terminate();
         if (!process->waitForFinished(2000)) { process->kill(); process->waitForFinished(1000); }
     }
@@ -399,6 +401,13 @@ void Session::start(bool background) {
         for (const auto &project : m_workspace.projects()) {
             const auto id = project.toMap()["id"].toString();
             auto state = m_workspace.load(id);
+            auto job = state.value("deployJob").toObject();
+            if (job["active"].toBool()) {
+                job["active"] = false; job["phase"] = "interrupted";
+                job["error"] = "Deployment was interrupted. Retry to publish this revision.";
+                state["deployJob"] = job;
+                persist(id, state);
+            }
             auto imported = state.value("import").toObject();
             auto importLocal=state["importLocal"].toObject();
             if (!imported.isEmpty() && !importLocal.contains("sourceAvailable")) {
@@ -564,7 +573,7 @@ bool Session::persist(const QString &id, QJsonObject state) {
 }
 
 bool Session::updateBlocked() const {
-    if (!m_imports.isEmpty() || m_agent.busy() || !m_validatingProject.isEmpty() || m_validator.state() != QProcess::NotRunning
+    if (!m_deployments.isEmpty() || !m_imports.isEmpty() || m_agent.busy() || !m_validatingProject.isEmpty() || m_validator.state() != QProcess::NotRunning
         || (m_network && m_network->preparingInvitation())) return true;
     for (const auto &project : m_workspace.projects()) {
         const auto state = m_workspace.load(project.toMap()["id"].toString());
@@ -672,6 +681,10 @@ void Session::handle(const QJsonObject &command, QIODevice *sender) {
         auto acks = state["networkAcks"].toObject();
         acks[command["_memberId"].toString()] = command["sequence"]; state["networkAcks"] = acks;
     }
+    if (type == "deploy" || type == "stopDeploy" || type == "deployOutcome") {
+        deployCommand(state, command, qobject_cast<QSslSocket *>(sender) ? participant : "host", sender);
+        return;
+    }
     if (type == "invite" || type == "stopSharing") {
         QString error;
         if (type == "invite") {
@@ -716,6 +729,11 @@ void Session::handle(const QJsonObject &command, QIODevice *sender) {
         auto contributors = state["contributors"].toArray();
         if (!contributors.contains(author)) contributors.append(author);
         state["contributors"] = contributors;
+        static const QRegularExpression deployAddress("(?<![\\w@])@deploy(?![\\w-])",QRegularExpression::CaseInsensitiveOption);
+        if (state["appFormat"]=="gtk4-v1" && deployAddress.match(text).hasMatch()) {
+            if (persist(id,state)) publish(id);
+            return;
+        }
         if (correctImportBranch(id,state,text,author)) return;
         const auto imported = state.value("import").toObject();
         const bool importAnswer = !imported.isEmpty() && !imported["previewReady"].toBool()
@@ -723,7 +741,7 @@ void Session::handle(const QJsonObject &command, QIODevice *sender) {
                 || imported["status"] == "failed" || imported["status"] == "interrupted");
         const QRegularExpression mention("(?<![\\w@])@" + QRegularExpression::escape(state["agentName"].toString("centaur")) + "(?![\\w-])",
             QRegularExpression::CaseInsensitiveOption | QRegularExpression::UseUnicodePropertiesOption);
-        const bool addressed = importAnswer || mention.match(text).hasMatch();
+        const bool addressed = importAnswer || mention.match(text).hasMatch() || (state["appFormat"] == "gtk4-v1" && QRegularExpression("(?<![\\w@])@build(?![\\w-])", QRegularExpression::CaseInsensitiveOption).match(text).hasMatch());
         if (!addressed && sharing["participants"].toArray().size() >= 2) {
             const auto pointer = state["humanPointer"].toObject();
             if (pointer.isEmpty() || pointer["participant"] != participant) {

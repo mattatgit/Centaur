@@ -39,7 +39,7 @@ int main(int argc, char **argv) {
             projects.append(project);
         }
         output({{"type", "snapshot"}, {"projects", projects},
-            {"project", state}, {"author", controller.author()}, {"remote", controller.remoteProject()},
+            {"apps", controller.applicationOffers()}, {"project", state}, {"author", controller.author()}, {"remote", controller.remoteProject()},
             {"collaborationRole", controller.collaborationRole()}, {"endedShares", controller.endedShares()},
             {"participantId", controller.participantId()}, {"ownMemberships", controller.ownMemberships()}, {"drawingColor", controller.drawingColor()},
             {"connected", controller.canContribute()}, {"status", controller.connectionStatus()}, {"peerConnection",controller.peerConnection()},
@@ -104,6 +104,9 @@ int main(int argc, char **argv) {
                     activityTiming("bridgeDispatched",command["clientId"].toString());
                     output({{"type","sent"}, {"text",command["text"]}});
                 }
+            }
+            else if (type == "deploy" || type == "stopDeploy" || type == "deployOutcome" || type == "getRelease") {
+                if (!controller.deploymentAction(id,command)) output({{"type","error"},{"message","This deployment action is currently unavailable."}});
             }
             else if (type == "rename") controller.renameProject(id, command["name"].toString());
             else if (type == "delete") controller.deleteProject(id);
