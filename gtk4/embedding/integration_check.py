@@ -157,6 +157,16 @@ if cfg.get('fixtureProgressGate'):
     def message(state,window,text):
         click(state,window,'editor'); driver.type(text); driver.key('Return')
         until(lambda:any(m.get('text')==text for m in state()['project'].get('messages',[])), 'Chat submission failed')
+    def greeting_row(text):
+        snapshot=hs()
+        messages=snapshot['project'].get('messages',[])
+        if not messages or messages[-1].get('text')!=text: return None
+        row=snapshot.get('chatMessageAppearance',{}).get(messages[-1]['id'],{})
+        if not row.get('inConversation'): return None
+        parts=('avatar','name','time','body')
+        targets=snapshot['targets']
+        if all('chat-'+part in targets for part in parts):
+            return {part:{'bounds':targets['chat-'+part]} for part in parts}
     def proposal(bundle,conflict=None):
         reply_file.write_text(json.dumps({'kind':'proposal','message':'Update the native app','conflict':conflict,'gtk':bundle}))
     try:
@@ -299,6 +309,7 @@ if cfg.get('fixtureProgressGate'):
         resize_host(1200,860); driver.ipc(f'[con_id={hw}] move position 40 px 60 px')
         original_pid=hs()['childPid']
         message(hs,hw,'Hello from Matt')
+        host_greeting=until(lambda:greeting_row('Hello from Matt'),'Host greeting did not allocate')
         until(lambda:hs()['layout']['bodyFont']=='Inter 14px','Chat body did not use the redline Inter style')
         assert target(hs,'chat-avatar')[2:]==[32,32]
         assert hs()['layout']['statusFont']=='Inter Tight 12px'
@@ -342,7 +353,8 @@ if cfg.get('fixtureProgressGate'):
         until(lambda:gs()['page']=='workspace' and not gs()['motion']['workspaceRunning'],'Guest did not return to the composer')
         message(gs,gw,'Hello from Guest')
         until(lambda:any(m.get('text')=='Hello from Guest' and m.get('author')=='Guest' for m in hs()['project']['messages']),'Host did not receive attributed guest chat')
-        rows=until(lambda:hs().get('chatRows') if len(hs().get('chatRows',[]))==2 else None,'Chat rows did not allocate')
+        guest_greeting=until(lambda:greeting_row('Hello from Guest'),'Guest greeting did not allocate')
+        rows=[host_greeting,guest_greeting]
         assert rows[0]['avatar']['bounds'][2:]==[32,32]
         assert rows[0]['name']['bounds'][0]-rows[0]['avatar']['bounds'][0]==40
         assert rows[1]['avatar']['bounds'][1]-rows[0]['avatar']['bounds'][1]>=64+16,'V2 chat cards lost their gap'

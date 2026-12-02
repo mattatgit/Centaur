@@ -1,0 +1,13 @@
+{
+  "source": "46c270c084e3986fcea390b9cd62cf4f0668a433",
+  "transport": "native authenticated Iroh",
+  "host": "aarch64-linux",
+  "guestRuns": ["aarch64-linux", "x86_64-linux"],
+  "hostAgent": "deterministic OMP protocol fixture returning a natively validated app",
+  "localGuestRuntime": "missing",
+  "before": {"revision": 1, "sourceFile": false, "messages": 0},
+  "after": {"revisionOnBoth": 2, "hostRuns": 1, "guestRequestCopiesOnEach": 1, "hostReplyCopiesOnEach": 1, "sourceSha256OnEach": "a2987bcf0d95ae8cf686dbd8c23a6d6ba3325407fa1e1d26d80366d28b151023"},
+  "restart": {"hostProcessStopped": true, "guestDisconnected": true, "automaticReconnect": true, "postRestartMessageCopiesOnEach": 1, "finalHostRuns": 1},
+  "hostPackage": "/nix/store/ypzgq31na8h2wy806pbvmwsmq5ghps46-centaur-gtk4-preview-0.4.0-preview",
+  "x86GuestPackage": "/nix/store/vq0w1xcfb4ph7a4x5i09x9l65s54cd13-centaur-gtk4-preview-0.4.0-preview"
+}

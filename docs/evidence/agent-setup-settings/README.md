@@ -45,6 +45,8 @@ Keep the existing supported guides until the public runtime and its trust config
 
 Use disposable profiles on the ARM64 VM and Framework. Keep the VM as Host and the Framework as Guest. The following checks use an existing compatible OMP on the Host. A Guest can complete them without local OMP. The private cache is needed only for a separate managed-runtime installation test.
 
+Review the [ARM64 screenshots](followup/aarch64) and [x86-64 screenshots](followup/x86_64). The ARM64 Wayland captures also show the [empty project](followup/aarch64/empty-project-wayland.png) and [first completed app](followup/aarch64/first-app-wayland.png).
+
 1. With an unconfigured local profile, open Projects. Click the plain **Set up agent** button and dismiss it. Use **Join** from the empty state. On the Host, confirm that configuring a usable model restores the **Create** dropdown.
 2. In Settings, move the pointer from the action text to the other end of the same row and then outside the row. The rounded action background should follow row hover. Check **Open folder**, and check a disabled **Install** action if shown.
 3. Using an authorised disposable provider session, complete browser sign-in while the manual code dialog is open. It should close automatically. Verify the connected provider and selected model, then leave and reopen Settings. External provider changes should appear on reopening. A failed read should offer **Retry**. Record the OMP version and visible model IDs if the expected models are missing.
@@ -52,6 +54,8 @@ Use disposable profiles on the ARM64 VM and Framework. Keep the VM as Host and t
 5. Check the updater in Settings and in the editor footer. Both version chips should be 24px high and use the standard pointer over the arrow. Check the footer caption against the arrow. A live update and restart can be checked when a suitable signed update is available.
 6. Generate a fresh invitation and open Join on the Guest. Check the primary button's right inset and complete the join once. Restart the Host and check reconnection, then send an ordinary message and an agent request. Each should appear once. If a fresh code is rejected, record the time, candidate version, whether Join was cancelled or retried, and the displayed error. Keep the invitation itself private.
 7. On a local project without a configured agent, prepare a draft with an image and an agent mention. Try Send and dismiss the setup prompt. Check that the draft and attachment remain editable.
+
+A two-device check used native Iroh between an ARM64 Host and x86-64 Guest with no local runtime. The Guest requested the first build in an empty project. A deterministic Host-side provider ran once and both devices saved identical source. Restarting the Host reconnected the Guest automatically. [Recorded outcomes](followup/first-build-and-reconnect.json)
 
 The Host records invitation consumption with the admitted membership. The specific “already used” result requires a match in the Host's consumed-invitation records. An expired invitation and an unknown code have distinct results. A reconnect with the saved membership bypasses invitation redemption. The original rejected attempt did not provide enough evidence to identify who redeemed the code or when.
 
