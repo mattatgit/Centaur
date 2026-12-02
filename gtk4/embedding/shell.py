@@ -1360,7 +1360,7 @@ class Centaur(Gtk.Application):
         dialog.destroy()
         if hasattr(self,'deployment') and not self.closing: GLib.idle_add(self.deployment.next_invitation)
         if self.active_form is dialog: self.active_form=None
-        if not self.closing and getattr(dialog,'after_dismiss',None): dialog.after_dismiss()
+        if getattr(dialog,'after_dismiss',None) and not self.closing: dialog.after_dismiss()
         if getattr(self,'ended_shares',None) and not self.closing:
             GLib.idle_add(self.show_next_sharing_notice)
 
