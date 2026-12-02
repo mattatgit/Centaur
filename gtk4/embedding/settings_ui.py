@@ -89,10 +89,10 @@ class GridColour(Gtk.Box):
 
 class SettingsView:
     def __init__(self,owner):
-        self.owner=owner; self.pending=set(); self.debounces={}; self.failed=False; self.syncing=False
+        self.owner=owner; self.pending=set(); self.name_timeout=0; self.failed=False; self.syncing=False
         self.rpc=None; self.catalog=[]; self.login_providers=[]; self.current_model={}; self.refreshing=False
+        self.refresh_again=False; self.auth_prompt=None
         self.probed_runtime=None
-        self.agent_pending={}; self.agent_edit_context=None
         self.saved_until=0; self.save_acknowledged=False; self.notice_timeout=None; self.fade_tick=None
         page=box(True,0,'panel'); scroll=Gtk.ScrolledWindow(vexpand=True,hscrollbar_policy=Gtk.PolicyType.NEVER)
         owner.targets['settings-viewport']=scroll
@@ -104,11 +104,9 @@ class SettingsView:
         models=section('LLM and Model')
         names=section('Profile',14); row=box(spacing=16); names.append(row); fields=box(True,14); fields.set_hexpand(True); row.append(fields)
         owner.name=Gtk.Entry(max_length=50,width_chars=1,placeholder_text='Add a username to be shown in chat',css_classes=['settings-name']); field(fields,'Username',owner.name)
-        owner.agent_name_button=Gtk.Entry(max_length=30,width_chars=1,css_classes=['settings-name']); field(fields,'Address Centaur’s agent as',owner.agent_name_button)
-        for key,entry in (('name',owner.name),('agent',owner.agent_name_button)):
-            entry.connect('changed',lambda e,k=key:self.schedule(k))
-            entry.connect('activate',lambda e,k=key:self.flush(k))
-            owner.targets['settings-'+key]=entry
+        owner.name.connect('changed',self.schedule_name)
+        owner.name.connect('activate',self.flush_name)
+        owner.targets['settings-name']=owner.name
         self.avatar_path=owner.root/'profile-avatar'
         self.avatar_wire=owner.root/'profile-avatar-wire'
         try:
@@ -151,12 +149,12 @@ class SettingsView:
             owner.targets['provider-'+ids[0]]=action
             owner.targets['provider-card-'+ids[0]]=card
             owner.targets['provider-models-'+ids[0]]=chooser
-        self.provider_feedback=label('','small muted',True); self.provider_feedback.set_visible(False); self.connections.append(self.provider_feedback)
-        refresh=button('Refresh',self.refresh,css='settings-refresh',tone='plain',height=24)
-        heading=models.get_first_child(); models.remove(heading); title_row=box(spacing=8)
-        heading.set_hexpand(True); title_row.append(heading); title_row.append(refresh); models.prepend(title_row)
-        owner.targets['provider-refresh']=refresh
-        self.provider_refresh=refresh
+        feedback_row=box(spacing=8); self.connections.append(feedback_row); feedback_row.set_visible(False)
+        self.provider_feedback=label('','small muted',True); self.provider_feedback.set_hexpand(True)
+        self.provider_feedback.set_visible(False); feedback_row.append(self.provider_feedback)
+        self.provider_retry=button('Retry',self.refresh,css='settings-refresh',tone='plain',height=24)
+        self.provider_retry.set_visible(False); feedback_row.append(self.provider_retry)
+        owner.targets['provider-retry']=self.provider_retry
         grid=section('Grid'); owner.settings_grid={}
         def gridrow(caption,widget):
             line=box(spacing=8,css='settings-row'); text=label(caption,'small'); text.set_hexpand(True); line.append(text); line.append(widget); grid.append(line)
@@ -166,7 +164,11 @@ class SettingsView:
         opacity=NumericEntry(50,0,100,lambda value:owner.send_grid(opacity=value),dirty=lambda active:self.numeric_dirty('opacity',active)); gridrow('Grid opacity %',opacity); owner.settings_grid['opacity']=opacity
         owner.targets.update({'settings-grid-size':size,'settings-grid-opacity':opacity,'settings-grid-colour':colour.entry,'grid-swatch':colour.swatch})
         folder=section('Centaur folder location'); line=box(spacing=16,css='settings-folder-row'); path=label(str(owner.root),'small muted',True); path.set_hexpand(True); line.append(path)
-        line.append(button('Open folder',lambda:Gio.AppInfo.launch_default_for_uri(owner.root.as_uri(),None),tone='plain',width=80)); folder.append(line)
+        line.add_css_class('settings-action-row')
+        open_folder=button('Open folder',lambda:Gio.AppInfo.launch_default_for_uri(owner.root.as_uri(),None),
+                           css='settings-inline-action',tone='plain',width=80)
+        line.append(open_folder); folder.append(line)
+        owner.targets['settings-open-folder']=open_folder
         owner.stack.add_named(page,'settings')
 
     def open_models(self):
@@ -179,7 +181,7 @@ class SettingsView:
         self.scroll.add_tick_callback(scroll_to_section)
 
     def status(self):
-        pending=bool(self.pending or self.debounces or getattr(self,'agent_pending',None))
+        pending=bool(self.pending or self.name_timeout)
         owner=self.owner
         if pending or self.failed:
             self.clear_notice()
@@ -201,6 +203,10 @@ class SettingsView:
 
     def opened(self):
         self.clear_notice(); self.save_acknowledged=False; self.status()
+        # OMP's live registry is process-local. Reopening Settings after an
+        # external sign-in must read the new credential and discovery state.
+        if self.rpc and not self.pending.intersection({'auth','model-selection'}):
+            self.rpc.close(); self.rpc=None; self.refreshing=False; self.refresh_again=False
 
     def begin_fade(self):
         self.notice_timeout=None
@@ -224,33 +230,19 @@ class SettingsView:
         (self.pending.add if active else self.pending.discard)('grid-'+key)
         self.status()
 
-    def schedule(self,key):
+    def schedule_name(self,entry):
         if self.syncing: return
-        if key=='agent': self.agent_edit_context=(self.owner.project.get('id'),self.owner.data.get('remote',False))
-        if key in self.debounces: GLib.source_remove(self.debounces.pop(key))
-        self.debounces[key]=GLib.timeout_add(500,self.flush,key); self.failed=False; self.status()
+        if self.name_timeout: GLib.source_remove(self.name_timeout)
+        self.name_timeout=GLib.timeout_add(500,self.flush_name); self.failed=False; self.status()
 
-    def flush(self,key):
-        if key in self.debounces: GLib.source_remove(self.debounces.pop(key))
+    def flush_name(self,*_):
+        if self.name_timeout:
+            GLib.source_remove(self.name_timeout); self.name_timeout=0
         owner=self.owner
         if not hasattr(owner,'service'): return False
-        if key=='name':
-            value=owner.name.get_text().strip()
-            if value==owner.data.get('author'):
-                self.status(); return False
+        value=owner.name.get_text().strip()
+        if value!=owner.data.get('author'):
             if value: self.send('author',name=value)
-            else: self.failed=True
-        else:
-            value=owner.agent_name_button.get_text().strip().replace('@','')
-            if value and not any(c.isspace() for c in value):
-                project_id,remote=self.agent_edit_context or (owner.project.get('id'),owner.data.get('remote',False))
-                project=next((p for p in owner.data.get('projects',[]) if p['id']==project_id),{})
-                if value==owner.data.get('defaultAgentName') and (not project_id or remote or value==project.get('agentName')):
-                    self.status(); return False
-                self.send('agentDefaults',agentName=value)
-                project_id,remote=self.agent_edit_context or (owner.project.get('id'),owner.data.get('remote',False))
-                if project_id and not remote:
-                    self.agent_pending[project_id]=value; owner.service.send('agentName',projectId=project_id,name=value)
             else: self.failed=True
         self.status(); return False
 
@@ -272,7 +264,7 @@ class SettingsView:
                 self.status()
             return
         if data.get('type')=='error':
-            if self.pending or self.agent_pending: self.failed=True; self.agent_pending.clear(); self.status()
+            if self.pending: self.failed=True; self.status()
             return
         if data.get('type')!='snapshot': return
         executable=data.get('agentExecutable','')
@@ -280,8 +272,11 @@ class SettingsView:
         discovery=(executable,runtime.get('version'),runtime.get('status'))
         if data.get('snapshotReady') and discovery != self.probed_runtime:
             self.probed_runtime=discovery
+            self.dismiss_auth_prompt()
+            self.pending.discard('auth')
             if self.rpc: self.rpc.close()
-            self.rpc=None; self.refreshing=False
+            self.rpc=None; self.refreshing=False; self.refresh_again=False
+            self.provider_retry.set_visible(False)
             self.catalog=[]; self.login_providers=[]; self.current_model={}
             self.render_providers()
             if executable: self.refresh()
@@ -292,13 +287,7 @@ class SettingsView:
         # Existing shared conversations bind the member name at invitation
         # time. Preserve that identity while the guest is connected.
         accessible(owner.name,'Username')
-        if 'name' not in self.debounces and not owner.name.get_state_flags() & Gtk.StateFlags.FOCUS_WITHIN: owner.name.set_text(data.get('author',''))
-        value=owner.project.get('agentName',data.get('defaultAgentName','centaur')) if not data.get('remote') else data.get('defaultAgentName','centaur')
-        if 'agent' not in self.debounces and not owner.agent_name_button.get_state_flags() & Gtk.StateFlags.FOCUS_WITHIN: owner.agent_name_button.set_text(value)
-        for project in data.get('projects',[]):
-            if project['id'] in self.agent_pending and self.agent_pending[project['id']]==project.get('agentName'):
-                self.agent_pending.pop(project['id'],None); self.save_acknowledged=True
-        accessible(owner.agent_name_button,'Address Centaur’s agent as','Used for this project and future projects.' if owner.project and not data.get('remote') else 'Used for future projects.')
+        if not self.name_timeout and not owner.name.get_state_flags() & Gtk.StateFlags.FOCUS_WITHIN: owner.name.set_text(data.get('author',''))
         self.syncing=False
         selected_model=data.get('selectedModel')
         if selected_model!=getattr(self,'rendered_model',None):
@@ -359,6 +348,7 @@ class SettingsView:
         filters.append(image_filter); Gtk.FileDialog(title='Choose an avatar',filters=filters).open(self.owner.window,None,chosen)
 
     def feedback(self,text):
+        self.provider_feedback.get_parent().set_visible(bool(text))
         self.provider_feedback.set_text(text); self.provider_feedback.set_visible(bool(text))
 
     def report_runtime_model(self,model):
@@ -373,7 +363,6 @@ class SettingsView:
 
     def set_provider_visibility(self,visible):
         self.connections.set_visible(visible)
-        self.provider_refresh.set_visible(visible)
 
     def ensure_rpc(self):
         if self.rpc: return True
@@ -382,15 +371,22 @@ class SettingsView:
         self.rpc=OmpSettings(executable,self.auth_event,lambda cb,*args:GLib.idle_add(cb,*args),
                              later=lambda seconds,callback:GLib.timeout_add_seconds(seconds,callback)); return True
 
-    def refresh(self):
-        if self.refreshing or not self.ensure_rpc(): return
+    def refresh(self,changed=False):
+        if self.refreshing:
+            self.refresh_again |= changed
+            return
+        if not self.ensure_rpc(): return
+        self.provider_retry.set_visible(False)
         self.refreshing=True; self.feedback('Checking connections…'); replies={}; rpc=self.rpc
         def received(kind,response):
             if self.rpc is not rpc: return
             replies[kind]=response
             if len(replies)<3: return
             self.refreshing=False
-            if not all(r.get('success') for r in replies.values()): self.feedback('Could not read OMP connections. Refresh to retry.'); return
+            if self.refresh_again:
+                self.refresh_again=False; self.refresh(); return
+            if not all(r.get('success') for r in replies.values()):
+                self.feedback('Could not read provider connections.'); self.provider_retry.set_visible(True); return
             self.login_providers=replies['get_login_providers'].get('data',{}).get('providers',[])
             self.catalog=replies['get_available_models'].get('data',{}).get('models',[])
             self.current_model=replies['get_state'].get('data',{}).get('model') or {}
@@ -436,32 +432,32 @@ class SettingsView:
             if response.get('success'):
                 self.send('agentDefaults',model=model['provider']+'/'+model['id']); self.feedback('')
             else:
-                self.failed=True; self.feedback('Could not select that model. Refresh the available models and retry.')
+                self.failed=True; self.feedback('Could not select that model. Reopen Settings and try again.')
             self.status()
         self.rpc.request('set_model',selected,provider=model['provider'],modelId=model['id'])
 
     def connect_provider(self,index):
         item=self.provider_cards[index]
-        if not self.ensure_rpc(): return
+        if 'auth' in self.pending or not self.ensure_rpc(): return
         if item.get('connected'):
             provider=(item.get('models') or [{}])[0].get('provider') or item.get('login') or item['ids'][0]
             self.rpc.request('get_logout_accounts',lambda r:self.disconnect_accounts(provider,r),providerId=provider)
         elif item.get('login'):
-            self.feedback('Finish signing in with your provider…'); self.auth_started=True; self.pending.add('auth'); self.status()
+            self.feedback('Finish signing in with your provider…'); self.pending.add('auth'); self.status()
             def finished(response):
-                self.auth_started=False; self.pending.discard('auth'); self.failed=not response.get('success',False)
+                self.dismiss_auth_prompt(); self.pending.discard('auth'); self.failed=not response.get('success',False)
                 if response.get('success'): self.save_acknowledged=True
                 self.status()
-                if response.get('success'): self.refresh()
-                else: self.feedback('Sign-in did not finish. Retry, or complete authentication in OMP and refresh.')
+                if response.get('success'): self.refresh(changed=True)
+                else: self.feedback('Sign-in did not finish. Try again, or sign in using OMP and reopen Settings.')
             self.rpc.request('login',finished,providerId=item['login'])
         else:
-            self.owner.notice('Connect '+item['title'],'This OMP connection uses credentials configured in OMP. After connecting there, use Refresh connections here.')
+            self.owner.notice('Connect '+item['title'],'Configure this provider in OMP, then reopen Settings to see your connection.')
 
     def disconnect_accounts(self,provider,response):
         accounts=response.get('data',{}).get('accounts',[]) if response.get('success') else []
         if not accounts:
-            self.feedback('This connection is configured outside OMP’s saved accounts. Update that credential source in OMP, then refresh.'); return
+            self.feedback('This connection is configured outside OMP’s saved accounts. Update that credential source in OMP, then reopen Settings.'); return
         dialog,content=self.owner.dialog('Disconnect account',408)
         content.append(label('Choose the account to disconnect. Other accounts stay connected.','small muted',True))
         for account in accounts:
@@ -472,31 +468,42 @@ class SettingsView:
                     self.pending.discard('auth'); self.failed=not response.get('success',False)
                     if response.get('success'): self.save_acknowledged=True
                     self.status()
-                    if response.get('success'): self.refresh()
+                    if response.get('success'): self.refresh(changed=True)
                     else: self.feedback('Could not disconnect the account.')
                 self.rpc.request('logout',finished,providerId=provider,credentialId=a['credentialId'])
             content.append(button(account.get('label') or provider,disconnect,tone='plain'))
         content.append(button('Cancel',lambda:self.owner.dismiss_dialog(dialog),tone='plain')); dialog.present()
 
+    def dismiss_auth_prompt(self):
+        if self.auth_prompt:
+            _,dialog=self.auth_prompt; self.auth_prompt=None
+            if self.owner.active_form is dialog: self.owner.dismiss_dialog(dialog)
+
     def auth_event(self,event):
-        if not getattr(self,'auth_started',False): return False
+        if 'auth' not in self.pending: return False
         method=event.get('method'); ident=event.get('id')
         if method=='open_url':
             url=event.get('launchUrl') or event.get('url',''); parsed=urlparse(url)
             if parsed.scheme=='https' or (parsed.scheme=='http' and parsed.hostname in ('localhost','127.0.0.1','::1')):
                 Gio.AppInfo.launch_default_for_uri(url,None)
         elif method=='input' and not event.get('secret'):
-            replied=[False]
+            rpc=self.rpc
             def answer(values):
-                replied[0]=True; self.rpc.answer(ident,values['code'])
+                self.auth_prompt=None; rpc.answer(ident,values['code'])
+            def closed():
+                if self.auth_prompt==(ident,dialog):
+                    self.auth_prompt=None; rpc.answer(ident,cancelled=True)
             self.owner.form(event.get('title') or 'Finish sign-in',[('code','Authorization code','')],
                 answer,action='Continue',width=408)
-            dialog=self.owner.active_form; dialog.on_close=lambda:None if replied[0] else self.rpc.answer(ident,cancelled=True)
-        elif method not in ('notify','cancel'): self.rpc.answer(ident,cancelled=True)
+            dialog=self.owner.active_form; self.auth_prompt=(ident,dialog); dialog.on_close=closed
+        elif method=='cancel':
+            if self.auth_prompt and self.auth_prompt[0]==event.get('targetId'): self.dismiss_auth_prompt()
+        elif method!='notify': self.rpc.answer(ident,cancelled=True)
         return False
 
     def close(self):
+        self.dismiss_auth_prompt()
         self.clear_notice()
-        for key in list(self.debounces): self.flush(key)
+        if self.name_timeout: self.flush_name()
         for key in ('size','opacity'): self.owner.settings_grid[key].commit()
         if self.rpc: self.rpc.close()

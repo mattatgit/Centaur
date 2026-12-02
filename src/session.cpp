@@ -649,17 +649,15 @@ void Session::handle(const QJsonObject &command, QIODevice *sender) {
         // Only the host has the authoritative list at startup. Resolve this in
         // one command so joining windows cannot each create a starter project.
         const bool starter = type == "openStarter";
+        const bool emptyGtk = !starter && command["appFormat"] == "gtk4-v1";
         const auto projects = starter ? m_workspace.projects() : QVariantList();
         QString error;
         const auto id = !projects.isEmpty() ? projects.first().toMap()["id"].toString()
             : m_workspace.createProject(starter ? "Family board" : command["name"].toString(),
-                starter ? "A little space for everyday things, made together." : command["description"].toString(), &error, command["appFormat"].toString());
+                starter ? "A little space for everyday things, made together." : command["description"].toString(), &error, command["appFormat"].toString(),
+                emptyGtk ? Workspace::InitialSource::Empty : Workspace::InitialSource::Starter);
         if (id.isEmpty()) { fail(error); return; }
         const auto prompt=command["appFormat"]=="gtk4-v1" ? command["createPrompt"].toString().trimmed().left(12000) : QString();
-        if (!prompt.isEmpty()) {
-            auto state=m_workspace.load(id); state["creationPending"]=true;
-            if (!persist(id,state)) return;
-        }
         publish(id);
         reply(sender, {{"type", starter ? "opened" : "created"}, {"projectId", id}});
         if (!prompt.isEmpty()) {
@@ -912,6 +910,7 @@ void Session::handle(const QJsonObject &command, QIODevice *sender) {
         if (!persist(id, state)) return;
         if (unanimous) QTimer::singleShot(0, this, &Session::nextRequest);
     } else if (type == "agentName") {
+        if (state["appFormat"] == "gtk4-v1") { fail("Address the agent as @centaur."); return; }
         const auto name = command["name"].toString().trimmed().remove('@').left(30);
         if (name.isEmpty() || name.contains(' ')) { fail("Use a single name without spaces."); return; }
         state["agentName"] = name;

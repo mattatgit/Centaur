@@ -946,7 +946,8 @@ void SharedProject::receive(const QJsonObject &data) {
         const auto state = data["state"].toObject(); const auto source = data["source"].toString();
         const auto imported=state["import"].toObject();
         const bool awaitingImport=!imported.isEmpty() && !imported["previewReady"].toBool();
-        if (state["id"] != id() || source.size() > 256000 || (source.trimmed().isEmpty() && !awaitingImport) || digest(source.toUtf8()) != data["sourceHash"].toString()) { m_socket.abort(); return; }
+        const bool awaitingCreation = state["appFormat"] == "gtk4-v1" && state["creationPending"].toBool();
+        if (state["id"] != id() || source.size() > 256000 || (source.trimmed().isEmpty() && !awaitingImport && !awaitingCreation) || digest(source.toUtf8()) != data["sourceHash"].toString()) { m_socket.abort(); return; }
         if (m_editLock->isLocked()) {
             // Publish the snapshot after its source. Other windows follow
             // this one cache, regardless of the order their streams arrive.
@@ -1073,7 +1074,9 @@ void SharedProject::finish(const QString &reason) {
         }
         const auto snapshot = readObject(path() + "/snapshot.json");
         const auto token = saved["memberToken"].toString();
-        const QString copyId = snapshot["source"].toString().trimmed().isEmpty() ? QString()
+        const auto state = snapshot["state"].toObject();
+        const bool emptyProject = state["appFormat"] == "gtk4-v1" && state["creationPending"].toBool();
+        const QString copyId = snapshot["source"].toString().trimmed().isEmpty() && !emptyProject ? QString()
             : QUuid::createUuidV5(QUuid(id()), token).toString(QUuid::WithoutBraces);
         const QJsonObject ended{{"project", id()}, {"ended", QJsonObject{
             {"name", snapshot["state"].toObject()["name"]}, {"copyId", copyId}}}};

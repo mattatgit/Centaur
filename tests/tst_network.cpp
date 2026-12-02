@@ -173,7 +173,7 @@ private slots:
         auto restoreClient=qScopeGuard([oldClient] { if (oldClient.isNull()) qunsetenv("CENTAUR_GTK_CLIENT"); else qputenv("CENTAUR_GTK_CLIENT",oldClient); });
         QTemporaryDir hostRoot,guestRoot;
         Workspace workspace(hostRoot.path()); QString error;
-        const auto id=workspace.createProject("Imported iOS source","Imported project",&error,"gtk4-v1",true);
+        const auto id=workspace.createProject("Imported iOS source","Imported project",&error,"gtk4-v1",Workspace::InitialSource::Import);
         QVERIFY2(!id.isEmpty(),qPrintable(error)); auto state=workspace.load(id);
         state["import"]=QJsonObject{{"status","awaitingAnswer"},{"previewReady",false},{"framework","iOS / Swift"}};
         state["importLocal"]=QJsonObject{{"source",QJsonObject{{"location","/private/host-source"}}},
@@ -201,6 +201,34 @@ private slots:
         QTRY_VERIFY(guest.projectId()!=id); QVERIFY(!guest.remoteProject());
         QCOMPARE(host.projects().size(),1); QCOMPARE(guest.projects().size(),2);
         QVERIFY(!QJsonDocument(QJsonObject::fromVariantMap(host.project())).toJson().contains(guestRoot.path().toUtf8()));
+    }
+    void emptyGtkProjectSharesConversationAndCanBeRetainedBeforeFirstBuild() {
+        const auto oldClient=qgetenv("CENTAUR_GTK_CLIENT");
+        qputenv("CENTAUR_GTK_CLIENT","1");
+        const auto restoreClient=qScopeGuard([oldClient] { if (oldClient.isNull()) qunsetenv("CENTAUR_GTK_CLIENT"); else qputenv("CENTAUR_GTK_CLIENT",oldClient); });
+        QTemporaryDir hostRoot,guestRoot;
+        Controller host(hostRoot.path()); host.start(); host.setAuthor("Host");
+        host.createGtkProject("Blank project","");
+        const auto id=host.projectId(); QVERIFY(!id.isEmpty());
+        host.invitePeople("127.0.0.1"); QVERIFY(!host.invitationCode().isEmpty());
+        Controller guest(guestRoot.path()); guest.start(); guest.joinProject(host.invitationCode(),"Guest");
+        QTRY_COMPARE(guest.projectId(),id);
+        QVERIFY(guest.project()["creationPending"].toBool());
+        QVERIFY(guest.project()["messages"].toList().isEmpty());
+        QVERIFY(guest.sendMessage("Keep these planning notes."));
+        QTRY_COMPARE(host.project()["messages"].toList().size(),1);
+        QTRY_COMPARE(guest.project()["messages"].toList().size(),1);
+        host.stopSharing();
+        QTRY_COMPARE(guest.endedShares().size(),1);
+        QVERIFY(guest.endedShares().first().toObject()["canKeep"].toBool());
+        guest.resolveEndedShare(id,true);
+        QTRY_VERIFY(!guest.projectId().isEmpty() && guest.projectId()!=id);
+        Workspace workspace(guestRoot.path()); const auto copy=guest.projectId();
+        const auto state=workspace.load(copy);
+        QVERIFY(state["creationPending"].toBool());
+        QCOMPARE(state["messages"].toArray().first().toObject()["text"].toString(),QString("Keep these planning notes."));
+        QVERIFY(!QFileInfo::exists(workspace.projectPath(copy)+"/App.gtk.json"));
+        QVERIFY(workspace.history(copy).isEmpty());
     }
     void sameChosenNamesRemainDistinctAndEditable() {
         QTemporaryDir hostRoot, guestRoot;

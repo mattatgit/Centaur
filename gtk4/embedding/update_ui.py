@@ -51,7 +51,7 @@ class UpdateControls:
     def update_button(self,css):
         action=Gtk.Button(css_classes=['update-icon',css],valign=Gtk.Align.CENTER)
         art=UpdateIcon(); action.set_child(art)
-        action.set_cursor_from_name('pointer')
+        action.set_cursor_from_name('default')
         action.connect('clicked',lambda _:self.clicked())
         return action,art
 
@@ -126,6 +126,7 @@ class UpdateControls:
         else: self.button.remove_css_class('idle')
         self.status.set_css_classes(['settings-update-caption','failure' if self.failed else settings_name])
         self.footer_labels.set_visible_child_name(name)
+        self.footer_labels.set_visible(name!='disabled')
         self.owner.targets['update-caption']=self.footer_labels.get_visible_child()
         self.refresh_footer_status()
         accessible(self.footer_button,{'available':'Update available','updating':'Updating Centaur','complete':'Update complete','disabled':'Check for updates'}[name],

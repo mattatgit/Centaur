@@ -40,3 +40,19 @@ On 2 December 2026 the anonymous public Cachix lookup returned HTTP 404 for each
 ## Installation documentation after approval
 
 Keep the existing supported guides until the public runtime and its trust configuration are verified. Once approved, direct a first-time Host to **Projects → Set up agent → Install**, then **Go to Settings → Connect → choose a model**. Let the Host return to Projects to create their app. Existing compatible OMP installations go straight to provider setup. Tell Guests to use **Projects → Join project**. In the updater instructions, direct both roles to **Settings → App** and explain the restart confirmation before updating.
+
+## Settings acceptance follow-up
+
+Use disposable profiles on the ARM64 VM and Framework. Keep the VM as Host and the Framework as Guest. The following checks use an existing compatible OMP on the Host. A Guest can complete them without local OMP. The private cache is needed only for a separate managed-runtime installation test.
+
+1. With an unconfigured local profile, open Projects. Click the plain **Set up agent** button and dismiss it. Use **Join** from the empty state. On the Host, confirm that configuring a usable model restores the **Create** dropdown.
+2. In Settings, move the pointer from the action text to the other end of the same row and then outside the row. The rounded action background should follow row hover. Check **Open folder**, and check a disabled **Install** action if shown.
+3. Using an authorised disposable provider session, complete browser sign-in while the manual code dialog is open. It should close automatically. Verify the connected provider and selected model, then leave and reopen Settings. External provider changes should appear on reopening. A failed read should offer **Retry**. Record the OMP version and visible model IDs if the expected models are missing.
+4. Create a project with no prompt. Check the empty conversation, centred illustration and both lines of copy on Host and Guest. Reopen the project, then ask `@centaur` to make a small app. Expect one answer, one app and the same preview on both machines. Check mention completion and the absence of the custom agent-name field in Settings.
+5. Check the updater in Settings and in the editor footer. Both version chips should be 24px high and use the standard pointer over the arrow. Check the footer caption against the arrow. A live update and restart can be checked when a suitable signed update is available.
+6. Generate a fresh invitation and open Join on the Guest. Check the primary button's right inset and complete the join once. Restart the Host and check reconnection, then send an ordinary message and an agent request. Each should appear once. If a fresh code is rejected, record the time, candidate version, whether Join was cancelled or retried, and the displayed error. Keep the invitation itself private.
+7. On a local project without a configured agent, prepare a draft with an image and an agent mention. Try Send and dismiss the setup prompt. Check that the draft and attachment remain editable.
+
+The Host records invitation consumption with the admitted membership. The specific “already used” result requires a match in the Host's consumed-invitation records. An expired invitation and an unknown code have distinct results. A reconnect with the saved membership bypasses invitation redemption. The original rejected attempt did not provide enough evidence to identify who redeemed the code or when.
+
+The signed OMP 19.3.0 packages for both architectures returned 11 OpenAI Codex models in the offline catalogue with a synthetic credential, including GPT-6.2 Sol and GPT-6.2 Astra. Centaur presents the models OMP returns for that provider. OMP can narrow the list through live discovery and enabled-model settings. The exact catalogue and entitlement of the owner's live session were unavailable to this check.

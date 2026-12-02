@@ -32,6 +32,9 @@ class SetupRow:
         self.bar = Gtk.ProgressBar(css_classes=['setup-progress'])
         column.append(self.bar)
         self.action = button('Install', setup.row_action, height=32)
+        if not modal:
+            self.widget.add_css_class('settings-action-row')
+            self.action.add_css_class('settings-inline-action')
         self.action.set_valign(Gtk.Align.CENTER)
         self.widget.append(self.action)
 
@@ -139,16 +142,22 @@ class AgentSetup:
         if phase == 'installed' and runtime.get('status') != 'ready':
             job['phase'] = 'discovering' if self.discovering else 'idle'
         ready = self.ready()
-        state = (job.copy(), runtime.copy(), ready, self.modal)
+        has_projects = bool(owner.data.get('projects'))
+        state = (job.copy(), runtime.copy(), ready, has_projects, self.modal)
         if state == self.previous_state and not job['active']:
             return
         self.previous_state = state
         main = owner.targets['create-main']
         button_text(main, 'Create' if ready else 'Set up agent')
+        owner.targets['project-menu'].set_visible(ready)
+        main.get_child().set_halign(Gtk.Align.START if ready else Gtk.Align.CENTER)
+        (main.remove_css_class if ready else main.add_css_class)('setup-only')
         main.centaur_label.set_size_request(39 if ready else -1, 16)
         main.set_size_request(64 if ready else 96, 32)
         owner.empty_projects.status.set_text('Create, import or join one' if ready else
-            'Set up your agent to start building, or join an existing project.')
+            'Set up your agent to start building.')
+        owner.empty_join.set_visible(not ready)
+        owner.join_shortcut.set_visible(not ready and has_projects)
         owner.empty_projects.status.set_justify(Gtk.Justification.CENTER)
         available_runtime = runtime.get('status') == 'ready'
         self.settings_row.widget.set_visible(not ready or job['active'])

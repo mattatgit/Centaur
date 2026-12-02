@@ -61,6 +61,8 @@ def check_footer(driver,folder):
         assert bounds(controls.icon)[2:]==[16,16] and controls.footer_button.get_sensitive()
         assert controls.icon.state=='disabled' and controls.footer_version.get_text()=='V0.4 4451f19'
         assert controls.version.get_text()==controls.footer_version.get_text()
+        assert bounds(controls.version)[3]==bounds(controls.footer_version)[3]==24
+        assert all(widget.get_cursor().get_name()=='default' for widget in (controls.footer_button,controls.button))
         assert bounds(controls.settings_icon)[2:]==[16,16] and bounds(controls.button)[2:]==[32,32]
         assert bounds(owner.targets['settings-update-row'])[3]==48
         photo('disabled')
@@ -175,6 +177,10 @@ def check_footer(driver,folder):
             click(controls.button)
             wait(lambda:controls.footer_status.get_text()=='Up to date','No-update notice did not appear')
         assert controls.icon.state=='disabled' and controls.work is None and owner.active_form is None
+        settle()
+        arrow=bounds(controls.icon); status=bounds(controls.footer_status)
+        assert abs((arrow[1]+arrow[3]/2)-(status[1]+status[3]/2))<=1, (arrow,status)
+        assert status[0]-(arrow[0]+arrow[2])==8, (arrow,status)
         photo('up-to-date')
         with patch('update_ui.time.monotonic',return_value=controls.footer_notice_until):
             controls.refresh_footer()

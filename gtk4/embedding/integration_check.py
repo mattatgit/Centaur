@@ -117,7 +117,7 @@ if cfg.get('fixtureProgressGate'):
  sys.exit(3)
 """
     fixture=fixture.replace("p=pathlib.Path(reply); answer=p.read_text()\n","p=pathlib.Path(reply); answer=p.read_text()\n"+gated)
-    from omp_test_fixture import VERSION_QUERY
+    from omp_test_fixture import VERSION_QUERY,sample_app
     agent.write_text('#!'+sys.executable+'\n'+VERSION_QUERY+fixture.replace('REQUEST_RECORD',repr(str(request_record))).replace('REPLY_FILE',repr(str(reply_file))))
     agent.chmod(0o700)
     # The disposable compositor has no desktop portal. Exercise GTK's native
@@ -133,7 +133,7 @@ if cfg.get('fixtureProgressGate'):
         process=subprocess.Popen([str(executable),'--data-dir',str(root),'--report-dir',str(report)],env=launch_env)
         processes.append(process)
         state=lambda:read(report/'shell.json')
-        until(lambda:state().get('targets',{}).get('project-menu'), 'GTK shell did not map')
+        until(lambda:state().get('targets',{}).get('create-main'), 'GTK shell did not map')
         window=driver.find_window('org.centaur.Gtk4',state()['pid'])
         driver.screenshot(window,folder/(name+'-initial.png'))
         driver.track_native(window,state); driver.resize(window,1200,860)
@@ -144,7 +144,10 @@ if cfg.get('fixtureProgressGate'):
         if name in ('create','import','join'):
             until(lambda:state().get('page')=='projects' and not state().get('motion',{}).get('workspaceRunning'),
                   'Projects navigation did not settle before opening its menu')
-            if name not in state().get('targets',{}): click(state,window,'project-menu')
+            targets=state().get('targets',{})
+            if name=='join' and ('empty-join' in targets or 'join-shortcut' in targets):
+                name='empty-join' if 'empty-join' in targets else 'join-shortcut'
+            elif name not in targets: click(state,window,'project-menu')
         if name.startswith(('settings-','provider-')) and state()['page']=='settings':
             x,y,w,h=settings_target(driver,state,window,name)
         else:
@@ -254,7 +257,13 @@ if cfg.get('fixtureProgressGate'):
         driver.screenshot(hw,folder/'ui-new-project.png',focus=False)
         driver.key('ISO_Left_Tab','Tab')  # Wrap through the modal, not the page behind it.
         click(hs,hw,'create-name'); driver.type('Family test'); driver.key('Return')
-        until(lambda:(hs().get('child') or {}).get('ready'),'GTK project did not launch')
+        card=target(hs,'empty-canvas'); canvas=target(hs,'canvas-panel')
+        assert card[2:]==[304,256] and all(abs(card[n]+card[n+2]/2-canvas[n]-canvas[n+2]/2)<=1 for n in (0,1))
+        assert not hs()['project']['messages'] and not hs().get('childPid')
+        driver.screenshot(hw,folder/'ui-new-project-empty-canvas.png')
+        proposal(sample_app())
+        message(hs,hw,'@centaur Create our family board.')
+        until(lambda:(hs().get('child') or {}).get('ready') and 'empty-canvas' not in hs()['targets'],'First generated app did not replace the empty canvas')
         project=hs()['project']; project_id=project['id']
         source=roots[0]/'projects'/project_id/'App.gtk.json'
         original=json.loads(source.read_text()); changed=json.loads(source.read_text())
@@ -522,6 +531,7 @@ if cfg.get('fixtureProgressGate'):
         summary['checks'].append('responsive-project-grid-original-menu-rename-and-cancelled-delete')
         driver.screenshot(hw,folder/'gtk4-host.png'); driver.screenshot(gw,folder/'gtk4-guest.png')
         child_pids=[hs()['childPid'],gs()['childPid']]
+        proposal(original)
         summary['checks']+=check_sharing(driver,folder,launch,click,message,Bridge,env,hs,hw,gs,gw,project_id)
         summary['checks']+=check_multiplayer(driver,folder,launch,click,message,Bridge,env,hs,hw,reply_file,original,request_record)
         summary['checks']+=check_imports(driver,folder,hs,hw,click,message,roots[0],original,reply_file,request_record)

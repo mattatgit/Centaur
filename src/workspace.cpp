@@ -57,7 +57,9 @@ QJsonObject Workspace::load(const QString &id) const {
     if (path.isEmpty()) return {};
     QFile file(path + "/.centaur/state.json");
     if (!file.open(QIODevice::ReadOnly)) return {};
-    return QJsonDocument::fromJson(file.readAll()).object();
+    auto state = QJsonDocument::fromJson(file.readAll()).object();
+    if (state.value("appFormat") == "gtk4-v1") state["agentName"] = "centaur";
+    return state;
 }
 
 bool Workspace::save(const QString &id, const QJsonObject &state, QString *error) const {
@@ -89,7 +91,7 @@ QVariantList Workspace::projects() const {
     return result;
 }
 
-QString Workspace::createProject(const QString &name, const QString &description, QString *error, const QString &format, bool imported) {
+QString Workspace::createProject(const QString &name, const QString &description, QString *error, const QString &format, InitialSource initial) {
     if (name.trimmed().isEmpty() || name.size() > 100) {
         if (error) *error = "Give the project a name of up to 100 characters.";
         return {};
@@ -99,36 +101,41 @@ QString Workspace::createProject(const QString &name, const QString &description
         return {};
     }
     const bool gtk = format == "gtk4-v1";
+    const bool imported = initial == InitialSource::Import;
+    const bool withStarter = initial == InitialSource::Starter;
     const auto filename = gtk ? QString("App.gtk.json") : QString("App.qml");
     const QString id = QUuid::createUuid().toString(QUuid::WithoutBraces);
     const auto path = projectPath(id);
     QDir().mkpath(path + "/.centaur");
     if (imported) QFile::setPermissions(path+"/.centaur",QFile::ReadOwner|QFile::WriteOwner|QFile::ExeOwner);
     QFile starter(gtk ? ":/templates/App.gtk.json" : ":/templates/App.qml");
-    if (!starter.open(QIODevice::ReadOnly)) {
+    if (withStarter && !starter.open(QIODevice::ReadOnly)) {
         if (error) *error = "The native starter app resource is missing.";
         QDir(path).removeRecursively();
         return {};
     }
-    const QByteArray source = starter.readAll();
-    if (source.isEmpty() || (!imported && !writeFile(path + "/" + filename, source, error))
+    if ((withStarter && !writeFile(path + "/" + filename, starter.readAll(), error))
         || !writeFile(path + "/.gitignore", ".centaur/\n", error)
         || !writeFile(path + "/README.md", ("# " + name.trimmed() + "\n\n" + description +
             (imported ? "\n\nImported source and separate adaptations are preserved under .centaur/import. No imported code runs automatically.\n"
                 : gtk ? "\n\nNative GTK4 app. Source bundle: App.gtk.json; behaviour, GtkBuilder UI and CSS are separate.\n" : "\n\nNative Qt Quick app. Run with `centaur-preview App.qml`.\n")).toUtf8(), error)
         || !git(path, {"init", "-b", "main"}, error)
-        || !git(path, imported ? QStringList{"add", "README.md", ".gitignore"} : QStringList{"add", filename, "README.md", ".gitignore"}, error)
-        || !git(path, {"-c", "user.name=Centaur", "-c", "user.email=centaur@localhost", "commit", "-m", imported ? "Start imported project" : "Start native app"}, error)) {
+        || !git(path, withStarter ? QStringList{"add", filename, "README.md", ".gitignore"} : QStringList{"add", "README.md", ".gitignore"}, error)
+        || !git(path, {"-c", "user.name=Centaur", "-c", "user.email=centaur@localhost", "commit", "-m", imported ? "Start imported project" : withStarter ? "Start native app" : "Start project"}, error)) {
         QDir(path).removeRecursively();
         return {};
     }
     const QSettings preferences(m_root + "/preferences.ini", QSettings::IniFormat);
-    const auto agentName = preferences.value("agent/name", "centaur").toString();
+    const auto agentName = gtk ? QStringLiteral("centaur") : preferences.value("agent/name", "centaur").toString();
     QJsonObject state{{"id", id}, {"name", name.trimmed()}, {"description", description.trimmed()},
         {"updated", now()}, {"revision", 1}, {"epoch", 0}, {"agentName", agentName},
         {"messages", QJsonArray()}, {"annotations", QJsonArray()}, {"decisions", QJsonArray()},
         {"contributors", QJsonArray()}, {"proposal", QJsonObject()}};
     if (gtk) state["appFormat"] = format;
+    if (initial == InitialSource::Empty) {
+        state["creationPending"] = true;
+        state["emptyRootCommit"] = true;
+    }
     if (!save(id, state, error)) { QDir(path).removeRecursively(); return {}; }
     return id;
 }
@@ -154,7 +161,8 @@ bool Workspace::resolveEndedShare(const QString &id, bool retain, QString *copyI
         const auto original = snapshot["state"].toObject();
         const auto source = snapshot["source"].toString().toUtf8();
         const auto format = original["appFormat"].toString("qml-v1");
-        if (destination.isEmpty() || destinationId == id || original["id"] != id || source.trimmed().isEmpty()
+        const bool awaitingCreation = format == "gtk4-v1" && original["creationPending"].toBool();
+        if (destination.isEmpty() || destinationId == id || original["id"] != id || (source.trimmed().isEmpty() && !awaitingCreation)
             || (format != "gtk4-v1" && format != "qml-v1")
             || QString::fromLatin1(QCryptographicHash::hash(source, QCryptographicHash::Sha256).toHex()) != snapshot["sourceHash"].toString()) {
             *error = "There is no usable saved app to keep from this share.";
@@ -174,8 +182,12 @@ bool Workspace::resolveEndedShare(const QString &id, bool retain, QString *copyI
                 {"updated", now()}, {"revision", original["revision"]}, {"epoch", 0}, {"appFormat", format},
                 {"messages", original["messages"]}, {"annotations", original["annotations"]},
                 {"contributors", original["contributors"]}, {"proposal", QJsonObject()}};
+            if (awaitingCreation) {
+                state["creationPending"] = true;
+                state["emptyRootCommit"] = true;
+            }
             const QSettings preferences(m_root + "/preferences.ini", QSettings::IniFormat);
-            state["agentName"] = preferences.value("agent/name", "centaur").toString();
+            state["agentName"] = format == "gtk4-v1" ? QStringLiteral("centaur") : preferences.value("agent/name", "centaur").toString();
             // Retain the decisions as history, without pointers into the
             // former host's repository or its unaccepted proposals.
             QJsonArray decisions;
@@ -201,13 +213,13 @@ bool Workspace::resolveEndedShare(const QString &id, bool retain, QString *copyI
             QByteArray conversation;
             for (const auto &item : state["messages"].toArray()) conversation += QJsonDocument(item.toObject()).toJson(QJsonDocument::Compact) + '\n';
             const auto filename = sourceName(state);
-            if (!writeFile(path + "/" + filename, source, error)
+            if ((!awaitingCreation && !writeFile(path + "/" + filename, source, error))
                 || !writeFile(path + "/.gitignore", ".centaur/\n", error)
                 || !writeFile(path + "/.centaur/retained-from", id.toUtf8(), error)
                 || !writeFile(path + "/.centaur/state.json", QJsonDocument(state).toJson(), error)
                 || !writeFile(path + "/.centaur/conversation.jsonl", conversation, error)
                 || !git(path, {"init", "-b", "main"}, error)
-                || !git(path, {"add", filename, ".gitignore"}, error)
+                || !git(path, awaitingCreation ? QStringList{"add", ".gitignore"} : QStringList{"add", filename, ".gitignore"}, error)
                 || !git(path, {"-c", "user.name=Centaur", "-c", "user.email=centaur@localhost",
                     "commit", "-m", "Keep the last shared app"}, error)) return false;
             if (!QDir().rename(path, destination)) { *error = "Could not save the independent project."; return false; }
@@ -251,9 +263,10 @@ QJsonArray Workspace::history(const QString &id, QString *error) const {
     // Only metadata enters the model context. Full source stays in Git until a
     // specific restore is requested; bound context for modest hardware.
     QStringList args{"log", "-100", "--format=%H%x00%cI%x00%s%x00"};
-    // Imported projects begin with an identity-only root commit, not an app.
+    // Imports and newly created GTK projects begin with an identity-only commit.
     // Keep subsequent checkpoints, including intentional empty app commits.
-    if (!load(id).value("import").toObject().isEmpty()) args << "--min-parents=1";
+    const auto state = load(id);
+    if (state["emptyRootCommit"].toBool() || !state.value("import").toObject().isEmpty()) args << "--min-parents=1";
     if (!git(path, args, error, &output)) return {};
     const auto fields = output.split('\0');
     QJsonArray history;
@@ -289,13 +302,16 @@ bool Workspace::applySource(const QString &id, const QString &qml, const QString
     const auto path = projectPath(id);
     if (path.isEmpty() || qml.trimmed().isEmpty()) { if (error) *error = "Missing native app source."; return false; }
     const auto filename = sourceName(load(id));
+    const auto file = path + "/" + filename;
+    const bool hadSource = QFile::exists(file);
     const auto previous = source(id).toUtf8();
     if (!writeFile(path + (filename == "App.qml" ? "/.centaur/previous.qml" : "/.centaur/previous-App.gtk.json"), previous, error)
-        || !writeFile(path + "/" + filename, qml.toUtf8(), error)) return false;
+        || !writeFile(file, qml.toUtf8(), error)) return false;
     if (!git(path, {"add", filename}, error)
         || !git(path, {"-c", "user.name=Centaur", "-c", "user.email=centaur@localhost",
             "commit", "--allow-empty", "-m", summary.left(200)}, error)) {
-        writeFile(path + "/" + filename, previous);
+        if (hadSource) writeFile(file, previous);
+        else QFile::remove(file);
         git(path, {"reset", "--", filename}, nullptr);
         return false;
     }

@@ -258,13 +258,14 @@ class InlineFormError:
         from attachment_ui import artwork
         self.field=field
         self.row=box(spacing=6)
-        self.row.set_hexpand(True)
+        # Keep the trailing controls anchored even when there is no inline error.
+        slot=box(spacing=0); slot.set_hexpand(True); slot.append(self.row)
         self.row.append(artwork('3361a.svg',16,(3,3,10,10)))
         self.caption=label('', 'form-error-text', True)
         self.row.append(self.caption)
         footer.set_halign(Gtk.Align.FILL)
-        footer.set_margin_start(16)
-        footer.prepend(self.row)
+        footer.set_margin_start(24); footer.set_margin_end(24); footer.set_spacing(10)
+        footer.prepend(slot)
         self.clear()
 
     def set(self, message, invalid):

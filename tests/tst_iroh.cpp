@@ -54,6 +54,7 @@ private slots:
         QCOMPARE(a.projects().size(), 1); QVERIFY(!a.projects().first().toMap().values().contains(privateId));
         QTemporaryDir replayRoot; QString error; auto replayConnection = SharedProject::parseInvitation(used, &error); replayConnection["name"] = "Replay";
         SharedProject replay(replayRoot.path(), replayConnection); QVERIFY(replay.save()); replay.start(); QTRY_VERIFY_WITH_TIMEOUT(replay.failed(), 40000); QVERIFY(replay.state().isEmpty());
+        QCOMPARE(replay.joinErrorCode(), QString("used"));
         host.stopSharing(); QTRY_VERIFY(a.projectId().isEmpty()); QTRY_VERIFY(b.projectId().isEmpty()); QTRY_VERIFY(lan.projectId().isEmpty()); QTRY_VERIFY(extraWindow.removed());
         const auto notice = first.path() + "/shared/" + id + "/connection.json";
         QTRY_VERIFY(objectFile(notice).contains("ended"));

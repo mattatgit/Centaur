@@ -91,7 +91,8 @@ def main():
     feed = folder/'release.json'
     feed.write_text(json.dumps({'tag_name':RELEASE_TAGS[system],'draft':False,'prerelease':True,'body':json.dumps(manifest)}))
     env['CENTAUR_UPDATER_FIXTURE_FEED']=feed.as_uri()
-    agent=folder/'agent'; agent.write_text('#!'+sys.executable+'\n'+CONFIGURED_SETTINGS+'print(\'{"kind":"question","message":"Updater connection test"}\')\n'); agent.chmod(0o700)
+    from omp_test_fixture import build_app_fixture
+    agent=folder/'agent'; build_app_fixture(agent)
     env['CENTAUR_AGENT']=str(agent)
     profile=home/'.local/state/nix/profiles/centaur-gtk4'; profile.parent.mkdir(parents=True)
     nix=['nix','--extra-experimental-features','nix-command flakes','--max-jobs','0','--builders','','--option','fallback','false']
@@ -107,7 +108,7 @@ def main():
         process=subprocess.Popen([str(profile/'bin/centaur-gtk4'),'--data-dir',str(data),'--report-dir',str(report)],env=env)
         summary['checks'].append('real-signed-cache-compressed-byte-counter-into-empty-store')
         summary['checks'].append('throttled-signed-nar-settings-and-footer-advance-before-copy-exit')
-        until(lambda:state().get('targets',{}).get('project-menu'),'Old fixture did not map')
+        until(lambda:state().get('targets',{}).get('create-main'),'Old fixture did not map')
         assert state()['branding']=={'appIcon':'org.centaur.Gtk4','fullIcon':True,'symbolicIcon':True},state()['branding']
         desktop=home/'.local/share/applications/org.centaur.Gtk4.desktop'
         # The previous-version fixture is built from the current source.
@@ -142,7 +143,7 @@ def main():
             x,y,w,h=reach(name)
             driver.click(window,round(x+w/2),round(y+h/2)); time.sleep(.15)
         click('create'); until(lambda:state().get('form'),'Project form did not open')
-        driver.type('Keep this project'); driver.key('Return')
+        driver.type('Keep this project'); click('create-prompt'); driver.type('Make a sample app'); click('create-submit')
         until(lambda:(state().get('child') or {}).get('ready'),'Old project did not embed')
         project_id=state()['project']['id']
         control=Bridge(data,dict(env,CENTAUR_GTK_BRIDGE=str(previous/'bin/centaur-gtk4-bridge')))

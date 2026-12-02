@@ -236,16 +236,12 @@ class ComposerInput:
     def refs(self):
         return self.drafts.get(self.project, [])
 
-    def name(self):
-        value = self.owner.project.get('agentName') or 'Centaur'
-        return 'Centaur' if value == 'centaur' else value
-
     def text_changed(self, buf):
         self.dismissed = None
         start, end = buf.get_bounds()
         text = buf.get_text(start,end,False)
         buf.remove_tag(self.bold,start,end)
-        for m in re.finditer(r'(?<![\w@])@(?:' + re.escape(self.name()) + r'|build|deploy)(?![\w-])',text,re.I):
+        for m in re.finditer(r'(?<![\w@])@(?:centaur|build|deploy)(?![\w-])',text,re.I):
             buf.apply_tag(self.bold,buf.get_iter_at_offset(m.start()),buf.get_iter_at_offset(m.end()))
         self.refresh_suggestion()
 
@@ -254,7 +250,7 @@ class ComposerInput:
         cursor = buf.get_iter_at_mark(buf.get_insert())
         text = buf.get_text(*buf.get_bounds(),False)
         context = (cursor.get_offset(),text)
-        self.suffix = '' if buf.get_has_selection() or context == self.dismissed else mention_suffix(text,context[0],[self.name(),'build','deploy'])
+        self.suffix = '' if buf.get_has_selection() or context == self.dismissed else mention_suffix(text,context[0],['centaur','build','deploy'])
         self.ghost.set_visible(bool(self.suffix))
         if self.suffix:
             rect = self.editor.get_iter_location(cursor)

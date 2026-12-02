@@ -240,7 +240,7 @@ private slots:
     void initTestCase() { Q_INIT_RESOURCE(starter); }
     void importedProjectsHaveNoStarterAndRecoverInterruptedAcquisition() {
         QTemporaryDir directory; Workspace workspace(directory.path()); QString error;
-        const auto id=workspace.createProject("Imported app","Existing source",&error,"gtk4-v1",true);
+        const auto id=workspace.createProject("Imported app","Existing source",&error,"gtk4-v1",Workspace::InitialSource::Import);
         QVERIFY2(!id.isEmpty(),qPrintable(error)); QVERIFY(!QFileInfo::exists(workspace.projectPath(id)+"/App.gtk.json"));
         auto state=workspace.load(id);
         state["import"]=QJsonObject{{"status","fetching"},{"previewReady",false}};
@@ -261,7 +261,7 @@ private slots:
     }
     void restartingDuringDiagnosticPreservesSourceAndRejectsPendingResult() {
         QTemporaryDir directory; Workspace workspace(directory.path()); QString error;
-        const auto id=workspace.createProject("Diagnostic restart","Existing source",&error,"gtk4-v1",true);
+        const auto id=workspace.createProject("Diagnostic restart","Existing source",&error,"gtk4-v1",Workspace::InitialSource::Import);
         QVERIFY(!id.isEmpty()); auto state=workspace.load(id);
         state["import"]=QJsonObject{{"status","inspecting"},{"storage","saved-attempt"},{"previewReady",false}};
         state["importLocal"]=QJsonObject{{"sourceAvailable",true},{"networkRemaining",2},
@@ -312,7 +312,7 @@ private slots:
     }
     void importedHistoryExcludesIdentityOnlyCommitAndKeepsRepeatedAppCheckpoints() {
         QTemporaryDir directory; Workspace workspace(directory.path()); QString error;
-        const auto id=workspace.createProject("Imported","Source",&error,"gtk4-v1",true);
+        const auto id=workspace.createProject("Imported","Source",&error,"gtk4-v1",Workspace::InitialSource::Import);
         auto state=workspace.load(id); state["import"]=QJsonObject{{"status","readyToRun"},{"previewReady",false}};
         QVERIFY(workspace.save(id,state)); QVERIFY(workspace.history(id).isEmpty());
         QFile starter(":/templates/App.gtk.json"); QVERIFY(starter.open(QIODevice::ReadOnly));
@@ -491,10 +491,11 @@ private slots:
         qputenv("CENTAUR_GTK_RUNNER", checker.toUtf8());
         auto cleanup = qScopeGuard([previous] { if (previous.isNull()) qunsetenv("CENTAUR_GTK_RUNNER"); else qputenv("CENTAUR_GTK_RUNNER", previous); });
         AgentOverride override(agentPath);
-        Controller host(dir.path()); host.start(); host.setAuthor("Matt");
-        host.createGtkProject("GTK family", "A native GTK app");
-        const auto id = host.projectId(); QVERIFY(!id.isEmpty());
         Workspace workspace(dir.path());
+        QString error;
+        const auto id = workspace.createProject("GTK family", "A previously saved GTK app", &error, "gtk4-v1");
+        QVERIFY(!id.isEmpty());
+        Controller host(dir.path()); host.start(); host.setAuthor("Matt"); host.openProject(id);
         const auto original = workspace.source(id);
         auto bundle = QJsonDocument::fromJson(original.toUtf8()).object();
         QCOMPARE(bundle["format"].toString(), QString("gtk4-v1"));
@@ -505,7 +506,6 @@ private slots:
         auto files = bundle["files"].toObject();
         files["app.ui"] = files["app.ui"].toString().replace("Family board", "Family Planner"); bundle["files"] = files;
         QJsonObject reply{{"kind", "proposal"}, {"message", "Change the title"}, {"conflict", QJsonValue::Null}, {"gtk", bundle}};
-        QString error;
         QVERIFY(!Agent::parseReply(QJsonDocument(reply).toJson(), &error).isEmpty());
         auto invalid = reply; invalid["qml"] = "Item {}";
         QVERIFY(Agent::parseReply(QJsonDocument(invalid).toJson(), &error).isEmpty());
@@ -589,25 +589,16 @@ private slots:
         reopened.setGridOpacity(101); QCOMPARE(reopened.gridOpacity(), 100);
         reopened.setGridColor(QColor()); QCOMPARE(reopened.gridColor(), QColor("#aabbcc"));
     }
-    void gtkAgentDefaultsPersistWithoutChangingOmpConfiguration() {
+    void gtkModelPreferencePersistsWithoutChangingOmpConfiguration() {
         QTemporaryDir dir;
         Controller controller(dir.path());
-        QVERIFY(controller.setAgentDefaults({{"agentName", "atlas"}, {"model", "fixture/model-from-live-catalog"}}));
-        QVERIFY(controller.preferencesSaved());
+        QVERIFY(controller.setSelectedModel("fixture/model-from-live-catalog"));
         Controller reopened(dir.path());
-        QCOMPARE(reopened.defaultAgentName(), QString("atlas"));
         QCOMPARE(reopened.selectedModel(), QString("fixture/model-from-live-catalog"));
-        QVERIFY(!reopened.setAgentDefaults({{"agentName", "two names"}, {"model", "must-not-change"}}));
-        QCOMPARE(reopened.selectedModel(), QString("fixture/model-from-live-catalog"));
-        Workspace workspace(dir.path()); QString error;
-        const auto id=workspace.createProject("Configured agent", "", &error, "gtk4-v1");
-        QVERIFY2(!id.isEmpty(), qPrintable(error));
-        QCOMPARE(workspace.load(id)["agentName"].toString(), QString("atlas"));
-        QCOMPARE(workspace.projects().first().toMap()["appFormat"].toString(), QString("gtk4-v1"));
         QTemporaryDir broken;
         QVERIFY(QDir().mkpath(broken.path()+"/preferences.ini"));
         Controller unwritable(broken.path());
-        QVERIFY(!unwritable.setAgentDefaults({{"agentName", "cannot-save"}}));
+        QVERIFY(!unwritable.setSelectedModel("fixture/model"));
         QVERIFY(!unwritable.preferencesSaved());
     }
     void gtkModelSelectionReachesTheExistingHostWithoutRestart() {
@@ -620,14 +611,14 @@ private slots:
         Controller host(dir.path()); host.start(); host.setAuthor("Matt");
         host.createGtkProject("Model preference", "");
         QVERIFY(!host.projectId().isEmpty());
-        QVERIFY(host.setAgentDefaults({{"model","fixture/first"}}));
+        QVERIFY(host.setSelectedModel("fixture/first"));
         QVERIFY(host.sendMessage("@centaur First request"));
         QTRY_VERIFY(QFileInfo::exists(arguments));
         QTRY_VERIFY(!host.agentBusy());
         QFile first(arguments); QVERIFY(first.open(QIODevice::ReadOnly));
         QVERIFY(first.readAll().contains("--model\nfixture/first\n")); first.close();
         QVERIFY(QFile::remove(arguments));
-        QVERIFY(host.setAgentDefaults({{"model","fixture/second"}}));
+        QVERIFY(host.setSelectedModel("fixture/second"));
         QVERIFY(host.sendMessage("@centaur Second request"));
         QTRY_VERIFY(QFileInfo::exists(arguments));
         QTRY_VERIFY(!host.agentBusy());
@@ -636,17 +627,31 @@ private slots:
         QVERIFY(args.contains("--model\nfixture/second\n"));
         QVERIFY(args.contains("--no-tools\n") && args.contains("--no-extensions\n"));
     }
-    void agentNameEditsKeepTheirOriginalProjectAfterNavigation() {
+    void gtkUsesCentaurForExistingAndNewProjectsWithoutRewritingPastMessages() {
         QTemporaryDir dir;
-        Controller host(dir.path()); host.start(); host.setAuthor("Matt");
-        host.createGtkProject("Original project", ""); const auto original=host.projectId();
-        host.createGtkProject("Next project", ""); const auto next=host.projectId();
-        QVERIFY(!original.isEmpty() && !next.isEmpty() && original!=next);
-        host.renameProjectAgent(original,"atlas");
-        Workspace workspace(dir.path());
-        QTRY_COMPARE(workspace.load(original)["agentName"].toString(),QString("atlas"));
-        QCOMPARE(workspace.load(next)["agentName"].toString(),QString("centaur"));
-        QCOMPARE(host.projectId(),next);
+        QSettings preferences(dir.filePath("preferences.ini"), QSettings::IniFormat);
+        preferences.setValue("agent/name", "atlas"); preferences.sync();
+        Workspace workspace(dir.path()); QString error;
+        const auto id=workspace.createProject("Previously named", "", &error, "gtk4-v1");
+        QVERIFY2(!id.isEmpty(), qPrintable(error));
+        auto state=workspace.load(id);
+        QCOMPARE(state["agentName"].toString(), QString("centaur"));
+        const QJsonObject past{{"author","atlas"},{"kind","agent"},{"text","Earlier reply"}};
+        state["agentName"]="atlas";
+        state["messages"]=QJsonArray{past};
+        QVERIFY(workspace.save(id, state, &error));
+        const auto fake=dir.filePath("omp");
+        QVERIFY(writeAgentReply(fake, {{"kind","question"},{"message","New reply"}}));
+        AgentOverride override(fake);
+        Controller host(dir.path()); host.start(); host.openProject(id);
+        QCOMPARE(host.project().value("agentName").toString(), QString("centaur"));
+        QVERIFY(host.sendMessage("@atlas Ordinary chat"));
+        QVERIFY(host.sendMessage("@centaur Reply please"));
+        QTRY_COMPARE(workspace.load(id)["messages"].toArray().size(), 4);
+        const auto messages=workspace.load(id)["messages"].toArray();
+        QCOMPARE(messages.first().toObject(), past);
+        QCOMPARE(messages.last().toObject()["text"].toString(), QString("New reply"));
+        QCOMPARE(messages.last().toObject()["author"].toString(), QString("centaur"));
     }
     void gridAndOriginalSvgDoNotInterceptInput() {
         DesignGrid grid;
@@ -880,12 +885,14 @@ private slots:
             QCOMPARE(workspace.source(id).contains("Created clock"),valid);
         }
     }
-    void gtkCreationWithoutPromptKeepsExistingStarterBehaviour() {
+    void gtkCreationWithoutPromptKeepsConversationAndCanvasEmpty() {
         QTemporaryDir dir;Workspace workspace(dir.path());Session session(dir.path());session.start();
         session.send({{"type","create"},{"name","Empty prompt"},{"appFormat","gtk4-v1"},{"createPrompt"," "},{"author","Matt"}});
         QTRY_COMPARE(workspace.projects().size(),1);
-        const auto state=workspace.load(workspace.projects().first().toMap()["id"].toString());
-        QVERIFY(!state.contains("creationPending")); QVERIFY(state["messages"].toArray().isEmpty());
+        const auto id=workspace.projects().first().toMap()["id"].toString();
+        const auto state=workspace.load(id);
+        QVERIFY(state["creationPending"].toBool()); QVERIFY(state["messages"].toArray().isEmpty());
+        QVERIFY(!QFileInfo::exists(workspace.projectPath(id)+"/App.gtk.json")); QVERIFY(workspace.history(id).isEmpty());
         QVERIFY(state["agentQueue"].toArray().isEmpty()); QCOMPARE(state["revision"].toInt(),1);
     }
     void focusedGtkEditsAreExactAtomicAndBoundToCurrentSource() {

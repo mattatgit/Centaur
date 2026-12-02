@@ -43,6 +43,9 @@ textview, textview text { background: transparent; color: #171717; padding: 0; }
 .flat-button.brand:hover { background: transparent; }
 .project-create-split { background: #171717; border-radius: 8px; color: white; }
 .project-create-split .project-create-main { padding: 0 0 0 16px; border-radius: 8px 0 0 8px; }
+.project-create-split .project-create-main.setup-only { padding: 0; border-radius: 8px; }
+.flat-button.empty-projects-join { padding: 0; min-height: 18px; color: #767b76; }
+.empty-projects-join .button-label { font-size: 12px; font-weight: 500; text-decoration-line: underline; }
 .project-create-arrow > button { min-height: 32px; padding: 0; border-radius: 0 8px 8px 0; background: #171717; color: white; }
 .project-create-split button:hover, .project-create-split button:checked { background: #171717; }
 .project-create-arrow .svg.open { transform: scaleY(-1); }
@@ -90,7 +93,7 @@ separator { min-height: 1px; min-width: 1px; background: #f3f3f3; }
 .update-icon, .update-icon:hover, .update-icon:disabled { padding: 0; min-height: 24px; min-width: 16px; background: transparent; opacity: 1; }
 .update-icon:focus-visible { outline: 1px solid #9ea39e; outline-offset: 2px; }
 .update-caption { font-family: Inter; font-size: 12px; font-weight: 500; color: #17b239; }
-.version-chip { font-family: Inter; font-size: 10px; font-weight: 400; min-height: 14px; padding: 1px 6px; border-radius: 12px; background: #fafafa; color: #9ea39e; }
+.version-chip { font-family: Inter; font-size: 10px; font-weight: 400; min-height: 24px; padding: 0 6px; border-radius: 12px; background: #fafafa; color: #9ea39e; }
 .settings-update-row { background: #f8f8f8; border-radius: 12px; min-height: 48px; padding: 0 16px 0 8px; }
 .settings-update-row .settings-update-action { min-width: 32px; min-height: 32px; border-radius: 8px; background: #f3f3f3; }
 .settings-update-row .settings-update-action.idle { background: transparent; }
@@ -201,6 +204,9 @@ scrollbar slider { min-width: 8px; min-height: 32px; border: 0; border-radius: 8
 .provider-arrow { transform: scaleY(-1); }
 .flat-button.settings-refresh { min-height: 24px; }
 .settings-folder-row { background: #f8f8f8; border-radius: 12px; padding: 0 8px 0 16px; min-height: 48px; }
+.settings-action-row .settings-inline-action, .settings-action-row .settings-inline-action:disabled { background: transparent; }
+.settings-action-row:hover .settings-inline-action:not(:disabled),
+.settings-action-row .settings-inline-action:focus-visible { background: #ebebeb; }
 .colour-button .button-label { font-weight: 500; }
 .provider-card:not(.connected) .provider-action .button-label { opacity: 0; }
 .provider-card:hover .provider-action .button-label, .provider-card:focus-within .provider-action .button-label { opacity: 1; }

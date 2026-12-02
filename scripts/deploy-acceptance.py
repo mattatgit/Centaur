@@ -35,18 +35,21 @@ def saved_editor(explicit):
 
 def seed(package, profile, raw):
     from deploy_check import Client
+    from omp_test_fixture import build_app_fixture
+    build_app_fixture(Path(os.environ["CENTAUR_AGENT"]),json.loads(raw))
     client = Client(package, profile)
     try:
         client.wait(lambda state: state.get("snapshotReady"), "Disposable coordinator")
-        client.send("create", name="Inkpad Deploy Test")
-        client.wait(lambda state: state.get("sourcePath"), "Disposable project")
+        client.send("create", name="Inkpad Deploy Test", description="Recreate the saved editor", generate=True)
+        client.wait(lambda state: state.get("project",{}).get("revision")==2, "Disposable saved editor")
         source = Path(client.snapshot["sourcePath"])
         if source.parent.parent != profile/"projects" or source.name != "App.gtk.json":
             raise ValueError("The coordinator did not return a disposable project.")
-        source.write_bytes(raw)
-        subprocess.run(["git","-C",str(source.parent),"add","--","App.gtk.json"], check=True)
-        subprocess.run(["git","-C",str(source.parent),"-c","user.name=Centaur Acceptance",
-                        "-c","user.email=acceptance@invalid","commit","-qm","Copy saved editor for Deploy acceptance"], check=True)
+        if source.read_bytes()!=raw:
+            source.write_bytes(raw)
+            subprocess.run(["git","-C",str(source.parent),"add","--","App.gtk.json"], check=True)
+            subprocess.run(["git","-C",str(source.parent),"-c","user.name=Centaur Acceptance",
+                            "-c","user.email=acceptance@invalid","commit","-qm","Copy saved editor for Deploy acceptance"], check=True)
         return source
     finally:
         client.close()

@@ -47,7 +47,7 @@ int main(int argc, char **argv) {
             {"updateBlocked", controller.updateBlocked()}, {"updateHeld", controller.updateHeld()},
             {"snapshotReady", controller.snapshotReady()},
             {"agentModel", controller.agentModel()}, {"agentExecutable", controller.agentExecutable()}, {"localAgentRuntime", controller.localAgentRuntime()},
-            {"defaultAgentName", controller.defaultAgentName()}, {"selectedModel", controller.selectedModel()},
+            {"selectedModel", controller.selectedModel()},
             {"preferencesSaved", controller.preferencesSaved()},
             {"importSource",controller.importSource()},
             {"invitation", controller.invitationCode()}, {"inviting", controller.inviting()}, {"localAddress", controller.localAddress()},
@@ -90,7 +90,7 @@ int main(int argc, char **argv) {
             else if (type == "open") controller.openProject(id);
             else if (type == "close") controller.closeProject();
             else if (type == "author") controller.setAuthor(command["name"].toString());
-            else if (type == "agentDefaults") settingsValid = controller.setAgentDefaults(command);
+            else if (type == "agentDefaults") settingsValid = command["model"].isString() && controller.setSelectedModel(command["model"].toString());
             else if (type == "message") {
                 activityTiming("bridgeReceived",command["clientId"].toString());
                 QJsonArray attachments;
@@ -126,10 +126,6 @@ int main(int argc, char **argv) {
             else if (type == "refreshDisplayModel") controller.refreshDisplayModel(command["runtimeModel"].toString());
             else if (type == "cancel" && (id.isEmpty() || id == controller.projectId()))
                 controller.cancelAgent(command["requestId"].toString());
-            else if (type == "agentName") {
-                if (id.isEmpty()) controller.renameAgent(command["name"].toString());
-                else controller.renameProjectAgent(id, command["name"].toString());
-            }
             else if (type == "annotation") {
                 const auto annotation = command["annotation"].toObject();
                 if (!controller.submitAnnotation(annotation, command["baseRevision"].toInt()))

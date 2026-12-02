@@ -79,7 +79,7 @@ def main():
         import sys
         fixture=root/'fixture-response.json'
         provider=root/'fixture-provider'
-        from omp_test_fixture import CONFIGURED_SETTINGS
+        from omp_test_fixture import CONFIGURED_SETTINGS,sample_app
         provider.write_text('#!'+sys.executable+'\n'+CONFIGURED_SETTINGS+'from pathlib import Path\nprint(Path('+repr(str(fixture))+').read_text())\n')
         provider.chmod(0o700)
         os.environ['CENTAUR_AGENT']=str(provider)
@@ -87,13 +87,16 @@ def main():
         guest=Client(package,root/'guest')
         try:
             host.wait(lambda s:s.get('snapshotReady'),'Host start')
-            host.send('create',name='Private Editor')
-            project=host.wait(lambda s:s.get('project',{}).get('id'),'project')
+            initial=json.loads(args.editor.read_bytes()) if args.editor else sample_app()
+            fixture.write_text(json.dumps(dict(kind='proposal',message='Create the test editor',conflict=None,gtk=initial)))
+            host.send('create',name='Private Editor',description='Create the test editor',generate=True)
+            project=host.wait(lambda s:s['project']['id'] if s.get('project',{}).get('revision')==2 else None,'built project')
             if args.editor:
                 path=Path(host.snapshot['sourcePath'])
-                path.write_bytes(args.editor.read_bytes())
-                subprocess.run(['git','-C',path.parent,'add','App.gtk.json'],check=True)
-                subprocess.run(['git','-C',path.parent,'-c','user.name=Test','-c','user.email=test@invalid','commit','-qm','Saved editor'],check=True)
+                if path.read_bytes()!=args.editor.read_bytes():
+                    path.write_bytes(args.editor.read_bytes())
+                    subprocess.run(['git','-C',path.parent,'add','App.gtk.json'],check=True)
+                    subprocess.run(['git','-C',path.parent,'-c','user.name=Test','-c','user.email=test@invalid','commit','-qm','Saved editor'],check=True)
             host.send('invite',address=args.transport)
             invitation=host.wait(lambda s:s.get('invitation'),'invitation')
             guest.send('join',code=invitation,name='Test Guest')
@@ -257,6 +260,10 @@ def check_interface(evidence=None):
             os.environ[env]=str(target)
         workspace=root/'workspace'
         workspace.mkdir()
+        from omp_test_fixture import build_app_fixture
+        provider=root/'sample-provider'
+        build_app_fixture(provider)
+        os.environ['CENTAUR_AGENT']=str(provider)
         app=Centaur(workspace,None,None)
         result=[]
         exceptions = []
@@ -283,11 +290,11 @@ def check_interface(evidence=None):
         def start():
             app.navigate('apps')
             assert app.deployment.empty.get_visible()
-            app.service.send('create',name='Release Preview')
+            app.service.send('create',name='Release Preview',description='Create the test app',generate=True)
             GLib.timeout_add(200,form)
             return False
         def form():
-            if not app.project: return True
+            if not app.project or app.project.get('creationPending'): return True
             app.navigate('workspace')
             app.deployment.form()
             GLib.timeout_add(500,submit)

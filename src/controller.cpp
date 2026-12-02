@@ -275,15 +275,10 @@ void Controller::setAuthor(const QString &author) {
     emit changed();
 }
 
-bool Controller::setAgentDefaults(const QJsonObject &settings) {
-    if (settings.contains("agentName")) {
-        const auto name = settings["agentName"].toString().trimmed().remove('@').left(30);
-        if (name.isEmpty() || name.contains(QRegularExpression("\\s"))) { emit error("Use a single agent name without spaces."); return false; }
-        m_preferences.setValue("agent/name", name);
-    }
-    if (settings.contains("model")) m_preferences.setValue("agent/model", settings["model"].toString().left(300));
+bool Controller::setSelectedModel(const QString &model) {
+    m_preferences.setValue("agent/model", model.left(300));
     savePreferences();
-    if (settings.contains("model") && preferencesSaved()) refreshDisplayModel();
+    if (preferencesSaved()) refreshDisplayModel();
     emit preferencesChanged(); return preferencesSaved();
 }
 
@@ -410,7 +405,6 @@ void Controller::voteOnProposal(const QString &proposalId, const QString &choice
     command({{"type", reject ? "rejectProposal" : "accept"}, {"proposalId", proposalId}, {"choice", choice}});
 }
 void Controller::renameAgent(const QString &name) { command({{"type", "agentName"}, {"name", name}}); }
-void Controller::renameProjectAgent(const QString &id, const QString &name) { route(id, {{"type", "agentName"}, {"name", name}}); }
 void Controller::cancelAgent(const QString &requestId) {
     const auto target = requestId.isEmpty() ? project()["agentActivity"].toMap()["requestId"].toString() : requestId;
     command({{"type", "cancel"}, {"requestId", target}});

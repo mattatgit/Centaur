@@ -83,7 +83,7 @@ bool Session::importCommand(const QJsonObject &command, QIODevice *sender) {
         if (sourceType=="github" && !branch.isEmpty()) source["branch"]=branch;
         if (type == "importProject") {
             QString error;
-            id = m_workspace.createProject(command["name"].toString(), "Imported project", &error, "gtk4-v1", true);
+            id = m_workspace.createProject(command["name"].toString(), "Imported project", &error, "gtk4-v1", Workspace::InitialSource::Import);
             if (id.isEmpty()) { fail(error); return true; }
             state = m_workspace.load(id);
             state["import"] = QJsonObject{{"instructions", command["instructions"].toString().left(12000)},

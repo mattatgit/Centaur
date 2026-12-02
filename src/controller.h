@@ -60,8 +60,7 @@ public:
     QJsonArray endedShares() const;
     void resolveEndedShare(const QString &id, bool retain);
     void setAuthor(const QString &author);
-    bool setAgentDefaults(const QJsonObject &settings);
-    QString defaultAgentName() const { return m_preferences.value("agent/name", "centaur").toString(); }
+    bool setSelectedModel(const QString &model);
     QString selectedModel() const {
         const auto model = m_preferences.value("agent/model").toString();
         return model.isEmpty() ? qEnvironmentVariable("CENTAUR_MODEL") : model;
@@ -126,7 +125,6 @@ public:
     Q_INVOKABLE void undoAnnotation();
     Q_INVOKABLE void acceptProposal();
     Q_INVOKABLE void renameAgent(const QString &name);
-    void renameProjectAgent(const QString &id, const QString &name);
     Q_INVOKABLE void cancelAgent(const QString &requestId = {});
     Q_INVOKABLE void startPreview();
     Q_INVOKABLE void stopPreview();

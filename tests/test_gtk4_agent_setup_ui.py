@@ -14,6 +14,55 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'gtk4/embedding'))
                      (os.environ.get('WAYLAND_DISPLAY') or os.environ.get('DISPLAY')),
                      'requires the native packaged GTK environment and display')
 class SetupInterfaceTests(unittest.TestCase):
+    def check_provider_refresh_and_browser_completion(self,app,audit,until,click):
+        settings=app.settings
+        retry=app.targets['provider-retry']
+        self.assertNotIn('provider-refresh',app.targets)
+        self.assertFalse(retry.get_visible())
+        audit.with_suffix('.read-error').touch()
+        app.navigate('projects'); app.navigate('settings')
+        until(retry.get_visible)
+        audit.with_suffix('.read-error').unlink()
+        click('provider-retry')
+        until(lambda: not settings.refreshing)
+        self.assertFalse(retry.get_visible())
+
+        # The fixture deliberately keeps its external catalog in process
+        # memory, as OMP does. Reopening must observe an out-of-process login.
+        audit.with_suffix('.external').touch()
+        app.navigate('projects'); app.navigate('settings')
+        until(lambda: 'model-option-openai-codex/gpt-6.2-astra' in app.targets)
+        self.assertIn('model-option-openai-codex/gpt-6.2-sol',app.targets)
+        audit.with_suffix('.external').unlink()
+        app.navigate('projects'); app.navigate('settings')
+        until(lambda: 'model-option-openai-codex/gpt-6.2-astra' not in app.targets)
+
+        audit.with_suffix('.browser').touch()
+        click('provider-anthropic')
+        until(lambda: settings.auth_prompt is not None)
+        challenge,dialog=settings.auth_prompt
+        with patch.object(settings.rpc,'answer',wraps=settings.rpc.answer) as answer:
+            settings.auth_event({'method':'cancel','targetId':'unrelated'})
+            self.assertIs(app.active_form,dialog)
+            settings.auth_event({'method':'cancel','targetId':challenge})
+            self.assertIsNone(app.active_form)
+            # Some providers complete login without cancelling the manual
+            # fallback prompt. The terminal login response must close it too.
+            settings.auth_event({'method':'input','id':'second-prompt','title':'Manual fallback'})
+            self.assertEqual(app.active_form.get_title(),'Manual fallback')
+            audit.with_suffix('.browser-complete').touch()
+            until(lambda: 'model-option-anthropic/chosen' in app.targets)
+            self.assertIsNone(app.active_form)
+            answer.assert_not_called()
+        audit.with_suffix('.browser').unlink()
+        click('provider-anthropic')
+        until(lambda: app.active_form and app.active_form.get_title()=='Disconnect account')
+        account=next(child for child in app.active_form.content
+                     if getattr(child,'centaur_label',None) and child.centaur_label.get_text()=='Disposable account')
+        account.emit('clicked')
+        until(lambda: 'model-option-anthropic/chosen' not in app.targets)
+        self.assertFalse(retry.get_visible())
+
     def test_shared_setup_navigation_and_guest_routing(self):
         from gi.repository import GLib
         from shell import Centaur, Gtk
@@ -62,6 +111,45 @@ class SetupInterfaceTests(unittest.TestCase):
                 widget=app.targets[name]
                 self.assertTrue(widget.is_sensitive(),name)
                 widget.emit('clicked')
+            def check_action_hover(action, name):
+                from gi.repository import Graphene
+                from PIL import Image
+                row=action.get_parent()
+                ok,bounds=row.compute_bounds(app.settings_inner)
+                self.assertTrue(ok)
+                app.settings.scroll.get_vadjustment().set_value(max(0,bounds.get_y()-64))
+                pump()
+                def background_alpha():
+                    snapshot=Gtk.Snapshot.new()
+                    Gtk.WidgetPaintable.new(action).snapshot(snapshot,action.get_width(),action.get_height())
+                    area=Graphene.Rect().init(0,0,action.get_width(),action.get_height())
+                    texture=app.window.get_renderer().render_texture(snapshot.to_node(),area)
+                    sample=Path(tmp)/'action-sample.png'
+                    self.assertTrue(texture.save_to_png(str(sample)))
+                    with Image.open(sample) as image:
+                        return image.convert('RGBA').getpixel((5,8))[3]
+                self.assertEqual(background_alpha(),0)
+                capture(name+'-rest')
+                row.set_state_flags(Gtk.StateFlags.PRELIGHT,False)
+                pump()
+                self.assertEqual(background_alpha(),255)
+                capture(name+'-row-hover')
+                if action==setup.settings_row.action:
+                    job['available']=False
+                    setup.refresh()
+                else:
+                    action.set_sensitive(False)
+                pump()
+                self.assertFalse(action.is_sensitive())
+                self.assertEqual(background_alpha(),0)
+                if action==setup.settings_row.action:
+                    job['available']=True
+                    setup.refresh()
+                else:
+                    action.set_sensitive(True)
+                row.unset_state_flags(Gtk.StateFlags.PRELIGHT)
+                app.settings.scroll.get_vadjustment().set_value(0)
+                pump()
             service = bridge.return_value
             service.send.return_value=True
             setup = app.agent_setup
@@ -70,9 +158,42 @@ class SetupInterfaceTests(unittest.TestCase):
                 setup.refresh()
                 self.assertEqual(app.targets['create-main'].centaur_label.get_text(), 'Set up agent')
                 capture('projects-246-4699')
-                click('join')
+                self.assertFalse(app.targets['project-menu'].get_mapped())
+                self.assertTrue(app.empty_join.get_mapped() and app.empty_join.get_focusable())
+                ok,area=app.empty_join.compute_bounds(app.window)
+                self.assertTrue(ok)
+                hit=app.window.pick(area.get_x()+area.get_width()/2,area.get_y()+area.get_height()/2,Gtk.PickFlags.DEFAULT)
+                self.assertTrue(hit==app.empty_join or (hit and hit.is_ancestor(app.empty_join)))
+                click('empty-join')
                 self.assertIn('join',app.active_form.get_title().lower())
+                def join_geometry():
+                    pump()
+                    card=app.active_form.content
+                    ok,bounds=app.join_submit.compute_bounds(card)
+                    self.assertTrue(ok)
+                    self.assertEqual(round(card.get_width()-bounds.get_x()-bounds.get_width()),24)
+                    return bounds.get_x()
+                join_at=join_geometry()
+                capture('join-51-1453')
+                app.join_problem.set('This invitation has already been used.',True)
+                self.assertEqual(join_geometry(),join_at)
+                capture('join-inline-error')
+                app.join_problem.clear()
+                self.assertEqual(join_geometry(),join_at)
                 app.dismiss_dialog(app.active_form)
+                app.data['projects']=[{'id':'joined'}]
+                setup.refresh()
+                self.assertTrue(app.join_shortcut.get_visible())
+                click('join-shortcut')
+                self.assertEqual(app.active_form.get_title(),'Join a project')
+                app.dismiss_dialog(app.active_form)
+                app.data['projects']=[]
+                setup.refresh()
+                app.navigate('settings')
+                pump()
+                check_action_hover(setup.settings_row.action,'settings-install-action')
+                check_action_hover(app.targets['settings-open-folder'],'settings-folder-action')
+                app.navigate('projects')
                 click('create-main')
                 capture('initial-246-3511')
                 click('setup-install')
@@ -124,6 +245,7 @@ class SetupInterfaceTests(unittest.TestCase):
                         self.assertLess(time.monotonic(),deadline,'Settings operation timed out')
                         pump()
                 until(lambda: app.settings.login_providers)
+                self.check_provider_refresh_and_browser_completion(app,Path(tmp)/'operations',until,click)
                 self.assertEqual(app.settings.current_model,{})
                 self.assertFalse(setup.ready())
                 click('provider-anthropic')
@@ -146,6 +268,8 @@ class SetupInterfaceTests(unittest.TestCase):
                 setup.refresh()
                 self.assertEqual(app.page,'settings')
                 self.assertEqual(app.targets['create-main'].centaur_label.get_text(),'Create')
+                self.assertTrue(app.targets['project-menu'].get_visible())
+                self.assertFalse(app.join_shortcut.get_visible() or app.empty_join.get_visible())
                 app.settings.scroll.get_vadjustment().set_value(0)
                 capture('settings-installed-246-2580')
                 app.navigate('projects')

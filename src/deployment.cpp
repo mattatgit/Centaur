@@ -70,7 +70,7 @@ void Session::deployCommand(QJsonObject state, const QJsonObject &command, const
     }
     const auto revision = command["baseRevision"].toInt(-1);
     const auto sharing = m_network->sharing(id);
-    if (state["archived"].toBool() || state["appFormat"] != "gtk4-v1" || !projectMember(member,sharing) ||
+    if (state["archived"].toBool() || state["creationPending"].toBool() || state["appFormat"] != "gtk4-v1" || !projectMember(member,sharing) ||
         revision != state["revision"].toInt() || !m_updateToken.isEmpty()) {
         fail("Reopen Deploy on the current saved application."); return;
     }
