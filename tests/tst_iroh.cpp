@@ -1,3 +1,4 @@
+#include "ompfixture.h"
 #include "controller.h"
 #include <QtTest>
 #include <QTemporaryDir>
@@ -25,7 +26,7 @@ private slots:
         QTemporaryDir home, first, second, legacy;
         const auto fake = home.path() + "/agent";
         const QString source = "import QtQuick\nRectangle { width: 520; height: 640; color: \"green\" }\n";
-        const auto script = "#!" + QStandardPaths::findExecutable("sh").toUtf8() + "\ncat >/dev/null\ncat <<'REPLY'\n"
+        const auto script = "#!" + QStandardPaths::findExecutable("sh").toUtf8() + ompVersionCheck + "\ncat >/dev/null\ncat <<'REPLY'\n"
             + QJsonDocument(QJsonObject{{"kind", "proposal"}, {"message", "Make it green"}, {"conflict", QJsonValue::Null}, {"qml", source}}).toJson(QJsonDocument::Compact) + "\nREPLY\n";
         QVERIFY(Workspace::writeFile(fake, script)); QVERIFY(QFile::setPermissions(fake, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
         const auto previous = qgetenv("CENTAUR_AGENT"); const bool hadAgent = qEnvironmentVariableIsSet("CENTAUR_AGENT");

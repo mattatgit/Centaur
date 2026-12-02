@@ -1,5 +1,7 @@
 #pragma once
 #include <QObject>
+#include <QFileInfo>
+#include <QHash>
 #include <QProcess>
 #include <QTimer>
 #include <QJsonObject>
@@ -23,6 +25,8 @@ public:
     explicit Agent(QObject *parent = nullptr, int deadlineMs = 180000, QString designSocket = "/run/centaur-figma.sock");
     ~Agent() override;
     bool available() const;
+    QJsonObject runtime() const;
+    void refreshRuntime() { m_versionCache.clear(); }
     QString executable() const;
     bool busy() const;
     void ask(const QString &projectPath, const QJsonObject &state, const QString &source,
@@ -58,6 +62,8 @@ private:
     void failRun(const QString &code, const QString &message);
     EditIssue m_issue;
     QJsonValue m_reportedConflict;
+    mutable QHash<QString,QString> m_versionCache;
+    QString runtimeVersion(const QFileInfo &file) const;
     QProcess m_process;
     QTimer m_timeout, m_streamCaptionTimer;
     QString m_pendingStreamPhase;

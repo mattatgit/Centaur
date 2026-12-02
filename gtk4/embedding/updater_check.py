@@ -11,7 +11,7 @@ import signal
 import subprocess
 import sys
 import time
-from check import read,until,target
+from check import read,until,target,settings_target
 from integration_check import Bridge
 from test_driver import Driver
 from updater import Runtime, CACHE, KEY, NIX_FLAGS, RELEASE_TAGS, update_system, validate_manifest
@@ -19,6 +19,7 @@ from download_progress import DownloadProgress, download_plan, path_info
 from PIL import Image
 from build_display import compact_version
 from progress_check import check_progress
+from omp_test_fixture import CONFIGURED_SETTINGS
 
 
 def download_counter(folder,manifest):
@@ -42,7 +43,7 @@ def download_counter(folder,manifest):
 def maintenance(folder,env):
     root=folder/'maintenance'; root.mkdir()
     agent=folder/'waiting-agent'
-    agent.write_text('#!'+sys.executable+'\nimport sys,time\nsys.stdin.read()\ntime.sleep(30)\n')
+    agent.write_text('#!'+sys.executable+'\n'+CONFIGURED_SETTINGS+'import sys,time\nsys.stdin.read()\ntime.sleep(30)\n')
     agent.chmod(0o700)
     held=dict(env,CENTAUR_UPDATE_STARTING='native-updater-check',CENTAUR_AGENT=str(agent))
     host=subprocess.Popen([env['CENTAUR_GTK_HOST'],'--data-dir',str(root)],env=held)
@@ -90,7 +91,7 @@ def main():
     feed = folder/'release.json'
     feed.write_text(json.dumps({'tag_name':RELEASE_TAGS[system],'draft':False,'prerelease':True,'body':json.dumps(manifest)}))
     env['CENTAUR_UPDATER_FIXTURE_FEED']=feed.as_uri()
-    agent=folder/'agent'; agent.write_text('#!'+sys.executable+'\nprint(\'{"kind":"question","message":"Updater connection test"}\')\n'); agent.chmod(0o700)
+    agent=folder/'agent'; agent.write_text('#!'+sys.executable+'\n'+CONFIGURED_SETTINGS+'print(\'{"kind":"question","message":"Updater connection test"}\')\n'); agent.chmod(0o700)
     env['CENTAUR_AGENT']=str(agent)
     profile=home/'.local/state/nix/profiles/centaur-gtk4'; profile.parent.mkdir(parents=True)
     nix=['nix','--extra-experimental-features','nix-command flakes','--max-jobs','0','--builders','','--option','fallback','false']
@@ -135,15 +136,7 @@ def main():
         until(lambda:state().get('windowSize')==[1440,1024],'Update fixture did not allocate its native window')
         driver.ipc(f'[con_id={window}] move position 0 px 0 px')
         def reach(name):
-            for _ in range(24):
-                x,y,w,h=target(state,name)
-                if name!='update-app' or 80<=y and y+h<=state()['windowSize'][1]-16: return x,y,w,h
-                # App is below the fold in the full Settings page. Exercise
-                # native scrolling instead of clicking an off-window target.
-                r=driver.rect(window)
-                driver.ipc(f"seat seat0 cursor set {round(r['x']+x+w/2)} {round(r['y']+state()['windowSize'][1]/2)}")
-                driver.seat_command('motion 0 0');driver.scroll(up=y<80)
-            raise AssertionError('Settings updater could not be scrolled into view')
+            return settings_target(driver,state,window,name) if name=='update-app' else target(state,name)
         def click(name):
             if name in ('create','join'): click('project-menu')
             x,y,w,h=reach(name)
@@ -189,6 +182,10 @@ def main():
         assert state()['updater']['footerFocused'] and state()['updater']['iconState']=='available','Footer action is not keyboard accessible'
         click('nav-projects'); click('nav-settings')
         assert state()['updater']['version'].endswith('+0000000'),'Settings reported the wrong installed version'
+        running=compact_version(state()['updater']['version'])
+        offered=compact_version(manifest['version'].removeprefix('Centaur GTK4 '))
+        assert state()['updater']['settingsVersion']==running and running!=offered
+        assert state()['updater']['status']=='Centaur '+offered+' is available'
         driver.screenshot(window,folder/'update-available.png')
         click('update-app');until(lambda:state()['updater']['confirmationVisible'],'Settings did not ask before downloading')
         assert not state()['updater']['work'] and profile.resolve()==previous
@@ -272,6 +269,8 @@ def main():
         until(lambda:state().get('pid')==new_pid and state()['page']=='settings' and state()['updater']['version']==manifest['version'].removeprefix('Centaur GTK4 '),'Settings update did not restore its page/version')
         until(lambda:state()['updater']['completionWaiting'],'Settings completion did not preserve its receipt')
         assert state()['updater']['iconState']=='disabled' and not state()['updater']['completionUntil']
+        assert state()['updater']['settingsIcon']=='complete' and state()['updater']['settingsVersion']==offered
+        assert state()['updater']['status']=='Updated to '+offered
         assert profile.resolve()==Path(manifest['storePath'])
         for name,content in before.items():assert (data/name).read_bytes()==content,'Settings update changed saved data '+name
         assert qt.resolve()==previous and (qt_data/'keep').read_text()=='preserved Qt data'

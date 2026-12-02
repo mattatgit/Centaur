@@ -5,6 +5,8 @@
 #include <QJsonDocument>
 #include <QJsonArray>
 #include <QStandardPaths>
+#include <QDir>
+#include <QVersionNumber>
 #include <QFileInfo>
 #include <QFile>
 #include <QTemporaryFile>
@@ -234,11 +236,66 @@ void Agent::readMessage(const QJsonObject &message, bool complete) {
     }
 }
 
-QString Agent::executable() const {
-    const auto configured = qEnvironmentVariable("CENTAUR_AGENT");
-    return configured.isEmpty() ? QStandardPaths::findExecutable("omp") : configured;
+QString Agent::runtimeVersion(const QFileInfo &file) const {
+    if (!file.isFile() || !file.isExecutable()) return {};
+    const auto key = file.canonicalFilePath() + '\n' + QString::number(file.lastModified().toMSecsSinceEpoch())
+                     + '\n' + QString::number(file.size());
+    if (m_versionCache.contains(key)) return m_versionCache.value(key);
+    QProcess probe;
+    probe.setStandardInputFile(QProcess::nullDevice());
+    probe.setStandardErrorFile(QProcess::nullDevice());
+    probe.setWorkingDirectory(QDir::tempPath());
+    probe.start(file.absoluteFilePath(), {"--version"});
+    QString version;
+    if (probe.waitForFinished(3500) && probe.exitStatus() == QProcess::NormalExit && probe.exitCode() == 0) {
+        static const QRegularExpression format(R"(^omp/(\d+\.\d+\.\d+(?:[-+][\w.+-]+)?)$)");
+        const auto match = format.match(QString::fromUtf8(probe.read(128)).trimmed());
+        if (match.hasMatch() && QVersionNumber::fromString(match.captured(1)) >= QVersionNumber(18,12,3))
+            version = match.captured(1);
+    }
+    if (probe.state() != QProcess::NotRunning) { probe.kill(); probe.waitForFinished(1000); }
+    if (m_versionCache.size() >= 16) m_versionCache.clear();
+    m_versionCache.insert(key, version);
+    return version;
 }
-bool Agent::available() const { return QFileInfo(executable()).isExecutable(); }
+
+QJsonObject Agent::runtime() const {
+    auto result = [](const QString &status, const QString &source, const QString &message = {},
+                     const QString &path = {}, const QString &version = {}) {
+        return QJsonObject{{"status",status},{"source",source},{"message",message},{"executable",path},{"version",version}};
+    };
+    const auto explicitPath = qEnvironmentVariable("CENTAUR_AGENT");
+    if (!explicitPath.isEmpty()) {
+        const QFileInfo file(explicitPath.contains('/') ? explicitPath : QStandardPaths::findExecutable(explicitPath));
+        const auto version = runtimeVersion(file);
+        if (version.isEmpty())
+            return result("brokenExplicit","explicit","The OMP selected by CENTAUR_AGENT is unavailable or incompatible. Correct that path or remove the override, then refresh.");
+        return result("ready","explicit",{},file.absoluteFilePath(),version);
+    }
+    const auto stateHome = qEnvironmentVariable("XDG_STATE_HOME", QDir::homePath() + "/.local/state");
+    const QFileInfo managed(stateHome + "/nix/profiles/centaur-omp/bin/omp");
+    auto dirs = qEnvironmentVariable("PATH").split(QDir::listSeparator(), Qt::SkipEmptyParts);
+    dirs.append(QDir::homePath() + "/.local/bin"); // GNOME need not inherit a login shell's PATH.
+    dirs.removeDuplicates();
+    bool incompatible = false;
+    for (const auto &dir : dirs) {
+        if (!QDir::isAbsolutePath(dir)) continue;
+        const QFileInfo file(QDir(dir).filePath("omp"));
+        if (!file.isFile() || !file.isExecutable() || file.canonicalFilePath() == managed.canonicalFilePath()) continue;
+        const auto version = runtimeVersion(file);
+        if (!version.isEmpty()) return result("ready","external",{},file.absoluteFilePath(),version);
+        incompatible = true;
+    }
+    const auto version = runtimeVersion(managed);
+    if (!version.isEmpty()) return result("ready","managed",{},managed.absoluteFilePath(),version);
+    if (managed.exists() || managed.isSymLink() || incompatible)
+        return result("incompatible", managed.exists() ? "managed" : "external",
+                      "A compatible OMP installation is required. Install the Centaur agent or repair your existing runtime.");
+    return result("missing",{});
+}
+
+QString Agent::executable() const { return runtime()["executable"].toString(); }
+bool Agent::available() const { return !executable().isEmpty(); }
 bool Agent::busy() const { return m_resolving || m_designSocket || m_process.state() != QProcess::NotRunning; }
 void Agent::cancel() {
     closeDesignSocket();

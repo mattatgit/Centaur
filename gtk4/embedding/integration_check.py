@@ -8,7 +8,7 @@ import sys
 import threading
 import time
 from PIL import Image
-from check import until, read, target
+from check import until, read, target, settings_target
 from test_driver import Driver
 from ink_check import check_ink, assert_capture,place_agent_pointer
 from window_controls_check import check_window_controls
@@ -44,6 +44,12 @@ class Checks(list):
 
 
 def main():
+    if len(sys.argv)==3 and sys.argv[1]=='--agent-setup':
+        import unittest
+        from test_gtk4_agent_setup_ui import SetupInterfaceTests
+        os.environ['CENTAUR_SETUP_CAPTURES']=str(Path(sys.argv[2]).resolve())
+        result=unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromTestCase(SetupInterfaceTests))
+        return int(not result.wasSuccessful() or bool(result.skipped))
     if len(sys.argv) in (2,3) and sys.argv[1] == '--deploy-ui':
         from deploy_check import check_interface
         return check_interface(Path(sys.argv[2]).resolve() if len(sys.argv)==3 else None)
@@ -111,7 +117,8 @@ if cfg.get('fixtureProgressGate'):
  sys.exit(3)
 """
     fixture=fixture.replace("p=pathlib.Path(reply); answer=p.read_text()\n","p=pathlib.Path(reply); answer=p.read_text()\n"+gated)
-    agent.write_text('#!'+sys.executable+'\n'+fixture.replace('REQUEST_RECORD',repr(str(request_record))).replace('REPLY_FILE',repr(str(reply_file))))
+    from omp_test_fixture import VERSION_QUERY
+    agent.write_text('#!'+sys.executable+'\n'+VERSION_QUERY+fixture.replace('REQUEST_RECORD',repr(str(request_record))).replace('REPLY_FILE',repr(str(reply_file))))
     agent.chmod(0o700)
     # The disposable compositor has no desktop portal. Exercise GTK's native
     # chooser fallback here; the owner's GNOME portal remains acceptance work.
@@ -121,6 +128,7 @@ if cfg.get('fixtureProgressGate'):
         if root not in roots: roots.append(root)
         (report/'shell.json').unlink(missing_ok=True)
         launch_env=env.copy()
+        if name=='guest': launch_env['CENTAUR_AGENT']=str(folder/'guest-without-omp')
         if name=='multiplayer-guest': launch_env.pop('CENTAUR_AUTHOR',None)
         process=subprocess.Popen([str(executable),'--data-dir',str(root),'--report-dir',str(report)],env=launch_env)
         processes.append(process)
@@ -137,7 +145,10 @@ if cfg.get('fixtureProgressGate'):
             until(lambda:state().get('page')=='projects' and not state().get('motion',{}).get('workspaceRunning'),
                   'Projects navigation did not settle before opening its menu')
             if name not in state().get('targets',{}): click(state,window,'project-menu')
-        x,y,w,h=target(state,name)
+        if name.startswith(('settings-','provider-')) and state()['page']=='settings':
+            x,y,w,h=settings_target(driver,state,window,name)
+        else:
+            x,y,w,h=target(state,name)
         driver.click(window,round(x+w/2),round(y+h/2))
         time.sleep(.15)
     def message(state,window,text):

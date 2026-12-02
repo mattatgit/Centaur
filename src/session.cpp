@@ -527,8 +527,9 @@ void Session::publish(const QString &id) {
         if (m_activities.contains(state["id"].toString())) state["agentActivity"]=m_activities.value(state["id"].toString());
         states.append(state);
     }
+    const auto runtime = m_agent.runtime();
     QJsonObject data{{"type", "snapshot"}, {"projects", QJsonArray::fromVariantList(projects)},
-        {"states", states}, {"agentAvailable", m_agent.available()}, {"agentExecutable", m_agent.executable()},
+        {"states", states}, {"localAgentRuntime", runtime}, {"agentAvailable", runtime["status"] == "ready"}, {"agentExecutable", runtime["executable"]},
         {"busyProject", m_agent.busy() ? m_agentProject : m_validatingProject}, {"changedProject", id},
         {"updateBlocked", updateBlocked()}, {"updateHeld", !m_updateToken.isEmpty()}, {"localWindows", m_peers.size()}};
     emit snapshot(data);
@@ -589,6 +590,10 @@ void Session::handle(const QJsonObject &command, QIODevice *sender) {
         reply(sender, {{"type", strokeId.isEmpty() ? "error" : "annotationRejected"}, {"message", message}, {"annotationId", strokeId}});
     };
     if (type=="message") activityTiming("hostReceived",command["clientId"].toString());
+    if (type=="refreshAgentRuntime") {
+        if (sender && !m_peers.contains(qobject_cast<QLocalSocket *>(sender))) return;
+        m_agent.refreshRuntime(); publish(); return;
+    }
     if (type=="refreshDisplayModel") {
         if (sender && !m_peers.contains(qobject_cast<QLocalSocket *>(sender))) return;
         const QSettings preferences(m_workspace.root() + "/preferences.ini", QSettings::IniFormat);

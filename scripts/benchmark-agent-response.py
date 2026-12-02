@@ -65,6 +65,8 @@ def invoke(omp, args, forward):
 
 
 def observe(args):
+    if args == ["--version"]:
+        os.execv(os.environ["BENCH_OMP"],[os.environ["BENCH_OMP"],"--version"])
     root = Path(os.environ['BENCH_PRIVATE'])
     folder = Path(tempfile.mkdtemp(dir=root))
     replay = []

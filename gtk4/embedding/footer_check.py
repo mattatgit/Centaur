@@ -7,21 +7,22 @@ import gi
 gi.require_version('Gtk','4.0');gi.require_version('Gdk','4.0')
 from gi.repository import Gdk,Gio,GLib,Gtk
 from PIL import Image
-from ui import box,margins,Modal
+from ui import box,label,margins,Modal
 from update_ui import UpdateControls
-from updater import write_json
+from updater import installation_lock,write_json
 
 
 def check_footer(driver,folder):
     folder.mkdir();Gtk.init()
     app=Gtk.Application(application_id='org.centaur.Gtk4',flags=Gio.ApplicationFlags.NON_UNIQUE);app.register()
-    window=Gtk.ApplicationWindow(application=app,title='Centaur updater presentation check',default_width=560,default_height=480,decorated=False)
+    window=Gtk.ApplicationWindow(application=app,title='Centaur updater presentation check',default_width=552,default_height=480,decorated=False)
     provider=Gtk.CssProvider();provider.load_from_path(str(Path(__file__).with_name('shell.css')))
     Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(),provider,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
-    overlay=Gtk.Overlay();root=margins(box(True,24),24);overlay.set_child(root);window.set_child(overlay)
-    entry=Gtk.Entry();root.append(entry);section=box(True,16);root.append(section);footer=box(spacing=8);footer.set_size_request(-1,48);root.append(footer)
+    overlay=Gtk.Overlay();overlay.add_css_class('panel');root=margins(box(True,24),24);overlay.set_child(root);window.set_child(overlay)
+    entry=Gtk.Entry();root.append(entry);section=box(True,16);section.append(label('App','section-title'));root.append(section)
+    footer=box(spacing=8);footer.set_size_request(-1,48);root.append(footer)
     owner=SimpleNamespace(update_session=None,version=lambda:'0.4.0-preview+4451f19',targets={},update_footer=footer,
-        closing=False,window=window,root_overlay=overlay,top=Gtk.Box(),active_form=None)
+        closing=False,window=window,root_overlay=overlay,top=Gtk.Box(),active_form=None,page='settings')
     def dismiss(dialog):
         dialog.destroy()
         if owner.active_form is dialog:owner.active_form=None
@@ -59,7 +60,9 @@ def check_footer(driver,folder):
         stable=[bounds(controls.footer_button),bounds(controls.footer_version)]
         assert bounds(controls.icon)[2:]==[16,16] and controls.footer_button.get_sensitive()
         assert controls.icon.state=='disabled' and controls.footer_version.get_text()=='V0.4 4451f19'
-        assert controls.version.get_text()=='Centaur V0.4 4451f19'
+        assert controls.version.get_text()==controls.footer_version.get_text()
+        assert bounds(controls.settings_icon)[2:]==[16,16] and bounds(controls.button)[2:]==[32,32]
+        assert bounds(owner.targets['settings-update-row'])[3]==48
         photo('disabled')
         with patch('update_ui.check_update',return_value=None) as discover:
             click(controls.footer_button); wait(lambda:not controls.checking,'Footer discovery did not finish')
@@ -74,8 +77,17 @@ def check_footer(driver,folder):
             assert 898<controls.next_check-time.monotonic()<=900;gate.set()
             wait(lambda:not controls.checking,'Discovery did not finish')
         assert window.get_focus()==focus and controls.icon.state=='available' and owner.active_form is None
+        assert controls.settings_icon.state=='available' and controls.status.get_text()=='Centaur V0.4 abcdef0 is available'
+        assert controls.version.get_text()=='V0.4 4451f19'
         assert [bounds(controls.footer_button),bounds(controls.footer_version)]==stable
-        photo('available');evidence['checks'].append('real-background-check-schedule-no-focus-theft-stable-geometry')
+        settle(.12);photo('available');evidence['checks'].append('real-background-check-schedule-no-focus-theft-stable-geometry')
+        with patch('updater.state_path',return_value=folder/'fixture-state'), patch.object(controls,'blocked',return_value=False):
+            with installation_lock():
+                click(controls.button);click(owner.targets['update-confirm'])
+                assert 'installation or update is in progress' in controls.status.get_text()
+                assert not controls.work and not controls.process and controls.button.get_sensitive()
+            assert not controls.work and not controls.process
+        evidence['checks'].append('confirmed-app-update-cannot-interrupt-active-agent-installation')
         with patch.object(controls,'start_update',side_effect=lambda m:started.append(m)):
             for endpoint in (controls.button,controls.footer_button):
                 click(endpoint);assert controls.confirmation and controls.confirmation.get_visible()
@@ -104,7 +116,8 @@ def check_footer(driver,folder):
         for phase in ('starting','downloading','verifying','ready'):
             write_json(work/'status.json',{'phase':phase,'message':'Downloaded 2.1 of 16.5 MB'})
             controls.tick();settle(.06)
-            assert controls.icon.state=='updating' and not controls.footer_button.get_sensitive()
+            assert controls.icon.state==controls.settings_icon.state=='updating'
+            assert not controls.footer_button.get_sensitive() and not controls.button.get_sensitive()
         frames=[];centres=[]
         for i in range(5):
             settle(.11);photo('progress-'+str(i));x,y,w,h=bounds(controls.icon)
@@ -122,8 +135,12 @@ def check_footer(driver,folder):
         write_json(work/'status.json',{'phase':'failed','message':'Disposable failure'});controls.tick();settle()
         assert controls.icon.state!='complete' and not controls.completion_waiting and not controls.completion_until
         photo('failure')
+        controls.work=work;write_json(work/'status.json',{'phase':'complete','message':'Centaur updated.','version':'Centaur GTK4 0.4.0-preview+abcdef0'})
+        controls.tick();settle()
+        assert controls.settings_icon.state!='complete' and 'Could not confirm' in controls.status.get_text()
         controls.origin_page='workspace'
-        controls.work=work;write_json(work/'status.json',{'phase':'complete','message':'Centaur updated.'});controls.tick();settle()
+        controls.work=work;write_json(work/'status.json',{'phase':'complete','message':'Centaur updated.','version':'Centaur GTK4 '+owner.version()});controls.tick();settle()
+        assert controls.settings_icon.state=='complete' and controls.status.get_text()=='Updated to V0.4 4451f19'
         assert controls.icon.state=='complete' and not controls.footer_button.get_sensitive();photo('complete')
         assert [bounds(controls.footer_button),bounds(controls.footer_version)]==stable
         evidence['checks'].append('complete-checkmark-only-after-real-helper-complete-phase')
@@ -138,7 +155,7 @@ def check_footer(driver,folder):
         first_edit=time.monotonic()-10
         with patch('update_ui.time.monotonic',return_value=max(0,first_edit-30)):
             controls.tick()
-        assert controls.completion_waiting and controls.icon.state=='disabled'
+        assert controls.completion_waiting and controls.icon.state=='disabled' and controls.settings_icon.state=='complete'
         owner.page='workspace'
         with patch('update_ui.time.monotonic',return_value=first_edit):
             controls.refresh_footer()
@@ -163,6 +180,18 @@ def check_footer(driver,folder):
             controls.refresh_footer()
         assert controls.footer_status.get_text()=='' and controls.footer_version.get_text()=='V0.4 4451f19'
         evidence['checks'].append('no-update-notice-expires-without-changing-version-or-starting-download')
+        owner.data={'agentExecutable':'/discovered/bin/omp'};owner.root=folder;owner.reports=None
+        with patch.object(controls,'blocked',return_value=False),patch('update_ui.state_path',return_value=folder/'requests'),\
+             patch('updater.state_path',return_value=folder/'fixture-state'),patch('update_ui.subprocess.Popen'),\
+             patch.dict(os.environ,{'CENTAUR_GTK_PACKAGE':str(folder/'fixture-package')}):
+            for override in (None,'/explicit/bin/omp'):
+                if override: os.environ['CENTAUR_AGENT']=override
+                else: os.environ.pop('CENTAUR_AGENT',None)
+                controls.start_update(manifest)
+                request=json.loads((controls.work/'request.json').read_text())
+                assert request['omp']==(override or '')
+                controls.work=controls.process=None
+        evidence['checks'].append('detached-update-preserves-explicit-override-and-rechecks-discovered-runtimes')
         evidence.update(passed=True,icon=bounds(controls.icon),button=stable[0],versionChip=stable[1],confirmationCount=len(started))
     finally:
         if owner.active_form:dismiss(owner.active_form)

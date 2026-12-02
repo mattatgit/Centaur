@@ -1,3 +1,4 @@
+#include "ompfixture.h"
 #include <QUuid>
 #include "controller.h"
 #include "attachments.h"
@@ -21,7 +22,7 @@ static QJsonObject objectFile(const QString &path) {
     return QJsonDocument::fromJson(file.readAll()).object();
 }
 static bool fakeAgent(const QString &path, const QJsonObject &reply) {
-    const auto script = "#!" + QStandardPaths::findExecutable("sh").toUtf8() + "\ncat >/dev/null\nsleep 0.2\ncat <<'CENTAUR_REPLY'\n"
+    const auto script = "#!" + QStandardPaths::findExecutable("sh").toUtf8() + ompVersionCheck + "\ncat >/dev/null\nsleep 0.2\ncat <<'CENTAUR_REPLY'\n"
         + QJsonDocument(reply).toJson(QJsonDocument::Compact) + "\nCENTAUR_REPLY\n";
     return Workspace::writeFile(path, script) && QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
 }
@@ -92,6 +93,34 @@ private slots:
             }
         }
     }
+    void agentRuntimeDetailsStayOnTheLocalDevice() {
+        QTemporaryDir hostRoot, guestRoot;
+        const auto path = hostRoot.filePath("private-runtime-location");
+        QVERIFY(fakeAgent(path, {{"kind","question"},{"message","test"}}));
+        AgentEnv explicitRuntime(path);
+        Controller host(hostRoot.path());
+        host.start(); host.createProject("Shared", ""); host.invitePeople("127.0.0.1");
+        QCOMPARE(host.localAgentRuntime()["executable"].toString(), path);
+        auto connection = SharedProject::parseInvitation(host.invitationCode(), nullptr);
+        connection["name"] = "Guest";
+        {
+            SharedProject guest(guestRoot.path(), connection);
+            QVERIFY(guest.save()); guest.start();
+            QTRY_VERIFY(guest.connected());
+            connection = objectFile(guest.path() + "/connection.json");
+        }
+        Probe peer(connection);
+        QTRY_VERIFY(peer.has("project"));
+        for (const auto &packet : std::as_const(peer.messages)) {
+            if (packet["type"] != "project") continue;
+            QVERIFY(packet["agentAvailable"].toBool());
+            const auto wire = QJsonDocument(packet).toJson();
+            QVERIFY(!wire.contains("localAgentRuntime"));
+            QVERIFY(!wire.contains("agentExecutable"));
+            QVERIFY(!wire.contains(path.toUtf8()));
+        }
+    }
+
     void mixedAttachmentsTravelBothWays() {
         QTemporaryDir hostRoot, guestRoot;
         Controller host(hostRoot.path());
@@ -254,7 +283,7 @@ private slots:
         const QJsonObject patch{{"kind","patch"},{"message","Resize the editor"},{"conflict",QJsonValue::Null},
             {"baseSha256",QString::fromLatin1(QCryptographicHash::hash(workspace.source(id).toUtf8(),QCryptographicHash::Sha256).toHex())},
             {"windowSize",QJsonObject{{"width",600},{"height",842}}},{"edits",QJsonArray{}}};
-        QVERIFY(Workspace::writeFile(agent,"#!"+shell+"\nif [ ! -f .centaur/tried ]; then touch .centaur/tried; echo invalid; exit; fi\nsleep 1\ncat <<'REPLY'\n"
+        QVERIFY(Workspace::writeFile(agent,"#!"+shell + ompVersionCheck+"\nif [ ! -f .centaur/tried ]; then touch .centaur/tried; echo invalid; exit; fi\nsleep 1\ncat <<'REPLY'\n"
                                      +QJsonDocument(patch).toJson(QJsonDocument::Compact)+"\nREPLY\n"));
         QVERIFY(Workspace::writeFile(checker,"#!"+shell+"\nexit 0\n"));
         for (const auto &path:{agent,checker}) QVERIFY(QFile::setPermissions(path,QFile::ReadOwner|QFile::WriteOwner|QFile::ExeOwner));

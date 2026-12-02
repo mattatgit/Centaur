@@ -138,6 +138,14 @@ class UpdaterTests(unittest.TestCase):
         status=updater.read_json(self.work/'status.json')
         self.assertEqual((status['downloadBytes'],status['totalBytes']),(123400000,123400000))
 
+    def test_release_helper_relaunches_with_only_the_requested_runtime_override(self):
+        runtime=updater.Runtime(self.work)
+        with patch.dict(os.environ,{'CENTAUR_AGENT':'/helper-process/only'}),patch.object(subprocess,'Popen') as popen:
+            for override in ('','/custom/bin/omp'):
+                with self.subTest(override=override):
+                    runtime.launch(self.new,self.data,self.work,'update-token',override)
+                    self.assertEqual(popen.call_args.kwargs['env'].get('CENTAUR_AGENT'),override or None)
+
     def test_failed_download_or_signature_verification_never_stops_host(self):
         transaction,runtime=self.transaction('download')
         with self.assertRaises(updater.UpdateError): transaction.apply(self.value,{'approved':True})
@@ -171,6 +179,27 @@ class UpdaterTests(unittest.TestCase):
         with self.assertRaises(updater.UpdateError): transaction.apply(self.value,{'approved':True})
         self.assertEqual(self.profile.resolve(),self.old)
         self.assertFalse(any(c[0]=='launch' and c[1]==str(self.new) for c in runtime.calls))
+        self.assert_preserved()
+
+    def test_other_process_installing_runtime_blocks_update_before_download_or_restart(self):
+        self.assertFalse(updater.installation_busy())
+        code=('import updater; '
+              'lock=updater.installation_lock(); lock.__enter__(); '
+              'print("held",flush=True); input(); lock.__exit__(None,None,None)')
+        env=dict(os.environ,PYTHONPATH=str(ROOT/'gtk4/embedding'))
+        with subprocess.Popen([sys.executable,'-Bc',code],env=env,text=True,
+                              stdin=subprocess.PIPE,stdout=subprocess.PIPE) as runtime:
+            try:
+                self.assertEqual(runtime.stdout.readline().strip(),'held')
+                self.assertTrue(updater.installation_busy())
+                with patch.object(updater.Transaction,'apply') as apply:
+                    with self.assertRaises(updater.InstallationBusy): updater.run_transaction(self.work)
+                    apply.assert_not_called()
+                self.assertEqual(updater.read_json(self.work/'status.json')['phase'],'failed')
+            finally:
+                runtime.communicate('\n',timeout=5)
+        self.assertFalse(updater.installation_busy())
+        self.assertEqual(self.profile.resolve(),self.old)
         self.assert_preserved()
 
     def test_rollback_failure_retains_journal_and_launches_old_store_package(self):

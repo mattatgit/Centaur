@@ -147,7 +147,7 @@ class Centaur(Gtk.Application):
         self.targets['mode-switch']=self.modes
         self.top_actions = box(spacing=8); self.top_actions.set_margin_end(24); self.top_actions.set_valign(Gtk.Align.CENTER)
         self.create_menu=box(spacing=0,css='project-create-split'); self.create_menu.set_size_request(96,32)
-        create_main=button('Create',self.new_project,css='project-create-main',tone='dark',width=64)
+        create_main=button('Set up agent',lambda:self.agent_setup.projects_action(),css='project-create-main',tone='dark',width=96)
         self.create_menu.append(create_main); self.targets['create-main']=create_main
         create_caption=create_main.centaur_label
         create_caption.set_size_request(39,16); create_main.get_child().set_halign(Gtk.Align.START)
@@ -214,7 +214,11 @@ class Centaur(Gtk.Application):
         self.window.set_child(self.root_overlay)
         from deploy_ui import DeploymentView
         self.deployment = DeploymentView(self)
+        from agent_install import AgentInstall
+        from agent_setup_ui import AgentSetup
+        self.agent_setup = AgentSetup(self, AgentInstall())
         self.build_projects(); self.build_workspace(); self.build_systems(); self.build_settings()
+        self.agent_setup.refresh()
         self.navigate('projects'); self.set_mode('Interact')
         self.window.connect('close-request',lambda w:self.close()); self.window.present()
         self.service = Service(self.root,self.receive,self.runtime.name)
@@ -764,6 +768,7 @@ class Centaur(Gtk.Application):
         role=data.get('collaborationRole','')
         self.profile_role.set_text(role); self.profile_role.set_visible(bool(role))
         self.settings.receive(data)
+        self.agent_setup.refresh(snapshot_received=True)
         self.sync_grid()
         key=json.dumps(data.get('projects',[]),sort_keys=True)
         if self.project_key!=key:
@@ -1228,6 +1233,9 @@ class Centaur(Gtk.Application):
     def send(self):
         buffer=self.editor.get_buffer(); text=buffer.get_text(buffer.get_start_iter(),buffer.get_end_iter(),False)
         if self.send_button.get_sensitive() and (text.strip() or self.composer_input.refs):
+            build_request = (mentions_agent(text,self.project.get('agentName','centaur')) or mentions_agent(text,'build'))
+            if build_request and not mentions_agent(text,'deploy') and not self.data.get('remote') and not self.agent_setup.require():
+                return
             fields={'text':text,'projectId':self.project['id'],'clientId':str(uuid4()),'attachments':list(self.composer_input.refs)}
             if self.comment.phase=='placed': fields['comment']=self.comment.target
             self.pending_message={'text':text,'clientId':fields['clientId'],'attachments':fields['attachments'],'seen':{m['id'] for m in self.project.get('messages',[])},'commentToken':self.comment.token,'comment':fields.get('comment')}
@@ -1237,7 +1245,7 @@ class Centaur(Gtk.Application):
                     self.deployment.form(instructions=re.sub(r'(?i)(?<![\w@])@deploy(?![\w-])','',text).strip())
                 else: self.clear_preparation()
                 return
-            if not (mentions_agent(text,self.project.get('agentName','centaur')) or mentions_agent(text,'build')):
+            if not build_request:
                 if not self.service.send('message',**fields): self.clear_preparation()
                 return
             pending=self.pending_message
@@ -1352,6 +1360,7 @@ class Centaur(Gtk.Application):
         dialog.destroy()
         if hasattr(self,'deployment') and not self.closing: GLib.idle_add(self.deployment.next_invitation)
         if self.active_form is dialog: self.active_form=None
+        if not self.closing and getattr(dialog,'after_dismiss',None): dialog.after_dismiss()
         if getattr(self,'ended_shares',None) and not self.closing:
             GLib.idle_add(self.show_next_sharing_notice)
 
@@ -1380,6 +1389,7 @@ class Centaur(Gtk.Application):
 
     def new_project(self):
         from v2_ui import form_card,field,prompt_field,cancel_button
+        if self.agent_setup.resume_form('create') or not self.agent_setup.require(): return
         dialog,content,footer=form_card(self,'Create a project')
         name=Gtk.Entry(placeholder_text='Give the project a name',max_length=100,width_chars=1,css_classes=['import-field'])
         name.set_size_request(-1,40); field(content,'Name',name)
@@ -1388,6 +1398,7 @@ class Centaur(Gtk.Application):
         def done():
             if not name.get_text().strip(): return
             buf=prompt.get_buffer(); text=buf.get_text(buf.get_start_iter(),buf.get_end_iter(),False)
+            if text.strip() and not self.agent_setup.require('create'): return
             if self.service.send('create',name=name.get_text().strip(),description=text,generate=bool(text.strip())): self.dismiss_dialog(dialog)
         create=button('Create project',done,tone='dark',width=104); footer.append(create)
         name.connect('changed',lambda e:create.set_sensitive(bool(e.get_text().strip())))
@@ -1753,6 +1764,7 @@ class Centaur(Gtk.Application):
 
     def poll(self):
         if self.closing: return False
+        self.agent_setup.refresh()
         self.updates.tick()
         activity=self.current_activity()
         self.working_mark.set_working(bool(activity))
@@ -1936,6 +1948,7 @@ class Centaur(Gtk.Application):
                     row[key]=entry
                 if len(row)==4: data['chatRows'].append(row)
             data['updater']={'version':self.version(),'status':self.updates.status.get_text(),
+                             'settingsVersion':self.updates.version.get_text(),'settingsIcon':self.updates.settings_icon.state,
                              'footerLabel':self.updates.footer_labels.get_visible_child().get_text(),
                              'footerStatus':self.updates.footer_status.get_text(),
                              'iconState':self.updates.icon.state,'iconPhase':self.updates.icon.phase,'iconAnimated':self.updates.icon.tick is not None,
@@ -1970,6 +1983,9 @@ class Centaur(Gtk.Application):
     def close(self):
         if self.scrollbar_timeout is not None: GLib.source_remove(self.scrollbar_timeout); self.scrollbar_timeout=None
         if self.closing: return False
+        if self.agent_setup.install.snapshot()['active']:
+            self.agent_setup.show_install()
+            return True
         self.settings.close()
         self.closing=True; self.stop_preview()
         self.workspace_motion.stop()
@@ -1977,6 +1993,7 @@ class Centaur(Gtk.Application):
         self.chat_layer.release()
         self.canvas_layer.release()
         if self.active_form: self.dismiss_dialog(self.active_form)
+        self.agent_setup.close()
         if hasattr(self,'service'): self.service.close()
         self.composer_input.close(); self.composer.release(); self.cards.clear(); self.settings_limit.release(); self.empty_limit.release()
         self.runtime.cleanup()

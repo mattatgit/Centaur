@@ -62,7 +62,10 @@ public:
     void setAuthor(const QString &author);
     bool setAgentDefaults(const QJsonObject &settings);
     QString defaultAgentName() const { return m_preferences.value("agent/name", "centaur").toString(); }
-    QString selectedModel() const { return m_preferences.value("agent/model").toString(); }
+    QString selectedModel() const {
+        const auto model = m_preferences.value("agent/model").toString();
+        return model.isEmpty() ? qEnvironmentVariable("CENTAUR_MODEL") : model;
+    }
     bool preferencesSaved() const { return m_preferences.status() == QSettings::NoError; }
     bool agentAvailable() const;
     QString agentModel() const { return project().value("agentModel").toString(); }
@@ -84,6 +87,8 @@ public:
     void setGridOpacity(int value);
     void setGridColor(const QColor &value);
     QString agentExecutable() const { return m_agentExecutable; }
+    QJsonObject localAgentRuntime() const { return m_localSnapshot["localAgentRuntime"].toObject(); }
+    void refreshAgentRuntime() { m_session.send({{"type","refreshAgentRuntime"}}); }
     bool remoteProject() const { return m_shared.contains(m_projectId); }
     bool canContribute() const;
     QString connectionStatus() const;

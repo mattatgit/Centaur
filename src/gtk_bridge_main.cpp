@@ -46,7 +46,7 @@ int main(int argc, char **argv) {
             {"busy", controller.agentBusy()}, {"agentAvailable", controller.agentAvailable()},
             {"updateBlocked", controller.updateBlocked()}, {"updateHeld", controller.updateHeld()},
             {"snapshotReady", controller.snapshotReady()},
-            {"agentModel", controller.agentModel()}, {"agentExecutable", controller.agentExecutable()},
+            {"agentModel", controller.agentModel()}, {"agentExecutable", controller.agentExecutable()}, {"localAgentRuntime", controller.localAgentRuntime()},
             {"defaultAgentName", controller.defaultAgentName()}, {"selectedModel", controller.selectedModel()},
             {"preferencesSaved", controller.preferencesSaved()},
             {"importSource",controller.importSource()},
@@ -122,6 +122,7 @@ int main(int argc, char **argv) {
                 else if (type == "accept") controller.acceptProposal();
             }
             else if (type == "refreshAvatar") controller.refreshAvatar();
+            else if (type == "refreshAgentRuntime") controller.refreshAgentRuntime();
             else if (type == "refreshDisplayModel") controller.refreshDisplayModel(command["runtimeModel"].toString());
             else if (type == "cancel" && (id.isEmpty() || id == controller.projectId()))
                 controller.cancelAgent(command["requestId"].toString());

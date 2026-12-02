@@ -79,7 +79,8 @@ def main():
         import sys
         fixture=root/'fixture-response.json'
         provider=root/'fixture-provider'
-        provider.write_text('#!'+sys.executable+'\nfrom pathlib import Path\nprint(Path('+repr(str(fixture))+').read_text())\n')
+        from omp_test_fixture import CONFIGURED_SETTINGS
+        provider.write_text('#!'+sys.executable+'\n'+CONFIGURED_SETTINGS+'from pathlib import Path\nprint(Path('+repr(str(fixture))+').read_text())\n')
         provider.chmod(0o700)
         os.environ['CENTAUR_AGENT']=str(provider)
         host=Client(package,root/'host')

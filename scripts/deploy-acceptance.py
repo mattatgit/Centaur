@@ -61,6 +61,7 @@ def main():
     package = Path(os.environ["CENTAUR_ACCEPTANCE_PACKAGE"])
     sys.path.insert(0, str(package/"share/centaur-gtk4-test"))
     from deploy_release import atomic_file
+    from omp_test_fixture import CONFIGURED_SETTINGS
     work = Path(os.environ.get("XDG_STATE_HOME", Path.home()/".local/state"))/"centaur-deploy-acceptance"/args.role
     work.mkdir(parents=True, exist_ok=True, mode=0o700)
     profile = work/"workspace"
@@ -92,7 +93,7 @@ def main():
             if source.parent.parent != profile/"projects" or not source.is_file():
                 raise ValueError("The disposable test editor is missing.")
             fixture = Path(os.environ["CENTAUR_AGENT"])
-            program = ("#!"+sys.executable+" -I\nimport hashlib,json\nfrom pathlib import Path\n"
+            program = ("#!"+sys.executable+" -I\n"+CONFIGURED_SETTINGS+"import hashlib,json\nfrom pathlib import Path\n"
                        +"raw=Path("+repr(str(source))+").read_bytes()\n"
                        +"print(json.dumps(dict(kind='patch',message='Widened the test editor by 20 pixels.',conflict=None,"
                        +"baseSha256=hashlib.sha256(raw).hexdigest(),edits=[],windowSize={'width':json.loads(raw)['width']+20})))\n")

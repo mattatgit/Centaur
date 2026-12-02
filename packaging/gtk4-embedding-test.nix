@@ -41,6 +41,7 @@ in pkgs.stdenvNoCC.mkDerivation {
     runHook preInstall
     mkdir -p "$out/bin" "$out/share/centaur-gtk4-test"
     cp *.py *.css "$out/share/centaur-gtk4-test/"
+    cp ${../tests/test_gtk4_agent_setup_ui.py} "$out/share/centaur-gtk4-test/test_gtk4_agent_setup_ui.py"
     mkdir -p "$out/share/centaur-gtk4-test/assets"
     cp ${../assets/dialogue}/*.svg ${../assets/dialogue}/*.png "$out/share/centaur-gtk4-test/assets/"
     cp ${../assets/figma}/*.svg "$out/share/centaur-gtk4-test/assets/"

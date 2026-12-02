@@ -9,7 +9,7 @@ from urllib.parse import urlparse
 from gi.repository import Gdk, Gio, GLib, Gtk, Pango
 from ui import accessible, ASSETS, WidthLimit, box, label, button, button_text, original, picture, margins
 from update_ui import UpdateControls
-from omp_settings import OmpSettings
+from omp_settings import OmpSettings, local_model_ready
 from v2_ui import field
 
 PROVIDERS=(('ChatGPT','6ae43.svg',('openai-codex',)),
@@ -91,14 +91,18 @@ class SettingsView:
     def __init__(self,owner):
         self.owner=owner; self.pending=set(); self.debounces={}; self.failed=False; self.syncing=False
         self.rpc=None; self.catalog=[]; self.login_providers=[]; self.current_model={}; self.refreshing=False
+        self.probed_runtime=None
         self.agent_pending={}; self.agent_edit_context=None
         self.saved_until=0; self.save_acknowledged=False; self.notice_timeout=None; self.fade_tick=None
         page=box(True,0,'panel'); scroll=Gtk.ScrolledWindow(vexpand=True,hscrollbar_policy=Gtk.PolicyType.NEVER)
+        owner.targets['settings-viewport']=scroll
         owner.settings_inner=margins(box(True,40),72); owner.settings_inner.set_margin_top(48)
         owner.settings_limit=WidthLimit(owner.settings_inner,648); scroll.set_child(owner.settings_limit); page.append(scroll)
         def section(title,gap=16):
             group=box(True,gap); group.append(label(title,'section-title')); owner.settings_inner.append(group); return group
-        names=section('Names',14); row=box(spacing=16); names.append(row); fields=box(True,14); fields.set_hexpand(True); row.append(fields)
+        owner.updates=UpdateControls(owner,section('App'))
+        models=section('LLM and Model')
+        names=section('Profile',14); row=box(spacing=16); names.append(row); fields=box(True,14); fields.set_hexpand(True); row.append(fields)
         owner.name=Gtk.Entry(max_length=50,width_chars=1,placeholder_text='Add a username to be shown in chat',css_classes=['settings-name']); field(fields,'Username',owner.name)
         owner.agent_name_button=Gtk.Entry(max_length=30,width_chars=1,css_classes=['settings-name']); field(fields,'Address Centaur’s agent as',owner.agent_name_button)
         for key,entry in (('name',owner.name),('agent',owner.agent_name_button)):
@@ -126,8 +130,12 @@ class SettingsView:
         drop=Gtk.DropTarget.new(Gdk.FileList,Gdk.DragAction.COPY)
         drop.connect('drop',lambda target,value,x,y:self.upload(value.get_files()[0]) if value.get_files() else False); pick.add_controller(drop)
         owner.targets['settings-avatar']=pick; self.refresh_avatar()
-        models=section('LLM and Model'); self.provider_cards=[]
+        self.provider_cards=[]
         self.model_section=models; self.scroll=scroll
+        models.append(owner.agent_setup.settings_row.widget)
+        self.connections=box(True,16)
+        models.append(self.connections)
+        owner.targets['settings-agent-install']=owner.agent_setup.settings_row.action
         for title,icon,ids in PROVIDERS:
             card=box(spacing=8,css='provider-card')
             emblem=Gtk.Overlay(); emblem.set_child(original(icon,32)); card.append(emblem)
@@ -138,16 +146,17 @@ class SettingsView:
             model_caption.set_max_width_chars(14); model_caption.set_ellipsize(Pango.EllipsizeMode.END)
             model_row.append(model_caption); arrow=original('0702b.svg',24); arrow.add_css_class('provider-arrow'); model_row.append(arrow); chooser.set_child(model_row)
             action=button('Connect',lambda i=len(self.provider_cards):self.connect_provider(i),css='provider-action',tone='plain',width=67)
-            card.append(action); models.append(card)
+            card.append(action); self.connections.append(card)
             self.provider_cards.append({'card':card,'title':title,'ids':ids,'chooser':chooser,'model-caption':model_caption,'action':action,'dot':dot,'models':[]})
             owner.targets['provider-'+ids[0]]=action
             owner.targets['provider-card-'+ids[0]]=card
             owner.targets['provider-models-'+ids[0]]=chooser
-        self.provider_feedback=label('','small muted',True); self.provider_feedback.set_visible(False); models.append(self.provider_feedback)
+        self.provider_feedback=label('','small muted',True); self.provider_feedback.set_visible(False); self.connections.append(self.provider_feedback)
         refresh=button('Refresh',self.refresh,css='settings-refresh',tone='plain',height=24)
         heading=models.get_first_child(); models.remove(heading); title_row=box(spacing=8)
         heading.set_hexpand(True); title_row.append(heading); title_row.append(refresh); models.prepend(title_row)
         owner.targets['provider-refresh']=refresh
+        self.provider_refresh=refresh
         grid=section('Grid'); owner.settings_grid={}
         def gridrow(caption,widget):
             line=box(spacing=8,css='settings-row'); text=label(caption,'small'); text.set_hexpand(True); line.append(text); line.append(widget); grid.append(line)
@@ -158,7 +167,6 @@ class SettingsView:
         owner.targets.update({'settings-grid-size':size,'settings-grid-opacity':opacity,'settings-grid-colour':colour.entry,'grid-swatch':colour.swatch})
         folder=section('Centaur folder location'); line=box(spacing=16,css='settings-folder-row'); path=label(str(owner.root),'small muted',True); path.set_hexpand(True); line.append(path)
         line.append(button('Open folder',lambda:Gio.AppInfo.launch_default_for_uri(owner.root.as_uri(),None),tone='plain',width=80)); folder.append(line)
-        owner.updates=UpdateControls(owner,section('App'))
         owner.stack.add_named(page,'settings')
 
     def open_models(self):
@@ -267,10 +275,16 @@ class SettingsView:
             if self.pending or self.agent_pending: self.failed=True; self.agent_pending.clear(); self.status()
             return
         if data.get('type')!='snapshot': return
-        if (data.get('snapshotReady') and owner.project and not data.get('remote') and not data.get('selectedModel')
-                and not getattr(self,'queried_default',False) and self.ensure_rpc()):
-            self.queried_default=True
-            self.rpc.request('get_state',lambda reply:self.report_runtime_model(reply.get('data',{}).get('model')))
+        executable=data.get('agentExecutable','')
+        runtime=data.get('localAgentRuntime',{})
+        discovery=(executable,runtime.get('version'),runtime.get('status'))
+        if data.get('snapshotReady') and discovery != self.probed_runtime:
+            self.probed_runtime=discovery
+            if self.rpc: self.rpc.close()
+            self.rpc=None; self.refreshing=False
+            self.catalog=[]; self.login_providers=[]; self.current_model={}
+            self.render_providers()
+            if executable: self.refresh()
         if data.get('snapshotReady') and not getattr(self,'announced_avatar',False):
             self.announced_avatar=True
             if self.avatar_wire.is_file(): owner.service.send('refreshAvatar')
@@ -348,20 +362,28 @@ class SettingsView:
         self.provider_feedback.set_text(text); self.provider_feedback.set_visible(bool(text))
 
     def report_runtime_model(self,model):
-        if model and model.get('provider') and model.get('id'):
+        if not self.owner.data.get('remote') and model and model.get('provider') and model.get('id'):
             self.owner.service.send('refreshDisplayModel',runtimeModel=model['provider']+'/'+model['id'])
+
+    def model_ready(self):
+        return local_model_ready(self.catalog,self.current_model,self.owner.data.get('selectedModel',''))
+
+    def set_provider_visibility(self,visible):
+        self.connections.set_visible(visible)
+        self.provider_refresh.set_visible(visible)
 
     def ensure_rpc(self):
         if self.rpc: return True
         executable=self.owner.data.get('agentExecutable')
-        if not executable: self.feedback('OMP is unavailable on this device.'); return False
+        if not executable: return False
         self.rpc=OmpSettings(executable,self.auth_event,lambda cb,*args:GLib.idle_add(cb,*args),
                              later=lambda seconds,callback:GLib.timeout_add_seconds(seconds,callback)); return True
 
     def refresh(self):
         if self.refreshing or not self.ensure_rpc(): return
-        self.refreshing=True; self.feedback('Checking connections…'); replies={}
+        self.refreshing=True; self.feedback('Checking connections…'); replies={}; rpc=self.rpc
         def received(kind,response):
+            if self.rpc is not rpc: return
             replies[kind]=response
             if len(replies)<3: return
             self.refreshing=False
@@ -371,6 +393,7 @@ class SettingsView:
             self.current_model=replies['get_state'].get('data',{}).get('model') or {}
             self.report_runtime_model(self.current_model)
             self.feedback(''); self.render_providers()
+            self.owner.agent_setup.refresh()
         for kind in ('get_login_providers','get_available_models','get_state'):
             self.rpc.request(kind,lambda r,k=kind:received(k,r))
 
