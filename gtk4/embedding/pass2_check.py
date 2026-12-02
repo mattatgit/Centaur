@@ -123,11 +123,13 @@ def check_waiting_flows(driver,folder,state,window,click,message,root,bundle,rep
     until(lambda:not state().get('busy') and not state()['waiting']['visible'],'Stop left a false creation waiting state')
     assert state()['project']['creationPending'] and not state().get('childPid')
     pending_source=root/'projects'/state()['project']['id']/'App.gtk.json'
-    assert not pending_source.exists() and 'empty-canvas' in state()['targets']
+    assert not pending_source.exists(),'Cancelled creation unexpectedly saved an app source'
+    assert target(state,'empty-canvas')[2:]==[304,256],'Cancelled creation did not return to the empty canvas'
     gated(proposal);message(state,window,'@'+state()['project']['agentName']+' Retry this creation.')
     until(lambda:state()['waiting']['visible'],'Creation retry did not show genuine progress');gate.write_text('fail')
     until(lambda:not state().get('busy') and not state()['waiting']['visible'],'Failed creation retained its waiting panel')
-    assert state()['project']['creationPending'] and not pending_source.exists() and 'empty-canvas' in state()['targets']
+    assert state()['project']['creationPending'] and not pending_source.exists(),'Failed creation unexpectedly saved an app'
+    assert target(state,'empty-canvas')[2:]==[304,256],'Failed creation did not return to the empty canvas'
     driver.screenshot(window,folder/'pass2-create-failed.png')
     reply_file.write_text(json.dumps(proposal));message(state,window,'@'+state()['project']['agentName']+' Create the app now.')
     until(lambda:(state().get('child') or {}).get('title')=='Prompt-created app' and not state()['project'].get('creationPending'),'Creation did not recover after cancellation and failure',timeout=25)
