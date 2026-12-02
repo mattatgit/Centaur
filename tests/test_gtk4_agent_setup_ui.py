@@ -139,6 +139,7 @@ class SetupInterfaceTests(unittest.TestCase):
                 until(lambda: any(c.args==('agentDefaults',) for c in service.send.call_args_list))
                 save=next(c for c in service.send.call_args_list if c.args==('agentDefaults',))
                 self.assertEqual(save.kwargs['model'],'anthropic/chosen')
+                self.assertFalse(setup.ready())
                 app.data['selectedModel']=save.kwargs['model']
                 app.settings.receive({'type':'settingsSaved','success':True,'requestId':save.kwargs['requestId']})
                 app.settings.receive(app.data)

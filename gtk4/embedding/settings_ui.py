@@ -366,7 +366,10 @@ class SettingsView:
             self.owner.service.send('refreshDisplayModel',runtimeModel=model['provider']+'/'+model['id'])
 
     def model_ready(self):
-        return local_model_ready(self.catalog,self.current_model,self.owner.data.get('selectedModel',''))
+        # A model selected in a bootstrap RPC session can only be used by a new
+        # Build process after the service has saved the user's preference.
+        default={} if self.rpc and self.rpc.bootstrap else self.current_model
+        return local_model_ready(self.catalog,default,self.owner.data.get('selectedModel',''))
 
     def set_provider_visibility(self,visible):
         self.connections.set_visible(visible)
@@ -431,7 +434,7 @@ class SettingsView:
         def selected(response):
             self.pending.discard('model-selection')
             if response.get('success'):
-                self.send('agentDefaults',model=model['provider']+'/'+model['id']); self.feedback(''); self.current_model=model
+                self.send('agentDefaults',model=model['provider']+'/'+model['id']); self.feedback('')
             else:
                 self.failed=True; self.feedback('Could not select that model. Refresh the available models and retry.')
             self.status()

@@ -39,7 +39,7 @@ class OmpSettings:
         self.executable=executable; self.deliver=deliver; self.dispatch=dispatch
         self.process=None; self.work=None; self.pending={}; self.lock=threading.Lock(); self.closed=False
         self.state_lock=threading.RLock(); self.later=later
-        self.bootstrap=False; self.bootstrap_selected=False
+        self.bootstrap=False; self.bootstrap_selected=False; self.received_reply=False
 
     def start(self):
         process=self.process
@@ -53,7 +53,7 @@ class OmpSettings:
         self.process=subprocess.Popen(argv,cwd=self.work.name,
             stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
             start_new_session=True,text=True,encoding='utf-8',errors='replace',bufsize=1)
-        self.bootstrap_selected=False
+        self.bootstrap_selected=False; self.received_reply=False
         threading.Thread(target=self.read,args=(self.process,),daemon=True).start()
 
     def request(self,kind,callback,**fields):
@@ -104,17 +104,25 @@ class OmpSettings:
                 try: value=json.loads(line)
                 except ValueError: continue
                 if value.get('type')=='response': self.dispatch(self.response,process,value)
-                elif value.get('type')=='extension_ui_request': self.dispatch(self.deliver,value)
+                elif value.get('type')=='extension_ui_request': self.dispatch(self.auth_request,process,value)
         except (OSError,ValueError): pass
         finally:
             stderr.join(timeout=0.5)
             self.dispatch(self.failed,process,missing.is_set())
+
+    def auth_request(self,process,value):
+        with self.state_lock:
+            active=(process is self.process and not self.closed and
+                    any(command['type']=='login' for command,callback in self.pending.values()))
+        if active: self.deliver(value)
+        return False
 
     def response(self,process,value):
         with self.state_lock:
             if self.closed or process is not self.process: return False
             entry=self.pending.pop(value.get('id'),None)
             if entry:
+                self.received_reply=True
                 command,callback=entry
                 if self.bootstrap and value.get('success'):
                     if command['type']=='set_model': self.bootstrap_selected=True
@@ -129,7 +137,7 @@ class OmpSettings:
             stopped=self.process; self.process=None
             if stopped: self.stop_process(stopped)
             if self.closed: return False
-            if (missing_default and not self.bootstrap and self.pending and
+            if (missing_default and not self.bootstrap and not self.received_reply and self.pending and
                     all(command['type'] in READ_CATALOG for command,callback in self.pending.values())):
                 self.bootstrap=True
                 try:
