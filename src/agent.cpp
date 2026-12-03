@@ -22,12 +22,11 @@
 #include <unistd.h>
 #endif
 
-Agent::Agent(QObject *parent, int deadlineMs, QString designSocket) : QObject(parent), m_designSocketPath(std::move(designSocket)), m_deadlineMs(std::clamp(deadlineMs,1,180000)) {
+Agent::Agent(QObject *parent, int deadlineMs, QString designSocket) : QObject(parent), m_designSocketPath(std::move(designSocket)), m_deadlineMs(std::clamp(deadlineMs,1,180000)), m_responseLimitMs(m_deadlineMs) {
     m_streamCaptionTimer.setSingleShot(true);
     connect(&m_streamCaptionTimer,&QTimer::timeout,this,[this] { observe(m_pendingStreamPhase,true); });
     m_timeout.setSingleShot(true);
     m_timeout.setTimerType(Qt::PreciseTimer);
-    m_timeout.setInterval(m_deadlineMs);
 #ifdef Q_OS_UNIX
     m_process.setUnixProcessParameters(QProcess::UnixProcessFlag::CreateNewSession);
 #endif
@@ -80,7 +79,7 @@ Agent::Agent(QObject *parent, int deadlineMs, QString designSocket) : QObject(pa
 
 QJsonObject Agent::diagnostics() const {
     return {{"schemaVersion",1},{"runId",m_runId},{"layer",m_failureCode=="provider_error" ? "omp" : "centaur.agent"},
-        {"code",m_failureCode},{"phase",m_phase},{"lastActivePhase",m_lastActivePhase},{"deadlineMs",m_deadlineMs},
+        {"code",m_failureCode},{"phase",m_phase},{"lastActivePhase",m_lastActivePhase},{"deadlineMs",m_responseLimitMs},
         {"elapsedMs",m_clock.isValid() ? m_clock.elapsed() : 0},{"processStarted",m_started},
         {"stdoutBytes",m_stdoutBytes},{"stderrBytes",m_stderrBytes},{"promptBytes",m_promptBytes},
         {"events",m_eventCount},{"streamUpdates",m_deltaCount},{"retries",m_retryCount},
@@ -188,7 +187,17 @@ void Agent::readLine(const QByteArray &line) {
             // display deltas, reasoning, model-authored status text or code.
             static const QRegularExpression patchHeader(R"json(\A\s*(?:```(?:json)?\s*)?\{\s*"kind"\s*:\s*"patch"\s*[,}])json");
             if (!m_streamIsPatch) m_streamIsPatch=patchHeader.match(QString::fromUtf8(m_responsePrefix)).hasMatch();
-        } else if (subtype=="thinking_delta") ++m_thinkingUpdates;
+        } else if (subtype=="thinking_delta") {
+            ++m_thinkingUpdates;
+            const auto elapsed=m_clock.elapsed()-m_timings["promptReady"].toInteger();
+            // A provider still processing in the second half of the response
+            // window gets one bounded extension. Silence never shortens it.
+            if (!m_agentEnded && m_timeout.isActive() && m_responseLimitMs==m_deadlineMs
+                    && elapsed>=m_deadlineMs/2 && elapsed<m_deadlineMs) {
+                m_responseLimitMs=2*m_deadlineMs;
+                m_timeout.start(int(m_responseLimitMs-elapsed));
+            }
+        }
         if (subtype=="text_delta" || subtype=="thinking_delta" || subtype=="text_start" || subtype=="thinking_start") {
             if (subtype.endsWith("_delta")) ++m_deltaCount;
             m_lastProviderMs=m_clock.elapsed();
@@ -507,6 +516,7 @@ void Agent::ask(const QString &projectPath, const QJsonObject &state, const QStr
     m_cancelled=false; m_started=false; m_agentEnded=false; m_clock.start(); m_timings={};
     m_runId=runId.isEmpty() ? QUuid::createUuid().toString(QUuid::WithoutBraces) : runId;
     m_issue={}; m_reportedConflict=QJsonValue::Undefined; m_phase.clear(); m_lastActivePhase.clear(); m_failureCode.clear(); m_lastEvent.clear(); m_providerOutcome.clear();
+    m_responseLimitMs=m_deadlineMs;
     m_lastEventMs=m_lastProviderMs=-1; m_lastPublishedMs=-1000;
     m_stdoutBytes=m_stderrBytes=m_promptBytes=m_responseTextBytes=0; m_eventCount=m_deltaCount=m_retryCount=0;
     m_textUpdates=m_thinkingUpdates=m_turnCount=m_nativeToolStarts=0;
@@ -789,5 +799,5 @@ void Agent::startPrepared(const QString &projectPath,const QJsonObject &state,co
     m_process.setProcessEnvironment(environment);
     m_timings["promptReady"]=m_clock.elapsed();
     m_process.start(executable(), args);
-    m_timeout.start();
+    m_timeout.start(m_responseLimitMs);
 }

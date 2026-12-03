@@ -1223,6 +1223,26 @@ private slots:
         QVERIFY(!QJsonDocument(details).toJson().contains("SECRET"));
         QVERIFY(!QJsonDocument(details).toJson().contains("DO_NOT_PUBLISH"));
     }
+    void lateReasoningGetsOneBoundedResponseExtension() {
+        QTemporaryDir dir; Workspace workspace(dir.path()); QString error;
+        const auto id=workspace.createProject("Notes","",&error);
+        const auto executable=dir.filePath("agent");
+        AgentOverride override(executable);
+        Agent agent(nullptr,1000);
+        QSignalSpy complete(&agent,&Agent::completed), failure(&agent,&Agent::failureReady);
+        const QByteArray update="printf '%s\\n' '{\"type\":\"message_update\",\"assistantMessageEvent\":{\"type\":\"thinking_delta\"}}'\n";
+        const QByteArray response=R"JSON({"type":"agent_end","messages":[{"role":"assistant","content":[{"type":"text","text":"{\"kind\":\"question\",\"message\":\"Notes ready\"}"}]}]})JSON";
+        QVERIFY(writeSlowAgent(executable,"sleep .65\n"+update+"sleep .55\nprintf '%s\\n' '"+response+"'\nexit 0\n"));
+        agent.ask(workspace.projectPath(id),workspace.load(id),workspace.source(id));
+        QTRY_COMPARE_WITH_TIMEOUT(complete.size(),1,3500);
+        QCOMPARE(complete.first()[0].toJsonObject()["message"].toString(),QString("Notes ready"));
+        QVERIFY(failure.isEmpty());
+        QVERIFY(writeSlowAgent(executable,"sleep .65\n"+update+"sleep .8\n"+update));
+        agent.ask(workspace.projectPath(id),workspace.load(id),workspace.source(id));
+        QTRY_COMPARE_WITH_TIMEOUT(failure.size(),1,3500);
+        QCOMPARE(failure.first()[2].toJsonObject()["deadlineMs"].toInt(),2000);
+        QCOMPARE(complete.size(),1);
+    }
     void agentDiagnosticsDistinguishQuietWaitingFromShutdown() {
         for (bool ended:{false,true}) {
             QTemporaryDir dir;Workspace workspace(dir.path());QString error;

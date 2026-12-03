@@ -84,7 +84,7 @@ private:
     qint64 m_responseTextBytes = 0;
     int m_eventCount = 0, m_deltaCount = 0, m_retryCount = 0;
     int m_textUpdates = 0, m_thinkingUpdates = 0, m_turnCount = 0, m_nativeToolStarts = 0;
-    int m_deadlineMs;
+    int m_deadlineMs, m_responseLimitMs;
     qint64 m_processGroup = 0;
     bool m_started = false, m_agentEnded = false, m_resolving = false, m_streamIsPatch = false;
 };

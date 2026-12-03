@@ -30,7 +30,10 @@ private:
     void connectHelper();
     void read();
     void send(const QJsonObject &command);
-    QString m_folder;
+    QString m_folder, m_socketPath;
+#ifdef Q_OS_LINUX
+    int m_directoryFd = -1;
+#endif
     QLocalSocket m_socket;
     QTimer m_retry;
     QElapsedTimer m_startup;

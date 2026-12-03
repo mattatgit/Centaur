@@ -4,6 +4,11 @@
 #include <QFile>
 #include <QJsonDocument>
 #include <QProcess>
+#ifdef Q_OS_LINUX
+#include <fcntl.h>
+#include <sys/un.h>
+#include <unistd.h>
+#endif
 
 IrohBridge::IrohBridge(const QString &root, QObject *parent) : QObject(parent), m_folder(root + "/network") {
     m_socket.setReadBufferSize(32769);
@@ -32,19 +37,32 @@ IrohBridge::IrohBridge(const QString &root, QObject *parent) : QObject(parent), 
         } else m_retry.start(200);
     }, Qt::QueuedConnection);
 }
-IrohBridge::~IrohBridge() { m_started = false; disconnect(&m_socket, nullptr, this, nullptr); m_socket.abort(); }
+IrohBridge::~IrohBridge() { disconnect(&m_socket, nullptr, this, nullptr); stop(); }
 void IrohBridge::start() {
     if (m_started) return;
     m_started = true; m_startup.start();
     if (!QDir().mkpath(m_folder)) { m_started = false; emit failed("Could not create the private networking directory."); return; }
     QFile::setPermissions(m_folder, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+    m_socketPath = m_folder + "/iroh.sock";
+#ifdef Q_OS_LINUX
+    // Address the same private socket by directory descriptor if its absolute
+    // pathname cannot fit in sockaddr_un. Keep the descriptor across retries.
+    if (QFile::encodeName(m_socketPath).size() >= qsizetype(sizeof(sockaddr_un::sun_path))) {
+        m_directoryFd = ::open(QFile::encodeName(m_folder).constData(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+        if (m_directoryFd < 0) { m_started = false; emit failed("Could not open the private networking directory."); return; }
+        m_socketPath = QStringLiteral("/proc/self/fd/%1/iroh.sock").arg(m_directoryFd);
+    }
+#endif
     connectHelper();
 }
 void IrohBridge::stop() {
     m_started = false; m_ready = false; m_registered = false; m_spawned = false;
     m_retry.stop(); m_socket.abort(); m_buffer.clear();
+#ifdef Q_OS_LINUX
+    if (m_directoryFd >= 0) { ::close(m_directoryFd); m_directoryFd = -1; }
+#endif
 }
-void IrohBridge::connectHelper() { if (m_socket.state() == QLocalSocket::UnconnectedState) m_socket.connectToServer(m_folder + "/iroh.sock"); }
+void IrohBridge::connectHelper() { if (m_socket.state() == QLocalSocket::UnconnectedState) m_socket.connectToServer(m_socketPath); }
 void IrohBridge::send(const QJsonObject &command) {
     if (m_socket.state() == QLocalSocket::ConnectedState) m_socket.write(QJsonDocument(command).toJson(QJsonDocument::Compact) + '\n');
 }

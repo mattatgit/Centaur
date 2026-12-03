@@ -62,17 +62,20 @@ private slots:
     }
     void pinnedIdentityRestartAndCachedMembership() {
         QTemporaryDir home, guestRoot, wrongRoot;
-        auto host = std::make_unique<Controller>(home.path()); host->start(); host->setAuthor("Matt"); host->createProject("Shared", "");
+        // The isolated acceptance launcher includes a full revision in its XDG path.
+        const auto hostDir = home.path() + "/" + QString(110, 'h');
+        const auto guestDir = guestRoot.path() + "/" + QString(110, 'g');
+        auto host = std::make_unique<Controller>(hostDir); host->start(); host->setAuthor("Matt"); host->createProject("Shared", "");
         const auto id = host->projectId(); host->invitePeople("iroh"); QTRY_VERIFY_WITH_TIMEOUT(!host->invitationCode().isEmpty(), 25000);
         QString error; auto connection = SharedProject::parseInvitation(host->invitationCode(), &error); QVERIFY(!connection.isEmpty()); connection["name"] = "Saori";
         auto wrong = connection; wrong["memberToken"] = QString(43, 'a'); wrong["pin"] = QString(64, '0'); wrong["name"] = "Wrong";
         SharedProject pinned(wrongRoot.path(), wrong); QVERIFY(pinned.save()); pinned.start(); QTRY_VERIFY_WITH_TIMEOUT(pinned.failed(), 40000); QVERIFY(pinned.state().isEmpty());
         SharedProject guest(guestRoot.path(), connection); QVERIFY(guest.save()); guest.start(); QTRY_VERIFY_WITH_TIMEOUT(guest.connected(), 40000);
         const QJsonValue credential = objectFile(guest.path() + "/connection.json")["memberToken"];
-        QFile key(home.path() + "/network/iroh.key"); QVERIFY(key.open(QIODevice::ReadOnly)); const auto identity = key.readAll(); QCOMPARE(identity.size(), 32);
+        QFile key(hostDir + "/network/iroh.key"); QVERIFY(key.open(QIODevice::ReadOnly)); const auto identity = key.readAll(); QCOMPARE(identity.size(), 32);
         QVERIFY(!(QFileInfo(key).permissions() & (QFile::ReadGroup | QFile::ReadOther)));
         host.reset(); QTRY_VERIFY(!guest.connected()); QVERIFY(!guest.send({{"type", "message"}, {"text", "offline"}}));
-        host = std::make_unique<Controller>(home.path()); host->start(); host->openProject(id);
+        host = std::make_unique<Controller>(hostDir); host->start(); host->openProject(id);
         QTRY_VERIFY_WITH_TIMEOUT(guest.connected(), 45000);
         QCOMPARE(objectFile(guest.path() + "/connection.json")["memberToken"], credential);
         QVERIFY(guest.send({{"type", "message"}, {"text", "After restart"}})); QTRY_COMPARE(host->project().value("messages").toList().size(), 1);
