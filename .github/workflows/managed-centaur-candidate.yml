@@ -1,0 +1,150 @@
+name: Promote precompiled Centaur review binaries
+
+on:
+  workflow_call:
+    inputs:
+      candidate-revision:
+        description: Full reviewed revision pinned by the trusted release plan
+        type: string
+        required: true
+    secrets:
+      CACHIX_AUTH_TOKEN:
+        description: Existing write credential for the public Centaur cache
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  REVISION: ${{ inputs.candidate-revision }}
+
+jobs:
+  build:
+    if: >-
+      github.repository == 'mattatgit/Centaur' && github.ref == 'refs/heads/main' &&
+      github.workflow_ref == 'mattatgit/Centaur/.github/workflows/managed-runtime-promotion.yml@refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: aarch64-linux
+            runner: ubuntu-24.04-arm
+          - system: x86_64-linux
+            runner: ubuntu-24.04
+    env:
+      SYSTEM: ${{ matrix.system }}
+    # Each matrix leg supplies only its own named digest. Actions combines them
+    # after both jobs succeed. Missing outputs fail closed in the promotion job.
+    outputs:
+      aarch64: ${{ steps.seal.outputs.aarch64 }}
+      x86_64: ${{ steps.seal.outputs.x86_64 }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          path: trusted
+          persist-credentials: false
+      - name: Check the requested source against the protected plan
+        run: |
+          set -euo pipefail
+          [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]]
+          jq -e --arg rev "$REVISION" --arg system "$SYSTEM" '.candidateRevision == $rev and (.candidateRoots[$system] | type == "string")' trusted/scripts/managed-omp/release-plan.json
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.candidate-revision }}
+          path: candidate
+          persist-credentials: false
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+        with:
+          extra_nix_config: |
+            extra-substituters = https://mattatgit-centaur.cachix.org
+            extra-trusted-public-keys = mattatgit-centaur.cachix.org-1:ouvsfGud6lFrvNNxpE1S5yGkNFm9J2WKtnIm38OSQ58=
+      - name: Build and exercise the native candidate without publishing privileges
+        working-directory: candidate
+        env:
+          GTK_A11Y: none
+          GSK_RENDERER: cairo
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          CENTAUR_GTK4_PRODUCT: '1'
+          CENTAUR_CHECK_SIGNED_TRANSFER: '1'
+          RELEASE_TAG: ${{ matrix.system == 'aarch64-linux' && 'gtk4-preview' || 'gtk4-preview-x86_64-linux' }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$REVISION"
+          export CENTAUR_TRANSFER_MANIFEST="$RUNNER_TEMP/published-release.json"
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" |
+            jq -e --arg tag "$RELEASE_TAG" 'select(.tag_name == $tag and .draft == false and .prerelease == true) | .body | fromjson' > "$CENTAUR_TRANSFER_MANIFEST"
+          unset GH_TOKEN
+          node --test tests/figma-reader.test.cjs
+          python3 -m py_compile gtk4/embedding/*.py scripts/publish-gtk4-update.py
+          python3 -m unittest discover -s tests -p 'test_gtk4_*.py'
+          nix build -L --no-update-lock-file .#gtk4-preview.services -o result-services
+          nix build -L --no-update-lock-file .#gtk4-preview -o result-gtk4
+          nix build -L --no-update-lock-file .#gtk4-preview.updaterPrevious -o result-updater-previous
+          test "$(readlink -f result-gtk4)" = "$(jq -r --arg system "$SYSTEM" '.candidateRoots[$system]' ../trusted/scripts/managed-omp/release-plan.json)"
+          test "$(result-gtk4/bin/centaur-gtk4 --version)" = "Centaur GTK4 0.4.0-preview+${REVISION:0:7}"
+          export XDG_RUNTIME_DIR="$RUNNER_TEMP/candidate-runtime"
+          mkdir -m 700 "$XDG_RUNTIME_DIR"
+          nix build --no-link .#gtk4-preview.dbusForTests
+          nix build .#gtk4-preview.waylandTestSeat -o result-test-seat
+          dbus_config=$(nix eval --raw .#gtk4-preview.dbusConfig)
+          nix shell --inputs-from . nixpkgs#sway nixpkgs#grim nixpkgs#dbus nixpkgs#git nixpkgs#wl-clipboard \
+            -c dbus-run-session --config-file="$dbus_config" -- \
+            timeout 720s bash scripts/check-gtk4-wayland.sh result-gtk4 "$RUNNER_TEMP/candidate-check" result-test-seat/bin/centaur-test-seat
+      - name: Sign the actual tested closure with a one-run CI key
+        id: seal
+        run: python3 trusted/scripts/managed-omp/candidate_cache.py seal "$REVISION" "$RUNNER_TEMP/binary" --system "$SYSTEM" --root candidate/result-gtk4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: candidate-${{ inputs.candidate-revision }}-${{ matrix.system }}
+          path: ${{ runner.temp }}/binary/
+          compression-level: 0
+          retention-days: 2
+          overwrite: true
+          if-no-files-found: error
+
+  promote:
+    needs: build
+    if: >-
+      success() && github.repository == 'mattatgit/Centaur' && github.ref == 'refs/heads/main' &&
+      github.workflow_ref == 'mattatgit/Centaur/.github/workflows/managed-runtime-promotion.yml@refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    concurrency:
+      group: managed-centaur-candidate-cache
+      cancel-in-progress: false
+    env:
+      ARM_RECEIPT: ${{ needs.build.outputs.aarch64 }}
+      X86_RECEIPT: ${{ needs.build.outputs.x86_64 }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+      - name: Resolve the uploader from main's pinned nixpkgs
+        run: |
+          uploader=$(nix build --inputs-from . nixpkgs#cachix --no-link --print-out-paths)
+          echo "$uploader/bin" >> "$GITHUB_PATH"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: candidate-${{ inputs.candidate-revision }}-aarch64-linux
+          path: ${{ runner.temp }}/binaries/aarch64-linux
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: candidate-${{ inputs.candidate-revision }}-x86_64-linux
+          path: ${{ runner.temp }}/binaries/x86_64-linux
+      - name: Verify both signed inventories, destination collisions and the combined cache budget
+        run: python3 scripts/managed-omp/candidate_cache.py preflight "$REVISION" "$RUNNER_TEMP/binaries" --aarch64 "$ARM_RECEIPT" --x86_64 "$X86_RECEIPT"
+      - name: Promote the verified binaries to their own revision-specific retention pins
+        env:
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+        run: python3 scripts/managed-omp/candidate_cache.py push "$REVISION" "$RUNNER_TEMP/binaries" --aarch64 "$ARM_RECEIPT" --x86_64 "$X86_RECEIPT"
+      - name: Verify both public downloads using empty local stores
+        run: python3 scripts/managed-omp/candidate_cache.py cold "$REVISION" "$RUNNER_TEMP/binaries" --aarch64 "$ARM_RECEIPT" --x86_64 "$X86_RECEIPT"

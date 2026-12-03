@@ -1,0 +1,126 @@
+name: Managed OMP distribution
+
+on:
+  push:
+    branches: [main]
+    paths: ['scripts/managed-omp/release-plan.json']
+  workflow_dispatch:
+  schedule:
+    - cron: '17 4 8 * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: centaur-managed-runtime-publication
+  cancel-in-progress: false
+
+env:
+  PYTHONDONTWRITEBYTECODE: '1'
+
+jobs:
+  preflight:
+    if: github.repository == 'mattatgit/Centaur' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      revision: ${{ steps.plan.outputs.revision }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
+      - name: Check publication guards
+        run: python3 -m unittest discover -s scripts/managed-omp -p 'test_*.py'
+      - id: plan
+        run: |
+          echo "revision=$(jq -er .candidateRevision scripts/managed-omp/release-plan.json)" >> "$GITHUB_OUTPUT"
+      - name: Retrieve the exact archives and verify both inventories, signatures and notices
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/managed-omp/release_assets.py archives "$RUNNER_TEMP/archives"
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            python3 scripts/managed-omp/prepare_release.py "$RUNNER_TEMP/archives" "$RUNNER_TEMP/originals"
+          else
+            python3 scripts/managed-omp/release_assets.py check-feeds
+            python3 scripts/managed-omp/promote.py "$RUNNER_TEMP/archives" "$RUNNER_TEMP/originals" \
+              --manifest-sha256 "$(jq -er .manifestSHA256 scripts/managed-omp/release-plan.json)" --preflight-only
+          fi
+      - name: Rehearse independent recovery and verify permanent pins
+        if: github.event_name == 'schedule'
+        run: python3 scripts/managed-omp/audit_public.py "$RUNNER_TEMP/archives" "$RUNNER_TEMP/originals"
+      - name: Transfer verified release assets for publication
+        if: github.event_name != 'schedule'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: reviewed-omp-release
+          path: |
+            ${{ runner.temp }}/archives
+            ${{ runner.temp }}/originals/assets
+          retention-days: 7
+          compression-level: 0
+
+  backup:
+    needs: preflight
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: reviewed-omp-release
+          path: ${{ runner.temp }}/inputs
+      - name: Preserve exact archives and notices in a separately versioned immutable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/managed-omp/release_assets.py backup "$RUNNER_TEMP/inputs/archives" "$RUNNER_TEMP/inputs/originals/assets" "$RUNNER_TEMP/restored"
+
+  promote:
+    needs: backup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
+      - name: Load the Cachix client and restore the reviewed immutable archives
+        run: |
+          cachix=$(nix build --no-link --print-out-paths --inputs-from . nixpkgs#cachix)
+          echo "$cachix/bin" >> "$GITHUB_PATH"
+          python3 scripts/managed-omp/release_assets.py archives "$RUNNER_TEMP/archives"
+      - name: Promote and permanently pin the two exact closures and signed manifest
+        env:
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+        run: |
+          python3 scripts/managed-omp/promote.py "$RUNNER_TEMP/archives" "$RUNNER_TEMP/publication" \
+            --manifest-sha256 "$(jq -er .manifestSHA256 scripts/managed-omp/release-plan.json)"
+      - name: Verify cold downloads and both application feed fingerprints anonymously
+        run: |
+          python3 scripts/managed-omp/audit_public.py "$RUNNER_TEMP/archives" "$RUNNER_TEMP/publication"
+          python3 scripts/managed-omp/release_assets.py check-feeds
+          cat "$RUNNER_TEMP/publication/promotion.json" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: public-omp-verification
+          path: ${{ runner.temp }}/publication/promotion.json
+
+  candidate:
+    needs: [preflight, promote]
+    uses: ./.github/workflows/managed-centaur-candidate.yml
+    with:
+      candidate-revision: ${{ needs.preflight.outputs.revision }}
+    secrets:
+      CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
