@@ -66,6 +66,9 @@ for line in sys.stdin:
         if external: models.extend({'provider':'openai-codex','id':model_id} for model_id in ('gpt-6.1-sol','gpt-6.2-sol','gpt-6.2-astra'))
         data={'models':models}
     elif name=='login':
+        if audit.with_suffix('.browser').is_file():
+            print(json.dumps({'type':'extension_ui_request','method':'open_url','id':'browser',
+                              'url':'https://example.invalid/authorize'}),flush=True)
         print(json.dumps({'type':'extension_ui_request','method':'input','id':'fixture-confirm',
                           'title':'Confirm disposable connection'}),flush=True)
         if audit.with_suffix('.browser').is_file():

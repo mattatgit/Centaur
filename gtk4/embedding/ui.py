@@ -435,14 +435,17 @@ class Modal:
         if initial_focus is None or not initial_focus.grab_focus():
             self.content.child_focus(Gtk.DirectionType.TAB_FORWARD)
 
-    def destroy(self):
-        if self.closed: return
-        if hasattr(self,'on_close'): self.on_close()
-        self.closed=True; self.root.set_visible(False); self.limit.release()
-        self.owner.root_overlay.remove_overlay(self.root)
+    def suspend(self):
+        self.root.set_visible(False)
         self.owner.root_overlay.get_child().set_can_target(True)
         self.owner.top.set_sensitive(True)
         self.owner.top.remove_css_class('modal-open')
+
+    def destroy(self):
+        if self.closed: return
+        if hasattr(self,'on_close'): self.on_close()
+        self.closed=True; self.suspend(); self.limit.release()
+        self.owner.root_overlay.remove_overlay(self.root)
         if self.previous_focus and self.previous_focus.get_mapped(): self.previous_focus.grab_focus()
 
     def get_visible(self): return self.root.get_visible() and not self.closed

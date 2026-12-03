@@ -145,9 +145,7 @@ if cfg.get('fixtureProgressGate'):
             until(lambda:state().get('page')=='projects' and not state().get('motion',{}).get('workspaceRunning'),
                   'Projects navigation did not settle before opening its menu')
             targets=state().get('targets',{})
-            if name=='join' and 'empty-join' in targets:
-                name='empty-join'
-            elif name not in targets: click(state,window,'project-menu')
+            if name not in targets: click(state,window,'project-menu')
         if name.startswith(('settings-','provider-')) and state()['page']=='settings':
             x,y,w,h=settings_target(driver,state,window,name)
         else:

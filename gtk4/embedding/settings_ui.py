@@ -91,7 +91,7 @@ class SettingsView:
     def __init__(self,owner):
         self.owner=owner; self.pending=set(); self.name_timeout=0; self.failed=False; self.syncing=False
         self.rpc=None; self.catalog=[]; self.login_providers=[]; self.current_model={}; self.refreshing=False
-        self.refresh_again=False; self.auth_prompt=None
+        self.refresh_again=False; self.auth_prompt=None; self.manual_challenge=None; self.browser_login=False
         self.probed_runtime=None
         self.saved_until=0; self.save_acknowledged=False; self.notice_timeout=None; self.fade_tick=None
         page=box(True,0,'panel'); scroll=Gtk.ScrolledWindow(vexpand=True,hscrollbar_policy=Gtk.PolicyType.NEVER)
@@ -155,6 +155,9 @@ class SettingsView:
         self.provider_retry=button('Retry',self.refresh,css='settings-refresh',tone='plain',height=24)
         self.provider_retry.set_visible(False); feedback_row.append(self.provider_retry)
         owner.targets['provider-retry']=self.provider_retry
+        self.manual_code=button('Enter code manually',self.show_manual_code,tone='plain',height=24)
+        self.manual_code.set_visible(False); feedback_row.append(self.manual_code)
+        owner.targets['provider-manual-code']=self.manual_code
         grid=section('Grid'); owner.settings_grid={}
         def gridrow(caption,widget):
             line=box(spacing=8,css='settings-row'); text=label(caption,'small'); text.set_hexpand(True); line.append(text); line.append(widget); grid.append(line)
@@ -444,6 +447,7 @@ class SettingsView:
             provider=(item.get('models') or [{}])[0].get('provider') or item.get('login') or item['ids'][0]
             self.rpc.request('get_logout_accounts',lambda r:self.disconnect_accounts(provider,r),providerId=provider)
         elif item.get('login'):
+            self.browser_login=False
             self.feedback('Finish signing in with your provider…'); self.pending.add('auth'); self.status()
             def finished(response):
                 self.dismiss_auth_prompt(); self.pending.discard('auth'); self.failed=not response.get('success',False)
@@ -476,6 +480,8 @@ class SettingsView:
         content.append(button('Cancel',lambda:self.owner.dismiss_dialog(dialog),tone='plain')); dialog.present()
 
     def dismiss_auth_prompt(self):
+        self.manual_challenge=None
+        self.manual_code.set_visible(False)
         if self.auth_prompt:
             _,dialog=self.auth_prompt; self.auth_prompt=None
             if self.owner.active_form is dialog: self.owner.dismiss_dialog(dialog)
@@ -486,21 +492,36 @@ class SettingsView:
         if method=='open_url':
             url=event.get('launchUrl') or event.get('url',''); parsed=urlparse(url)
             if parsed.scheme=='https' or (parsed.scheme=='http' and parsed.hostname in ('localhost','127.0.0.1','::1')):
+                self.browser_login=True
                 Gio.AppInfo.launch_default_for_uri(url,None)
         elif method=='input' and not event.get('secret'):
-            rpc=self.rpc
-            def answer(values):
-                self.auth_prompt=None; rpc.answer(ident,values['code'])
-            def closed():
-                if self.auth_prompt==(ident,dialog):
-                    self.auth_prompt=None; rpc.answer(ident,cancelled=True)
-            self.owner.form(event.get('title') or 'Finish sign-in',[('code','Authorization code','')],
-                answer,action='Continue',width=408)
-            dialog=self.owner.active_form; self.auth_prompt=(ident,dialog); dialog.on_close=closed
+            self.manual_challenge=(ident,event.get('title') or 'Finish sign-in')
+            if self.browser_login:
+                # OMP can offer a pasted redirect at the same time as its browser callback.
+                self.manual_code.set_visible(True)
+            else:
+                # OMP can require an explicit provider acknowledgement before opening a browser.
+                self.show_manual_code()
         elif method=='cancel':
-            if self.auth_prompt and self.auth_prompt[0]==event.get('targetId'): self.dismiss_auth_prompt()
+            if self.manual_challenge and self.manual_challenge[0]==event.get('targetId'):
+                self.dismiss_auth_prompt()
         elif method!='notify': self.rpc.answer(ident,cancelled=True)
         return False
+
+    def show_manual_code(self):
+        if not self.manual_challenge or self.auth_prompt or self.owner.active_form: return
+        ident,title=self.manual_challenge
+        rpc=self.rpc
+        def answer(values):
+            self.auth_prompt=None; self.manual_challenge=None; self.manual_code.set_visible(False)
+            rpc.answer(ident,values['code'])
+        def closed():
+            if self.auth_prompt==(ident,dialog):
+                self.auth_prompt=None; self.manual_challenge=None; self.manual_code.set_visible(False)
+                rpc.answer(ident,cancelled=True)
+        self.owner.form(title,[('code','Authorization code' if self.browser_login else 'Response','')],
+                        answer,action='Continue',width=408)
+        dialog=self.owner.active_form; self.auth_prompt=(ident,dialog); dialog.on_close=closed
 
     def close(self):
         self.dismiss_auth_prompt()

@@ -240,11 +240,12 @@ class Centaur(Gtk.Application):
         self.cards = margins(ProjectGrid(),40); scroll.set_child(self.cards)
         overlay = Gtk.Overlay(vexpand=True); overlay.set_child(scroll)
         self.empty_projects = ProjectStatusCard('No projects created yet','Create, import or join one')
-        self.empty_join=button('Join an existing project',self.join,css='empty-projects-join',tone='plain',height=18)
-        self.empty_join.set_halign(Gtk.Align.CENTER)
-        self.empty_projects.status.get_parent().append(self.empty_join)
+        def open_empty_link(widget, uri):
+            if uri == 'centaur:join':
+                self.join()
+            return True
+        self.empty_projects.status.connect('activate-link',open_empty_link)
         self.empty_projects.set_can_target(True)
-        self.targets['empty-join']=self.empty_join
         self.empty_limit = WidthLimit(self.empty_projects,304,centred=True)
         self.empty_limit.set_valign(Gtk.Align.CENTER)
         self.empty_limit.set_margin_start(8); self.empty_limit.set_margin_end(8)
@@ -493,7 +494,9 @@ class Centaur(Gtk.Application):
         opened_settings=page=='settings' and self.page!='settings'
         self.page=page
         self.composer_input.refresh_notice()
-        if opened_settings and hasattr(self,'settings'): self.settings.opened()
+        if opened_settings and hasattr(self,'settings'):
+            self.settings.opened()
+            self.agent_setup.refresh()
         if page=='settings' and hasattr(self,'updates') and not self.updates.checked: self.updates.check()
         if page=='settings' and hasattr(self,'settings'): self.settings.refresh()
         if page!='workspace': self.stack.set_visible_child_name(page)
@@ -523,6 +526,8 @@ class Centaur(Gtk.Application):
                 self.workspace_motion.stop()
                 self.workspace_motion.value=self.workspace_motion.destination=int(workspace)
             self.render_workspace()
+            if workspace and not self.active_form:
+                self.editor.grab_focus()
         if hasattr(self,'updates'):
             self.updates.refresh_footer()
 
@@ -781,6 +786,8 @@ class Centaur(Gtk.Application):
             self.project_key=key; self.refresh_cards()
         if self.project:
             if old_id!=self.project['id'] or self.open_id==self.project['id']:
+                if self.page=='workspace' and old_id!=new_id and not self.active_form:
+                    self.editor.grab_focus()
                 self.open_id=None; self.navigate('workspace')
             self.breadcrumb.set_text(self.project.get('name',''))
             self.update_chat_header()
@@ -1992,7 +1999,7 @@ class Centaur(Gtk.Application):
         if self.scrollbar_timeout is not None: GLib.source_remove(self.scrollbar_timeout); self.scrollbar_timeout=None
         if self.closing: return False
         if self.agent_setup.install.snapshot()['active']:
-            self.agent_setup.show_install()
+            self.settings.open_models()
             return True
         self.settings.close()
         self.closing=True; self.stop_preview()

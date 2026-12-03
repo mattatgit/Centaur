@@ -1231,7 +1231,11 @@ private slots:
         Agent agent(nullptr,1000);
         QSignalSpy complete(&agent,&Agent::completed), failure(&agent,&Agent::failureReady);
         const QByteArray update="printf '%s\\n' '{\"type\":\"message_update\",\"assistantMessageEvent\":{\"type\":\"thinking_delta\"}}'\n";
-        const QByteArray response=R"JSON({"type":"agent_end","messages":[{"role":"assistant","content":[{"type":"text","text":"{\"kind\":\"question\",\"message\":\"Notes ready\"}"}]}]})JSON";
+        const QJsonObject reply{{"kind","question"},{"message","Notes ready"}};
+        const QJsonObject part{{"type","text"},{"text",QString::fromUtf8(QJsonDocument(reply).toJson(QJsonDocument::Compact))}};
+        const QJsonObject message{{"role","assistant"},{"content",QJsonArray{part}}};
+        const QJsonObject end{{"type","agent_end"},{"messages",QJsonArray{message}}};
+        const auto response=QJsonDocument(end).toJson(QJsonDocument::Compact);
         QVERIFY(writeSlowAgent(executable,"sleep .65\n"+update+"sleep .55\nprintf '%s\\n' '"+response+"'\nexit 0\n"));
         agent.ask(workspace.projectPath(id),workspace.load(id),workspace.source(id));
         QTRY_COMPARE_WITH_TIMEOUT(complete.size(),1,3500);

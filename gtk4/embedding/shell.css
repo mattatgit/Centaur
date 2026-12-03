@@ -43,8 +43,6 @@ textview, textview text { background: transparent; color: #171717; padding: 0; }
 .flat-button.brand:hover { background: transparent; }
 .project-create-split { background: #171717; border-radius: 8px; color: white; }
 .project-create-split .project-create-main { padding: 0 0 0 16px; border-radius: 8px 0 0 8px; }
-.flat-button.empty-projects-join { padding: 0; min-height: 18px; color: #767b76; }
-.empty-projects-join .button-label { font-size: 12px; font-weight: 500; text-decoration-line: underline; }
 .project-create-arrow > button { min-height: 32px; padding: 0; border-radius: 0 8px 8px 0; background: #171717; color: white; }
 .project-create-split button:hover, .project-create-split button:checked { background: #171717; }
 .project-create-arrow .svg.open { transform: scaleY(-1); }
@@ -341,6 +339,3 @@ popover.import-branch-menu > contents { min-width: 344px; padding: 8px; border: 
 .agent-install-row .tone-soft { padding: 0 16px; }
 .setup-progress trough { min-height: 8px; border: 0; border-radius: 4px; background: #ebebeb; }
 .setup-progress progress { min-height: 8px; border: 0; border-radius: 4px; background: #17b239; }
-.dialog-card.agent-required { padding: 0; border-radius: 24px; }
-.agent-required-hero { background: #fafafa; border-radius: 24px 24px 0 0; }
-.agent-required-copy { font-size: 14px; color: #6b6b6b; }

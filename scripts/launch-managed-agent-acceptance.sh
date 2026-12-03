@@ -4,8 +4,8 @@
 set -euo pipefail
 umask 077
 fail() { echo "$*" >&2; exit 1; }
-[[ $# = 3 && $1 =~ ^[0-9a-f]{40}$ ]] ||
-  fail 'Expected the full candidate commit and its ARM64 and x86-64 Centaur store paths.'
+[[ ( $# = 3 || $# = 4 ) && $1 =~ ^[0-9a-f]{40}$ ]] ||
+  fail 'Expected the full candidate commit and its ARM64 and x86-64 Centaur store paths, optionally followed by a previous acceptance revision.'
 [[ -f /etc/NIXOS && $EUID != 0 ]] || fail 'Run as your usual desktop user on NixOS.'
 case $(uname -m) in
   aarch64) root=$2 ;;
@@ -15,7 +15,13 @@ esac
 [[ $root =~ ^/nix/store/[0-9abcdfghijklmnpqrsvwxyz]{32}-centaur-gtk4-preview-0\.4\.0-preview$ ]] ||
   fail 'The candidate path does not name a pinned Centaur GTK4 preview binary.'
 revision=$1
-study="${XDG_STATE_HOME:-$HOME/.local/state}/centaur-managed-agent-acceptance/$revision"
+profile_revision=${4:-$revision}
+[[ $profile_revision =~ ^[0-9a-f]{40}$ ]] || fail 'Invalid acceptance profile revision.'
+study="${XDG_STATE_HOME:-$HOME/.local/state}/centaur-managed-agent-acceptance/$profile_revision"
+if [[ $# = 4 && ! -d $study/workspace ]]; then
+  fail 'The previous isolated acceptance workspace was not found on this computer.'
+fi
+binary="$study/candidate-$revision"
 cache=https://mattatgit-centaur.cachix.org
 key='mattatgit-centaur.cachix.org-1:ouvsfGud6lFrvNNxpE1S5yGkNFm9J2WKtnIm38OSQ58='
 options=(--option max-jobs 0 --option builders '' --option fallback false --option require-sigs true --option substituters '')
@@ -54,12 +60,12 @@ closure=$("${desktop[@]}" "${nx[@]}" path-info --offline --recursive "$root")
 remote_hash=$("${desktop[@]}" nix-store "${options[@]}" --store "$cache" --query --hash "$root")
 local_hash=$("${desktop[@]}" nix-store "${options[@]}" --query --hash "$root")
 [[ $local_hash = "$remote_hash" ]] || fail 'The local candidate differs from its signed public binary.'
-"${desktop[@]}" nix-store "${options[@]}" --option substitute false --add-root "$study/candidate" \
+"${desktop[@]}" nix-store "${options[@]}" --option substitute false --add-root "$binary" \
   --indirect --realise "$root" >/dev/null
-version=$("${desktop[@]}" "$study/candidate/bin/centaur-gtk4" --version)
+version=$("${desktop[@]}" "$binary/bin/centaur-gtk4" --version)
 [[ $version = "Centaur GTK4 0.4.0-preview+${revision:0:7}" ]] ||
   fail "The candidate reported an unexpected version: $version"
 echo "$version"
 echo "Disposable test profile: $study"
-"${desktop[@]}" "$study/candidate/bin/centaur-host" --stop-if-idle --data-dir "$study/workspace"
-exec "${desktop[@]}" "$study/candidate/bin/centaur-gtk4" --data-dir "$study/workspace"
+"${desktop[@]}" "$binary/bin/centaur-host" --stop-if-idle --data-dir "$study/workspace"
+exec "${desktop[@]}" "$binary/bin/centaur-gtk4" --data-dir "$study/workspace"

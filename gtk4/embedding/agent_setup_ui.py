@@ -1,7 +1,6 @@
-"""Device-local setup presentation shared by Projects, Settings and the modal."""
+"""Device-local setup presentation for Projects and Settings."""
 from gi.repository import Gtk
-from ui import ASSETS, accessible, box, button, button_text, label, original, picture
-from v2_ui import field, form_card
+from ui import accessible, box, button, button_text, label, original
 
 
 def transfer_text(done, total):
@@ -11,10 +10,9 @@ def transfer_text(done, total):
 
 
 class SetupRow:
-    def __init__(self, setup, modal=False):
-        self.modal = modal
+    def __init__(self, setup):
         self.widget = box(spacing=8, css='agent-install-row')
-        self.widget.set_size_request(-1, 64 if modal else 48)
+        self.widget.set_size_request(-1, 64)
         self.widget.append(original('agent-setup.svg', 32))
         column = box(True, 3)
         column.set_hexpand(True)
@@ -32,9 +30,8 @@ class SetupRow:
         self.bar = Gtk.ProgressBar(css_classes=['setup-progress'])
         column.append(self.bar)
         self.action = button('Install', setup.row_action, height=32)
-        if not modal:
-            self.widget.add_css_class('settings-action-row')
-            self.action.add_css_class('settings-inline-action')
+        self.widget.add_css_class('settings-action-row')
+        self.action.add_css_class('settings-inline-action')
         self.action.set_valign(Gtk.Align.CENTER)
         self.widget.append(self.action)
 
@@ -58,11 +55,13 @@ class SetupRow:
         elif installed:
             title = 'Centaur agent installed'
             version = runtime.get('version') or job.get('version')
-            detail = ('Connect an LLM account and choose a model in Settings' if self.modal else
-                      f'OMP {version}' if version else 'OMP is available on this device')
+            detail = f'OMP {version}' if version else 'OMP is available on this device'
         elif phase in ('failed', 'cancelled'):
             title = 'Could not install the agent' if phase == 'failed' else 'Installation cancelled'
-            detail, action = job.get('message') or '', 'Retry'
+            detail = job.get('message') or ''
+            if detail.rstrip('.').casefold() == title.casefold():
+                detail = ''
+            action = 'Retry'
         elif not enabled:
             detail = job.get('message') or 'The verified agent download is currently unavailable.'
         elif runtime.get('status') == 'incompatible':
@@ -76,19 +75,16 @@ class SetupRow:
         count = transfer_text(job['bytesDone'] or 0, job['bytesTotal']) if phase == 'downloading' else ''
         self.count.set_text(count)
         self.count.set_visible(bool(count))
-        self.bar.set_visible(running)
-        if running:
-            if phase == 'downloading' and job['bytesTotal']:
-                self.bar.set_fraction(min(1, (job['bytesDone'] or 0) / job['bytesTotal']))
-            else:
-                self.bar.pulse()
+        measured = running and phase == 'downloading' and bool(job['bytesTotal'])
+        self.bar.set_visible(measured)
+        if measured:
+            self.bar.set_fraction(min(1, (job['bytesDone'] or 0) / job['bytesTotal']))
         if (not runtime.get('status') or phase == 'discovering') and not running and not installed:
             self.detail.set_text('Checking for an existing agent…')
             enabled = False
-        self.action.set_visible((not installed or running) and (not self.modal or running))
+        self.action.set_visible(not installed or running)
         button_text(self.action, action)
         self.action.set_sensitive(enabled)
-        return action, enabled
 
 
 class AgentSetup:
@@ -96,7 +92,6 @@ class AgentSetup:
         self.owner = owner
         self.install = install
         self.settings_row = SetupRow(self)
-        self.modal = self.modal_row = None
         self.previous_phase = None
         self.discovering = False
         self.previous_state = None
@@ -123,10 +118,8 @@ class AgentSetup:
     def projects_action(self):
         if self.ready():
             self.owner.new_project()
-        elif self.runtime.get('status') == 'ready' and not self.install.snapshot()['active']:
-            self.owner.settings.open_models()
         else:
-            self.show_install()
+            self.owner.settings.open_models()
 
     def refresh(self, snapshot_received=False):
         owner = self.owner
@@ -142,7 +135,7 @@ class AgentSetup:
         if phase == 'installed' and runtime.get('status') != 'ready':
             job['phase'] = 'discovering' if self.discovering else 'idle'
         ready = self.ready()
-        state = (job.copy(), runtime.copy(), ready, self.modal)
+        state = (job.copy(), runtime.copy(), ready)
         if state == self.previous_state and not job['active']:
             return
         self.previous_state = state
@@ -154,47 +147,15 @@ class AgentSetup:
         owner.targets['import'].set_visible(ready)
         main.centaur_label.set_size_request(39 if ready else -1, 16)
         main.set_size_request(64 if ready else 96, 32)
-        owner.empty_projects.status.set_text('Create, import or join one' if ready else
-            'Set up your agent to start building.')
-        owner.empty_join.set_visible(not ready)
+        if ready:
+            owner.empty_projects.status.set_text('Create, import or join one')
+        else:
+            owner.empty_projects.status.set_markup('<a href="centaur:join">Join a project</a> or set up your agent to start')
         owner.empty_projects.status.set_justify(Gtk.Justification.CENTER)
         available_runtime = runtime.get('status') == 'ready'
         self.settings_row.widget.set_visible(not ready or job['active'])
         self.settings_row.render(runtime, job)
         owner.settings.set_provider_visibility(available_runtime)
-        if self.modal_row:
-            action, enabled = self.modal_row.render(runtime, job)
-            if job['active']:
-                action, enabled = 'Installing…', False
-            elif available_runtime:
-                action, enabled = 'Go to Settings', True
-            button_text(self.modal_action, action)
-            self.modal_action.set_sensitive(enabled)
-
-    def show_install(self):
-        owner = self.owner
-        modal, contents, footer = form_card(owner, 'An agent is needed to build apps')
-        self.modal, self.modal_row = modal, SetupRow(self, modal=True)
-        field(contents, 'Install your agent', self.modal_row.widget)
-        later = button('Not now', lambda: owner.dismiss_dialog(modal), tone='plain', width=69)
-        footer.append(later)
-        def primary():
-            if self.runtime.get('status') == 'ready':
-                owner.dismiss_dialog(modal)
-                owner.settings.open_models()
-            else:
-                self.row_action()
-        self.modal_action = button('Install', primary, tone='dark', width=104)
-        footer.append(self.modal_action)
-        owner.targets.update({'setup-install': self.modal_action, 'setup-later': later,
-                              'setup-cancel-transfer': self.modal_row.action})
-        def closed():
-            self.modal = self.modal_row = None
-            for key in ('setup-install', 'setup-later', 'setup-cancel-transfer'):
-                owner.targets.pop(key, None)
-        modal.on_close = closed
-        self.refresh()
-        modal.present(later)
 
     def resume_form(self, key):
         form = self.interrupted.pop(key, None)
@@ -215,47 +176,7 @@ class AgentSetup:
         if form_key is not None and owner.active_form:
             previous = owner.active_form
             self.interrupted[form_key] = previous
-            previous.root.set_visible(False)
+            previous.suspend()
             owner.active_form = None
-        modal, card = owner.dialog('Please set up your Centaur agent', 288)
-        owner.clear(card)
-        card.add_css_class('agent-required')
-        card.set_spacing(0)
-        hero = box(css='agent-required-hero')
-        hero.set_size_request(-1, 128)
-        mark = picture(ASSETS/'v2/dc3c7.png', 72)
-        mark.set_valign(Gtk.Align.CENTER)
-        mark.set_halign(Gtk.Align.CENTER)
-        mark.set_hexpand(True)
-        hero.append(mark)
-        card.append(hero)
-        title = label('Please set up your Centaur agent', 'dialog-title', True)
-        title.set_margin_top(24)
-        title.set_xalign(.5)
-        card.append(title)
-        text = ('Connect an LLM account and choose a model in Settings.' if self.runtime.get('status') == 'ready'
-                else 'Centaur needs to install some components to enable your agent')
-        detail = label(text, 'agent-required-copy', True)
-        detail.set_justify(Gtk.Justification.CENTER)
-        detail.set_margin_start(24)
-        detail.set_margin_end(24)
-        detail.set_margin_top(6)
-        card.append(detail)
-        row = box(spacing=16)
-        row.set_halign(Gtk.Align.CENTER)
-        row.set_margin_top(18)
-        row.set_margin_bottom(24)
-        card.append(row)
-        later = button('Not now', lambda: owner.dismiss_dialog(modal), width=112)
-        def settings():
-            modal.after_dismiss = None
-            owner.dismiss_dialog(modal)
-            owner.settings.open_models()
-        go = button('Open Settings', settings, tone='dark', width=112)
-        row.append(later)
-        row.append(go)
-        if form_key is not None:
-            modal.after_dismiss = lambda: self.resume_form(form_key)
-        owner.targets.update({'agent-required-settings': go, 'agent-required-later': later})
-        modal.present(later)
+        owner.settings.open_models()
         return False
