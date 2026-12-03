@@ -52,6 +52,8 @@ jobs:
               --manifest-sha256 "$(jq -er .manifestSHA256 scripts/managed-omp/release-plan.json)" --preflight-only
           fi
       - name: Rehearse independent recovery and verify permanent pins
+        env:
+          GH_TOKEN: ${{ github.token }}
         if: github.event_name == 'schedule'
         run: python3 scripts/managed-omp/audit_public.py "$RUNNER_TEMP/archives" "$RUNNER_TEMP/originals"
       - name: Transfer verified release assets for publication
@@ -97,6 +99,8 @@ jobs:
           persist-credentials: false
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
       - name: Load the Cachix client and restore the reviewed immutable archives
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           cachix=$(nix build --no-link --print-out-paths --inputs-from . nixpkgs#cachix)
           echo "$cachix/bin" >> "$GITHUB_PATH"
@@ -108,6 +112,8 @@ jobs:
           python3 scripts/managed-omp/promote.py "$RUNNER_TEMP/archives" "$RUNNER_TEMP/publication" \
             --manifest-sha256 "$(jq -er .manifestSHA256 scripts/managed-omp/release-plan.json)"
       - name: Verify cold downloads and both application feed fingerprints anonymously
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           python3 scripts/managed-omp/audit_public.py "$RUNNER_TEMP/archives" "$RUNNER_TEMP/publication"
           python3 scripts/managed-omp/release_assets.py check-feeds

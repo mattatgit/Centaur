@@ -38,18 +38,33 @@ def gh(*args):
     return subprocess.check_output(['gh', *map(str, args)], text=True)
 
 
-def public_release():
+def metadata(path, missing_ok=False):
+    # GitHub-hosted runners share an anonymous API quota. Request metadata from
+    # the official API with the job token; public binary downloads never use it.
+    if os.environ.get('GH_TOKEN'):
+        result = subprocess.run(['gh', 'api', 'repos/' + REPO + path], text=True, capture_output=True)
+        if result.returncode:
+            if missing_ok and '(HTTP 404)' in result.stderr:
+                return None
+            raise RuntimeError('GitHub metadata read failed for ' + path)
+        return json.loads(result.stdout)
     try:
-        with get(API + '/releases/tags/' + DIST) as response:
-            release = json.load(response)
+        with get(API + path) as response:
+            return json.load(response)
     except urllib.error.HTTPError as error:
-        if error.code == 404:
+        if missing_ok and error.code == 404:
             return None
         raise
-    require(release['tag_name'] == DIST and release['immutable'] is True and not release['draft'],
-            'The published OMP tag must be immutable')
-    return release
 
+
+def public_release():
+    release = metadata('/releases/tags/' + DIST, missing_ok=True)
+    if not release or release['draft']:
+        return None
+    plan = json.loads(PLAN.read_text())
+    require(release['tag_name'] == DIST and release['immutable'] is True and
+            release['id'] == plan.get('backupReleaseID', release['id']), 'Unexpected published OMP release')
+    return release
 
 def archives(directory):
     directory.mkdir(exist_ok=True)
@@ -71,8 +86,7 @@ def archives(directory):
 def feed_fingerprints():
     values = {}
     for tag in ('gtk4-preview', 'gtk4-preview-x86_64-linux'):
-        with get(API + '/releases/tags/' + tag) as response:
-            release = json.load(response)
+        release = metadata('/releases/tags/' + tag)
         body = release['body']
         values[tag] = dict(id=release['id'], revision=json.loads(body)['sourceRevision'],
                            manifestSHA256=hashlib.sha256(body.encode()).hexdigest())
@@ -99,7 +113,7 @@ def verify_public(archive_dir, assets, download_dir):
         time.sleep(3)
     require(release is not None, 'No public OMP release')
     # The target is the immutable accepted packaging pilot, not the current app branch.
-    tag = json.loads(get(API + '/git/ref/tags/' + DIST).read())
+    tag = metadata('/git/ref/tags/' + DIST)
     require(tag['object']['type'] == 'commit' and tag['object']['sha'] == PILOT, 'Incorrect immutable tag target')
     expected = inventory(archive_dir, assets)
     remote = {a['name']: a['digest'] for a in release['assets']}
