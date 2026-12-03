@@ -117,55 +117,57 @@ class ImportWaiting(ProjectStatusCard):
 
 
 class UpdateIcon(Gtk.DrawingArea):
-    """Original 16px Figma artwork; only its named progress stroke rotates."""
-    FILES={'disabled':'418fd.svg','available':'pass2/d0b9d.svg',
-           'updating':'pass2/d627f.svg','complete':'pass2/0b220.svg'}
+    """Original 16px artwork, with the measured part of the green outline revealed clockwise."""
+    FILES={'idle':'2e3e3.svg','available':'f071e.svg','progress':'307d3.svg','complete':'0b220.svg'}
 
     def __init__(self):
         super().__init__(content_width=16,content_height=16,halign=Gtk.Align.CENTER,valign=Gtk.Align.CENTER)
-        self.set_can_target(False); self.state='disabled'; self.phase=0; self.tick=None
-        self.filename=str(ASSETS/'v2'/self.FILES['disabled'])
-        self.handles={state:Rsvg.Handle.new_from_file(str(ASSETS/'v2'/name)) for state,name in self.FILES.items()}
-        self.base=Rsvg.Handle.new_from_file(str(ASSETS/'v2'/self.FILES['updating']))
-        self.base.set_stylesheet(b'#stroke { opacity: 0 !important; }')
-        self.settings=Gtk.Settings.get_default(); self.settings_handler=None
-        self.motion_property=('gtk-interface-reduced-motion' if self.settings.find_property('gtk-interface-reduced-motion') else 'gtk-enable-animations')
-        self.set_draw_func(self.draw); self.connect('map',self.mapped); self.connect('unmap',self.unmapped)
+        self.set_can_target(False)
+        self.handles={state:Rsvg.Handle.new_from_file(str(ASSETS/'v2/updater'/name)) for state,name in self.FILES.items()}
+        self.handles['progress'].set_stylesheet(b'#stroke { opacity: 0 !important; }')
+        self.state='idle'; self.fraction=0.; self.target=0.; self.tick=None
+        self.connect('unmap',lambda *_:self.finish_motion())
+        self.set_draw_func(self.draw)
+        self.set_state('idle')
 
-    def set_state(self,state):
-        if self.state!=state:
-            self.state=state; self.filename=str(ASSETS/'v2'/self.FILES[state]); self.queue_draw()
-        self.sync_animation()
+    def finish_motion(self):
+        if self.tick is not None:
+            self.remove_tick_callback(self.tick); self.tick=None
+        self.fraction=self.target
+        self.queue_draw()
 
-    def mapped(self,*unused):
-        self.settings_handler=self.settings.connect('notify::'+self.motion_property,lambda *_:self.sync_animation())
-        self.sync_animation()
+    def set_state(self,state,fraction=0.):
+        self.filename=str(ASSETS/'v2/updater'/self.FILES[state])
+        changed=self.state!=state
+        self.state=state
+        if not changed and self.target==fraction: return
+        self.target=fraction
+        settings=self.get_settings()
+        animate=settings.get_property('gtk-enable-animations')
+        if settings.find_property('gtk-interface-reduced-motion'):
+            animate=animate and settings.get_property('gtk-interface-reduced-motion')!=Gtk.ReducedMotion.REDUCE
+        if state!='progress' or not animate or not self.get_mapped() or fraction<=self.fraction:
+            self.finish_motion(); return
+        self.initial=self.fraction; self.started=GLib.get_monotonic_time()
+        if self.tick is None: self.tick=self.add_tick_callback(self.advance)
 
-    def unmapped(self,*unused):
-        if self.settings_handler is not None:
-            self.settings.disconnect(self.settings_handler); self.settings_handler=None
-        self.sync_animation()
-
-    def sync_animation(self):
-        preference=self.settings.get_property(self.motion_property)
-        reduced=(preference==Gtk.ReducedMotion.REDUCE if self.motion_property=='gtk-interface-reduced-motion' else not preference)
-        active=self.state=='updating' and self.get_mapped() and not reduced
-        if active and self.tick is None:
-            self.epoch=GLib.get_monotonic_time(); self.tick=self.add_tick_callback(self.animate)
-        elif not active:
-            if self.tick is not None: self.remove_tick_callback(self.tick); self.tick=None
-            self.phase=0; self.queue_draw()
-
-    def animate(self,widget,clock):
-        self.phase=((clock.get_frame_time()-self.epoch)%1000000)/1000000; self.queue_draw(); return True
+    def advance(self,widget,clock):
+        t=min(1.,max(0.,(clock.get_frame_time()-self.started)/180000))
+        self.fraction=self.initial+(self.target-self.initial)*t
+        self.queue_draw()
+        if t==1.: self.tick=None; return False
+        return True
 
     def draw(self,area,cr,width,height):
         rect=Rsvg.Rectangle(); rect.x=rect.y=0; rect.width=width; rect.height=height
-        if self.state!='updating' or self.tick is None:
-            self.handles[self.state].render_document(cr,rect); return
-        self.base.render_document(cr,rect)
-        cr.save(); cr.translate(width/2,height/2); cr.rotate(self.phase*2*math.pi); cr.translate(-width/2,-height/2)
-        self.handles['updating'].render_layer(cr,'#stroke',rect); cr.restore()
+        self.handles[self.state].render_document(cr,rect)
+        if self.state=='progress' and self.fraction>0:
+            cr.save()
+            cr.move_to(width/2,height/2)
+            cr.arc(width/2,height/2,max(width,height),-math.pi/2,2*math.pi*self.fraction-math.pi/2)
+            cr.close_path(); cr.clip()
+            self.handles['complete'].render_layer(cr,'#Vector_2',rect)
+            cr.restore()
 
 
 def rule(filename,height=1):

@@ -100,7 +100,9 @@ class SettingsView:
         owner.settings_limit=WidthLimit(owner.settings_inner,648); scroll.set_child(owner.settings_limit); page.append(scroll)
         def section(title,gap=16):
             group=box(True,gap); group.append(label(title,'section-title')); owner.settings_inner.append(group); return group
-        owner.updates=UpdateControls(owner,section('App'))
+        self.app_section=section('App')
+        owner.updates=UpdateControls(owner,self.app_section)
+        owner.profile_text.append(owner.updates.chip_slot)
         models=section('LLM and Model')
         names=section('Profile',14); row=box(spacing=16); names.append(row); fields=box(True,14); fields.set_hexpand(True); row.append(fields)
         owner.name=Gtk.Entry(max_length=50,width_chars=1,placeholder_text='Add a username to be shown in chat',css_classes=['settings-name']); field(fields,'Username',owner.name)
@@ -176,10 +178,16 @@ class SettingsView:
         owner.stack.add_named(page,'settings')
 
     def open_models(self):
+        self.open_section(self.model_section)
+
+    def open_app(self):
+        self.open_section(self.app_section)
+
+    def open_section(self,section):
         self.owner.navigate('settings')
         def scroll_to_section(widget,clock):
-            if not self.model_section.get_height(): return True
-            ok,bounds=self.model_section.compute_bounds(self.owner.settings_inner)
+            if not section.get_height(): return True
+            ok,bounds=section.compute_bounds(self.owner.settings_inner)
             if ok: self.scroll.get_vadjustment().set_value(self.owner.settings_inner.get_margin_top()+bounds.get_y())
             return False
         self.scroll.add_tick_callback(scroll_to_section)

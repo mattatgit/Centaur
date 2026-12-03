@@ -1,4 +1,4 @@
-"""CI: a throttled, genuinely signed NAR transfer displayed by both updater controls."""
+"""CI: a throttled, genuinely signed NAR transfer displayed in the compact Settings row."""
 import http.server
 import json
 import os
@@ -79,10 +79,10 @@ def check_progress(driver,folder,path,info,local_source=None):
     provider=Gtk.CssProvider(); provider.load_from_path(str(Path(__file__).with_name('shell.css')))
     Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(),provider,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
     root=margins(box(True,24),24); section=box(True,16); section.append(label('App','section-title')); root.append(section)
-    footer=box(spacing=8); root.append(footer); window.set_child(root)
+    window.set_child(root)
     owner=SimpleNamespace(update_session=None,version=lambda:'0.4.0-preview+progress',targets={},
-                          update_footer=footer,closing=False,window=window)
-    controls=UpdateControls(owner,section); controls.work=folder; controls.next_check=float('inf'); controls.set_sensitive(False)
+                          closing=False,window=window)
+    controls=UpdateControls(owner,section); controls.work=folder; controls.next_check=float('inf')
     window.present(); context=GLib.MainContext.default()
     def pump():
         while context.pending(): context.iteration(False)
@@ -95,16 +95,14 @@ def check_progress(driver,folder,path,info,local_source=None):
         def elapsed_status():
             pump(); controls.tick()
             caption=controls.status.get_text()
-            assert controls.footer_status.get_text()==caption
             return caption if 'elapsed' in caption else None
-        preparing=until(elapsed_status,'Quiet preparation did not show elapsed time in both views')
+        preparing=until(elapsed_status,'Quiet preparation did not show elapsed time in Settings')
         assert preparing.startswith('Reading the update file list') and ' MB' not in preparing
         worker.start(); deadline=time.monotonic()+35
         while time.monotonic()<deadline:
             pump(); controls.tick(); value=read(folder/'status.json')
             message=controls.status.get_text()
-            assert message==controls.footer_status.get_text(),'Settings/footer progress diverged'
-            assert controls.footer_labels.get_visible_child().get_text()=='Updating…','Byte progress hid Updating caption'
+            assert controls.icon.state=='progress' and not controls.button.get_sensitive()
             if not samples or message!=samples[-1]['message']:
                 samples.append({'bytes':value.get('downloadBytes',0),'total':value.get('totalBytes'),
                                 'message':message,'copyRunning':worker.is_alive()})
@@ -124,8 +122,7 @@ def check_progress(driver,folder,path,info,local_source=None):
         assert len({s['message'] for s in samples if 0<s['bytes']<len(payload) and s['copyRunning']})>=2,samples
         assert samples[-1]['bytes']==len(payload),samples
         transaction.status('verifying','Download complete. Verifying the update…'); controls.tick(); pump()
-        assert controls.status.get_text().endswith(' · Verifying…') and 'Downloaded ' in controls.footer_status.get_text()
-        assert controls.footer_labels.get_visible_child().get_text()=='Updating…'
+        assert controls.status.get_text()=='Verifying…' and controls.icon.state=='progress'
         (folder/'visible-progress.json').write_text(json.dumps(samples,indent=2))
         # Use a second empty store so a cache hit cannot pass the recovery test.
         Handler.reject_relay=True
@@ -134,7 +131,7 @@ def check_progress(driver,folder,path,info,local_source=None):
             notices.append(message)
             transaction.download_status(message)
             controls.tick(); pump()
-            assert controls.status.get_text()==controls.footer_status.get_text()==message
+            assert controls.status.get_text()==message
         tracker=DownloadProgress(cache,plan,transaction.download_progress)
         direct=folder/'direct-store'
         runtime.transfer(cache,path,tracker,direct,status=notice)

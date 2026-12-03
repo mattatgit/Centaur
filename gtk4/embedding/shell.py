@@ -122,16 +122,23 @@ class Centaur(Gtk.Application):
             self.targets['nav-'+key] = item; links.append(item)
         self.sidebar.append(links)
         spacer = box(); spacer.set_vexpand(True); self.sidebar.append(spacer)
-        self.identity = button('', lambda:self.navigate('settings'), css='profile', tone='plain', height=88)
-        profile = box(spacing=16); profile.set_valign(Gtk.Align.CENTER)
-        self.profile_avatar = Gtk.Overlay(css_classes=['profile-avatar']); self.profile_avatar.set_size_request(40,40); self.profile_avatar.set_overflow(Gtk.Overflow.HIDDEN)
+        self.profile_bar=box(spacing=10,css='profile-bar')
+        self.profile_bar.set_valign(Gtk.Align.END)
+        self.identity=Gtk.Button(css_classes=['profile'],valign=Gtk.Align.CENTER)
+        self.identity.connect('clicked',lambda *_:self.navigate('settings'))
+        accessible(self.identity,'Open profile settings')
+        self.profile_avatar=Gtk.Overlay(css_classes=['profile-avatar'])
+        self.profile_avatar.set_size_request(40,40); self.profile_avatar.set_overflow(Gtk.Overflow.HIDDEN)
         self.profile_avatar.set_child(picture(ASSETS/'v2/dc3c7.png',40))
-        profile.append(self.profile_avatar)
-        self.profile_text = box(True, 8); self.profile_name = label('', 'nav-label'); self.profile_name.set_ellipsize(Pango.EllipsizeMode.END)
-        self.profile_role = label('', 'small muted'); self.profile_role.set_visible(False)
-        self.profile_text.append(self.profile_name); self.profile_text.append(self.profile_role); profile.append(self.profile_text)
-        self.identity.set_child(profile); self.sidebar.append(self.identity); root.append(self.sidebar)
-        self.targets.update({'sidebar-profile':self.identity,'sidebar-avatar':self.profile_avatar,'sidebar-role':self.profile_role})
+        self.identity.set_child(self.profile_avatar); self.profile_bar.append(self.identity)
+        self.profile_text=box(True,0); self.profile_text.set_valign(Gtk.Align.CENTER)
+        self.profile_name=label('','nav-label'); self.profile_name.set_ellipsize(Pango.EllipsizeMode.END)
+        self.name_button=Gtk.Button(css_classes=['profile'],halign=Gtk.Align.START)
+        self.name_button.set_margin_start(6); self.name_button.set_child(self.profile_name)
+        self.name_button.connect('clicked',lambda *_:self.navigate('settings'))
+        self.profile_text.append(self.name_button); self.profile_bar.append(self.profile_text)
+        self.sidebar.append(self.profile_bar); root.append(self.sidebar)
+        self.targets.update({'sidebar-profile':self.identity,'sidebar-avatar':self.profile_avatar})
         content = box(True,0); content.set_hexpand(True)
         self.top = Gtk.CenterBox(); self.top.add_css_class('topbar'); self.top.set_size_request(-1,HEADER)
         self.top_start = box(spacing=8); self.top_start.set_margin_start(24); self.top_start.set_valign(Gtk.Align.CENTER)
@@ -420,11 +427,10 @@ class Centaur(Gtk.Application):
             self.composer.connect('notify::css-classes',self.observe_blocked_motion)
         self.targets['composer']=self.composer
         self.editor.get_buffer().connect('changed',lambda b:self.update_send())
-        self.update_footer=box(spacing=8); chat.append(self.update_footer)
-        for item in (heading,self.import_actions,self.composer,self.update_footer):
+        for item in (heading,self.import_actions,self.composer):
             item.set_margin_start(16); item.set_margin_end(16)
-        for item in (self.import_actions,self.composer,self.update_footer): item.set_margin_top(16)
-        self.update_footer.set_margin_top(0); self.update_footer.set_size_request(-1,48)
+        for item in (self.import_actions,self.composer): item.set_margin_top(16)
+        self.composer.set_margin_bottom(16)
         self.targets.update({'chat-messages':self.messages,'chat-scrollbar':self.chat_scrollbar,'chat-divider':divider,'chat-scroller':self.chat_scroll})
 
         self.comment_overlay=Gtk.DrawingArea(hexpand=True,vexpand=True); self.comment_overlay.set_can_target(False)
@@ -528,8 +534,6 @@ class Centaur(Gtk.Application):
             self.render_workspace()
             if workspace and not self.active_form:
                 self.editor.grab_focus()
-        if hasattr(self,'updates'):
-            self.updates.refresh_footer()
 
     def render_workspace(self):
         progress=self.workspace_motion.value
@@ -776,8 +780,6 @@ class Centaur(Gtk.Application):
         if self.comment.phase!='idle' and self.comment.revision!=self.project.get('revision'): self.cancel_comment()
         if hasattr(self,'join_submit'): self.update_join()
         self.profile_name.set_text(data.get('author','Your settings'))
-        role=data.get('collaborationRole','')
-        self.profile_role.set_text(role); self.profile_role.set_visible(bool(role))
         self.settings.receive(data)
         self.agent_setup.refresh(snapshot_received=True)
         self.sync_grid()
@@ -1797,7 +1799,10 @@ class Centaur(Gtk.Application):
         for item in self.nav_labels: item.set_visible(not compact)
         self.links.set_margin_start(16 if compact else 24); self.links.set_margin_end(16 if compact else 24)
         for item in self.nav.values(): item.get_child().set_halign(Gtk.Align.CENTER if compact else Gtk.Align.START)
-        self.profile_text.set_visible(not compact)
+        self.name_button.set_visible(not compact)
+        self.profile_bar.set_orientation(Gtk.Orientation.VERTICAL if compact else Gtk.Orientation.HORIZONTAL)
+        self.profile_bar.set_spacing(2 if compact else 10)
+        self.updates.compact_chip(compact)
         inset=24 if self.stack.get_width()<720 else 40
         margins(self.cards,inset)
         self.sharing_notices.set_margin_start(inset); self.sharing_notices.set_margin_end(inset)
@@ -1834,7 +1839,7 @@ class Centaur(Gtk.Application):
                   'motion':{'workspace':self.workspace_motion.value,'workspaceRunning':self.workspace_motion.callback is not None,
                             'mode':self.mode_switch.motion.value,'modeRunning':self.mode_switch.motion.callback is not None},
                   'grid':self.data.get('grid',{}),'author':self.data.get('author',''),'busy':self.data.get('busy',False),
-                  'role':self.profile_role.get_text(),'endedShares':self.data.get('endedShares',[]),
+                  'role':self.data.get('collaborationRole',''),'endedShares':self.data.get('endedShares',[]),
                   'focus':self.window.get_focus().__gtype__.name if self.window.get_focus() else None,
                   'focusId':id(self.window.get_focus()) if self.window.get_focus() else None,
                   'form':self.active_form.get_title() if self.active_form and self.active_form.get_visible() else None,'project':self.project,'projects':self.data.get('projects',[]),'status':self.data.get('status'),
@@ -1963,16 +1968,11 @@ class Centaur(Gtk.Application):
                     row[key]=entry
                 if len(row)==4: data['chatRows'].append(row)
             data['updater']={'version':self.version(),'status':self.updates.status.get_text(),
-                             'settingsVersion':self.updates.version.get_text(),'settingsIcon':self.updates.settings_icon.state,
-                             'footerLabel':self.updates.footer_labels.get_visible_child().get_text(),
-                             'footerStatus':self.updates.footer_status.get_text(),
-                             'iconState':self.updates.icon.state,'iconPhase':self.updates.icon.phase,'iconAnimated':self.updates.icon.tick is not None,
-                             'completionUntil':self.updates.completion_until,'completionWaiting':self.updates.completion_waiting,
-                             'versionChip':self.updates.footer_version.get_text(),
+                             'iconState':self.updates.icon.state,'fraction':self.updates.icon.fraction,
+                             'versionChip':self.updates.version.get_text().replace('\n',' '),
+                             'badge':self.updates.dot.get_visible(),'action':self.updates.button.get_label(),
+                             'actionSensitive':self.updates.button.get_sensitive(),
                              'confirmationVisible':bool(self.updates.confirmation and self.updates.confirmation.get_visible()),
-                             'footerSensitive':self.updates.footer_button.get_sensitive(),
-                             'footerFocused':self.updates.footer_focused,
-                             'footerHovered':self.updates.footer_hovered,
                              'available':bool(self.updates.manifest),'running':bool(self.updates.process),
                              'work':str(self.updates.work) if self.updates.work else None,
                              'package':os.environ.get('CENTAUR_GTK_PACKAGE')}

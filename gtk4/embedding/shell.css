@@ -50,10 +50,12 @@ textview, textview text { background: transparent; color: #171717; padding: 0; }
 .flat-button.navigation { padding: 0; min-height: 32px; color: #9ea39e; }
 .navigation .button-label, .nav-label { font-size: 14px; font-weight: 600; }
 .flat-button.navigation:hover, .flat-button.navigation.selected { color: #171717; background: #f3f3f3; }
-.flat-button.profile { padding: 0 24px 0 32px; min-height: 88px; }
-.flat-button.profile:hover, .flat-button.profile:active { background: transparent; }
+.profile-bar { padding: 0 16px 20px 24px; }
+.profile, .profile:hover, .profile:active { background: transparent; padding: 0; }
 .profile-avatar { background: #fafafa; border-radius: 10px; }
-.sidebar.compact .flat-button.profile { padding: 0 16px; }
+.sidebar.compact .profile-bar { padding: 0 4px 12px; }
+.sidebar.compact .sidebar-version-text { min-width: 0; font-size: 10px; }
+
 .breadcrumb { font-size: 12px; font-weight: 600; }
 .section-title { font-size: 14px; font-weight: 600; min-height: 24px; }
 .mode-button .button-label { font-weight: 500; }
@@ -87,19 +89,17 @@ separator { min-height: 1px; min-width: 1px; background: #f3f3f3; }
 .chat-card { padding: 16px 24px 16px 16px; border-radius: 12px; background: #fafafa; }
 .chat-card.own-message { background: #eef8fe; }
 .version { font-family: Inter; font-size: 10px; }
-.update-icon, .update-icon:hover, .update-icon:disabled { padding: 0; min-height: 24px; min-width: 16px; background: transparent; opacity: 1; }
-.update-icon:focus-visible { outline: 1px solid #9ea39e; outline-offset: 2px; }
-.update-caption { font-family: Inter; font-size: 12px; font-weight: 500; color: #17b239; }
-.version-chip { font-family: Inter; font-size: 10px; font-weight: 400; min-height: 24px; padding: 0 6px; border-radius: 12px; background: #fafafa; color: #9ea39e; }
-.settings-update-row { background: #f8f8f8; border-radius: 12px; min-height: 48px; padding: 0 16px 0 8px; }
-.settings-update-row .settings-update-action { min-width: 32px; min-height: 32px; border-radius: 8px; background: #f3f3f3; }
-.settings-update-row .settings-update-action.idle { background: transparent; }
-.settings-update-row .settings-update-action.idle:hover,
-.settings-update-row .settings-update-action.idle:focus-visible { background: #f3f3f3; }
-.settings-update-caption { font-family: Inter; font-weight: 500; font-size: 12px; color: #17b239; }
-.settings-update-caption.disabled { color: #cdd1cd; }
-.settings-update-caption.failure { color: #323232; }
-.settings-update-row .version-chip { min-width: 76px; border-radius: 4px; background: #ebebeb; }
+.sidebar-version { min-height: 24px; padding: 0 6px; border-radius: 4px; background: transparent; }
+.sidebar-version:hover, .sidebar-version:focus-visible { background: #ebebeb; }
+.sidebar-version-text { min-width: 91px; font-family: Inter; font-size: 12px; font-weight: 500; color: #171717; }
+.update-dot { min-width: 8px; min-height: 8px; background: #17b239; border-radius: 100%; }
+.settings-update-row { background: #f8f8f8; border-radius: 12px; min-height: 48px; padding: 0 8px 0 16px; }
+.settings-update-action { border-radius: 8px; font-family: 'Inter Tight'; font-weight: 500; font-size: 12px; color: #323232; }
+.settings-update-action:hover, .settings-update-action:focus-visible { background: #ebebeb; color: #171717; }
+.settings-update-action:disabled { background: transparent; color: #9ea39e; opacity: 1; }
+.settings-update-caption { font-family: Inter; font-size: 12px; font-weight: 500; color: #171717; }
+.settings-update-caption.available { color: #17b239; }
+
 .message, .composer-placeholder { font-family: Inter; font-size: 16px; font-weight: 400; }
 .avatar { border-radius: 8px; background: #ff6157; color: white; font-size: 13px; font-weight: 600; }
 .chat-scrollbar { padding: 0 4px; margin: 0; min-width: 8px; background: transparent; }

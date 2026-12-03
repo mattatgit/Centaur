@@ -61,8 +61,8 @@ def main():
     folder.mkdir(parents=True, exist_ok=False)
     driver = Driver()
     if driver.wayland:
-        from footer_check import check_footer
-        check_footer(driver,folder/'footer-states')
+        from update_presentation_check import check_update_presentation
+        check_update_presentation(driver,folder/'updater-states')
     launcher = Path(sys.argv[0]).resolve().parent / 'centaur-gtk4-test'
     process = subprocess.Popen([str(launcher), '--report-dir', str(folder)])
     summary = {'casilda_approved': False, 'checks': [], 'host_backend': 'wayland' if driver.wayland else 'x11'}

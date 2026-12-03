@@ -104,10 +104,11 @@ def main():
     state=lambda:read(report/'shell.json'); new_pid=None; control=None
     summary={'checks':[],'real_nix_profile':True,'signed_cache':True,'production_approved':False}
     try:
-        download_counter(folder,manifest)
+        transfer_manifest=os.environ.get('CENTAUR_TRANSFER_MANIFEST')
+        download_counter(folder,validate_manifest(read(Path(transfer_manifest)),system) if transfer_manifest else manifest)
         process=subprocess.Popen([str(profile/'bin/centaur-gtk4'),'--data-dir',str(data),'--report-dir',str(report)],env=env)
         summary['checks'].append('real-signed-cache-compressed-byte-counter-into-empty-store')
-        summary['checks'].append('throttled-signed-nar-settings-and-footer-advance-before-copy-exit')
+        summary['checks'].append('throttled-signed-nar-settings-progress-advances-before-copy-exit')
         until(lambda:state().get('targets',{}).get('create-main'),'Old fixture did not map')
         assert state()['branding']=={'appIcon':'org.centaur.Gtk4','fullIcon':True,'symbolicIcon':True},state()['branding']
         desktop=home/'.local/share/applications/org.centaur.Gtk4.desktop'
@@ -160,59 +161,39 @@ def main():
         avatar=data/'profile-avatar'; Image.new('RGB',(80,80),(64,128,192)).save(avatar,format='PNG')
         avatar_bytes=avatar.read_bytes()
         before={str(p.relative_to(data)):p.read_bytes() for p in data.rglob('*') if p.is_file() and p.suffix in ('.json','.ini','.jsonl','.key','.pem')}
-        # Availability must reach the workspace without visiting Settings.
-        until(lambda:state().get('updater',{}).get('available'),'Background update check did not detect the published version')
-        assert state()['updater']['iconState']=='available'
-        art=state()['targets']['update-art']; assert art[2:]==[16,16],'Original update artwork is not 16px'
-        version=state()['targets']['update-icon']; composer=state()['targets']['composer'];chip=state()['targets']['version-chip']
-        assert version[0]==composer[0] and abs(chip[0]+chip[2]-composer[0]-composer[2])<=1,'Footer icon/chip differs from the Figma alignment'
-        assert state()['updater']['footerLabel']=='Update available'
-        driver.screenshot(window,folder/'footer-update-available.png')
-        rect=driver.rect(window)
-        driver.ipc(f"seat seat0 cursor set {round(rect['x']+version[0]+version[2]/2)} {round(rect['y']+version[1]+version[3]/2)}")
-        driver.seat_command('motion 0 0')
-        until(lambda:state()['updater']['iconState']=='available','Hover changed update availability')
-        assert state()['targets']['update-icon']==version and state()['targets']['version-chip']==chip,'Hover shifted footer layout'
-        driver.screenshot(window,folder/'footer-update-hover.png')
-        assert any(s['file']=='v2/pass2/d0b9d.svg' and s['bounds'][2:]==[16,16] for s in state()['assetSlots']),'Available icon is not the original Figma export'
-        # Move away and reach the action using native keyboard traversal.
-        click('editor')
-        for _ in range(6):
-            driver.key('Tab'); time.sleep(.25)
-            if state()['updater']['footerFocused']: break
-        assert state()['updater']['footerFocused'] and state()['updater']['iconState']=='available','Footer action is not keyboard accessible'
-        click('nav-projects'); click('nav-settings')
-        assert state()['updater']['version'].endswith('+0000000'),'Settings reported the wrong installed version'
+        # A workspace has no footer. The global controller still discovers a release.
+        until(lambda:state().get('updater',{}).get('available'),'Background discovery missed the update')
+        assert 'update-footer' not in state()['targets'] and state()['updater']['badge']
+        click('nav-projects')
+        until(lambda:not state()['motion']['workspaceRunning'],'Projects transition did not settle')
+        chip=target(state,'version-chip')
+        assert chip[3]==24 and target(state,'update-badge')[2:]==[8,8]
+        driver.screenshot(window,folder/'sidebar-update-available.png')
+        click('version-chip');until(lambda:state()['page']=='settings','Version chip did not open Settings')
+        assert state()['updater']['badge'] and state()['updater']['iconState']=='available'
         running=compact_version(state()['updater']['version'])
         offered=compact_version(manifest['version'].removeprefix('Centaur GTK4 '))
-        assert state()['updater']['settingsVersion']==running and running!=offered
-        assert state()['updater']['status']=='Centaur '+offered+' is available'
-        driver.screenshot(window,folder/'update-available.png')
-        click('update-app');until(lambda:state()['updater']['confirmationVisible'],'Settings did not ask before downloading')
+        assert state()['updater']['versionChip']==running and running!=offered
+        assert state()['updater']['status']==running+' is installed'
+        assert target(state,'update-art')[2:]==[16,16]
+        driver.screenshot(window,folder/'settings-update-available.png')
+        click('update-app');until(lambda:state()['updater']['confirmationVisible'],'Settings skipped confirmation')
         assert not state()['updater']['work'] and profile.resolve()==previous
-        driver.screenshot(window,folder/'settings-restart-warning.png');click('update-cancel')
+        driver.screenshot(window,folder/'restart-warning.png');click('update-cancel')
         assert not state()['updater']['work'] and profile.resolve()==previous,'Not now started an update'
-        click('nav-projects'); click('open-'+project_id)
-        until(lambda:(state().get('child') or {}).get('ready'),'Workspace did not reopen for footer update')
-        click('update-icon');until(lambda:state()['updater']['confirmationVisible'],'Footer did not ask before downloading')
-        assert not state()['updater']['work'] and profile.resolve()==previous
-        click('update-cancel');assert not state()['updater']['work'] and profile.resolve()==previous
-        click('update-icon');until(lambda:state()['updater']['confirmationVisible'],'Footer confirmation did not reopen');click('update-confirm')
-        work=Path(until(lambda:state().get('updater',{}).get('work'),'Detached updater did not start'))
-        until(lambda:not state()['updater']['footerSensitive'],'Footer allowed a second update while one was active')
-        driver.screenshot(window,folder/'footer-update-running.png')
+        click('update-app');click('update-confirm')
+        work=Path(until(lambda:state()['updater']['work'],'Confirmed updater did not start'))
+        assert not state()['updater']['actionSensitive']
+        click('nav-projects');click('open-'+project_id)
         samples=[]
         def exited():
-            data=state()
-            if data.get('updater',{}).get('running'):
-                assert data['page']=='workspace','Footer update navigated away from chat'
-                assert data['updater']['footerLabel']=='Updating…','Running update did not replace action label'
-                assert data['updater']['footerStatus']==data['updater']['status'],'Footer did not mirror live update status'
-                text=data['updater']['footerStatus']
-                if not samples or text!=samples[-1]: samples.append(text)
+            current=state()['updater']
+            if current['running']:
+                assert current['work']==str(work) and current['versionChip']==running
+                if not samples or current['status']!=samples[-1]: samples.append(current['status'])
             return process.poll() is not None
         until(exited,'Old Centaur did not exit for its update',timeout=180)
-        (folder/'footer-status-samples.json').write_text(json.dumps(samples,indent=2))
+        (folder/'status-samples.json').write_text(json.dumps(samples,indent=2))
         until(lambda:read(work/'status.json').get('phase') in ('complete','recovered','failed','recovery-required'),
               'Update did not finish',timeout=90)
         receipt=read(work/'status.json')
@@ -233,7 +214,7 @@ def main():
             assert source.mode=='RGBA' and source.size==(1024,1024) and source.getchannel('A').getextrema()==(0,255)
             assert source.resize((48,48),Image.Resampling.LANCZOS).tobytes()==actual.tobytes()
         assert state()['updater']['version']==manifest['version'].removeprefix('Centaur GTK4 ')
-        assert state()['page']=='workspace','Footer update did not restore the workspace'
+        assert state()['page']=='workspace','Update did not restore the workspace open at restart'
         until(lambda:state()['updater']['iconState']=='complete','Completed updater did not show the real checkmark')
         assert any(m.get('text')=='Keep this conversation' for m in state()['project']['messages'])
         for name,content in before.items(): assert (data/name).read_bytes()==content,'Updater modified project/configuration '+name
@@ -241,15 +222,13 @@ def main():
         assert auth.read_text()=='opaque-test-credentials','Updater changed existing OMP credentials'
         assert avatar.read_bytes()==avatar_bytes,'Updater changed the saved avatar'
         new_window=driver.find_window('org.centaur.Gtk4',new_pid)
+        window=new_window
         driver.track_native(new_window,state); driver.screenshot(new_window,folder/'updated-app.png')
         assert state()['updater']['versionChip']==compact_version(state()['updater']['version'])
-        edit_deadline=state()['updater']['completionUntil']
-        assert 8<edit_deadline-time.monotonic()<=10, 'Edit completion did not start a ten-second receipt'
-        until(lambda:time.monotonic()>=edit_deadline-.35,'Edit receipt clock did not progress')
-        assert state()['updater']['iconState']=='complete'
-        until(lambda:state()['updater']['iconState']=='disabled','Edit completion did not return to idle',timeout=3)
-        assert any(item['file']=='v2/418fd.svg' for item in state()['assetSlots'])
-        driver.screenshot(new_window,folder/'edit-completion-expired.png')
+        assert not state()['updater']['badge']
+        click('nav-projects');click('version-chip')
+        until(lambda:state()['page']=='settings','Could not see the installed build after restart')
+        assert state()['updater']['versionChip']==offered
         # Repeat the real transaction from Settings, using only the disposable
         # CI profile and already-built previous-version fixture.
         os.kill(new_pid,signal.SIGTERM)
@@ -268,9 +247,8 @@ def main():
         assert read(work/'status.json')['phase']=='complete'
         new_pid=read(work/'ready.json')['pid']
         until(lambda:state().get('pid')==new_pid and state()['page']=='settings' and state()['updater']['version']==manifest['version'].removeprefix('Centaur GTK4 '),'Settings update did not restore its page/version')
-        until(lambda:state()['updater']['completionWaiting'],'Settings completion did not preserve its receipt')
-        assert state()['updater']['iconState']=='disabled' and not state()['updater']['completionUntil']
-        assert state()['updater']['settingsIcon']=='complete' and state()['updater']['settingsVersion']==offered
+        until(lambda:state()['updater']['iconState']=='complete','Missing confirmed installation receipt')
+        assert not state()['updater']['badge'] and state()['updater']['versionChip']==offered
         assert state()['updater']['status']=='Updated to '+offered
         assert profile.resolve()==Path(manifest['storePath'])
         for name,content in before.items():assert (data/name).read_bytes()==content,'Settings update changed saved data '+name
@@ -279,29 +257,13 @@ def main():
         new_window=driver.find_window('org.centaur.Gtk4',new_pid);driver.track_native(new_window,state)
         window=new_window;reach('update-app')
         driver.screenshot(new_window,folder/'settings-updated-app.png')
-        click('nav-projects');click('open-'+project_id)
-        until(lambda:state()['page']=='workspace' and state()['updater']['iconState']=='complete','First Edit visit did not show the Settings receipt')
-        settings_deadline=state()['updater']['completionUntil']
-        assert 4<settings_deadline-time.monotonic()<=5, 'First Edit visit did not start a five-second receipt'
-        driver.screenshot(new_window,folder/'settings-completion-in-edit.png')
-        until(lambda:time.monotonic()>=settings_deadline-.35,'Settings receipt clock did not progress',timeout=6)
-        assert state()['updater']['iconState']=='complete'
-        until(lambda:state()['updater']['iconState']=='disabled','Settings completion did not return to idle',timeout=3)
-        assert any(item['file']=='v2/418fd.svg' for item in state()['assetSlots'])
-        click('nav-projects');click('open-'+project_id)
-        until(lambda:state()['page']=='workspace' and not state()['motion']['workspaceRunning'],'Second Edit visit did not settle')
-        assert state()['updater']['iconState']=='disabled' and not state()['updater']['completionWaiting']
-        assert state()['updater']['versionChip']==compact_version(state()['updater']['version'])
-        driver.screenshot(new_window,folder/'settings-completion-second-edit-visit.png')
-        # footer_check exercises the no-update notice with a known feed result.
-        # The public feed is advertised only after this signed update test passes.
-        summary['checks']+=['settings-version-and-published-update','figma-original-download-icon-right-version-chip-and-native-keyboard',
-                            'both-entry-points-restart-warning-and-not-now-without-transaction',
-                            'confirmed-footer-live-status-detached-download-signature-verification',
-                            'confirmed-settings-real-profile-switch-restart-and-restored-settings-page',
-                            'edit-success-ten-seconds-and-settings-first-edit-visit-five-seconds-then-original-idle-art',
-                            'real-nix-profile-switch-and-gtk-restart','project-chat-preferences-identities-preserved',
-                            'qt-profile-and-data-preserved']
+        until(lambda:state()['updater']['iconState']=='idle','Completion did not return to installed state',timeout=12)
+        assert state()['updater']['status']==offered+' is installed' and state()['updater']['actionSensitive']
+        driver.screenshot(new_window,folder/'installed-after-completion.png')
+        summary['checks']+=['background-discovery-and-persistent-sidebar-badge','independent-chip-settings-navigation',
+                            'confirmation-cancel-before-transfer','single-transaction-across-page-changes',
+                            'signed-nix-profile-switch-gtk-restart-and-verified-completion',
+                            'project-chat-preferences-identities-preserved','qt-profile-and-data-preserved']
         maintenance(folder,env); summary['checks'].append('real-host-maintenance-gate-and-busy-agent-refusal')
         summary['passed']=True
     finally:
