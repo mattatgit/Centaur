@@ -8,5 +8,6 @@
     "x86_64-linux": "/nix/store/vcfpa5i6693j8rwjm0rhc8j9ffywwb5k-centaur-gtk4-preview-0.4.0-preview"
   },
   "candidateBudgetBytes": 400000000,
-  "runtimeBudgetBytes": 450000000
+  "runtimeBudgetBytes": 450000000,
+  "backupTagTarget": "7a7ace318e9ba3a1ed2c5ddbc96edb93e09be037"
 }

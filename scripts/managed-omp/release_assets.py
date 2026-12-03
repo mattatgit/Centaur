@@ -119,19 +119,27 @@ def backup(archive_dir, assets, download_dir):
     require(expected[manifest][0] == json.loads(PLAN.read_text())['manifestSHA256'], 'Unexpected release manifest')
     if public_release() is None:
         # Include drafts when authenticated, to resume a failed upload without replacing any asset.
-        releases = json.loads(gh('api', '--paginate', '--slurp', 'repos/' + REPO + '/releases?per_page=100'))
+        tag_target = json.loads(PLAN.read_text())['backupTagTarget']
+        require(tag_target == PILOT, 'Unexpected archive tag target')
+        endpoint = 'repos/' + REPO + '/releases'
+        # Read a fresh view of draft releases when resuming. Use the id returned by
+        # GitHub on creation; release-list caches can lag behind a successful POST.
+        releases = json.loads(gh('api', '--paginate', '--slurp', endpoint + '?per_page=100&check=' + str(time.time_ns())))
         matching = [r for page in releases for r in page if r['tag_name'] == DIST]
-        if not matching:
+        require(len(matching) <= 1, 'Multiple releases for the fixed tag')
+        if matching:
+            draft = matching[0]
+        else:
             existing_tag = subprocess.check_output(['git', 'ls-remote', 'origin', 'refs/tags/' + DIST], text=True)
             require(not existing_tag or existing_tag.split()[0] == PILOT, 'OMP tag already points elsewhere')
-            gh('release', 'create', DIST, '--repo', REPO, '--target', PILOT, '--draft', '--prerelease',
-               '--title', 'Centaur managed OMP 19.3.0 (r1)', '--notes',
-               'Exact ARM64 and x86-64 upstream OMP packages. The release includes the signed pilot archives, '
-               'full inventories, provenance, licences and the manifest pinned by the Centaur Host installer.')
-            releases = json.loads(gh('api', '--paginate', '--slurp', 'repos/' + REPO + '/releases?per_page=100'))
-            matching = [r for page in releases for r in page if r['tag_name'] == DIST]
-        require(len(matching) == 1, 'Expected one release draft for the fixed tag')
-        draft = json.loads(gh('api', 'repos/' + REPO + '/releases/' + str(matching[0]['id'])))
+            create = {'tag_name': DIST, 'target_commitish': tag_target, 'draft': True, 'prerelease': True,
+                      'name': 'Centaur managed OMP 19.3.0 (r1)', 'make_latest': 'false',
+                      'body': 'Exact ARM64 and x86-64 upstream OMP packages. Includes signed pilot archives, '
+                              'full inventories, provenance, licences and the manifest pinned by the Host installer.'}
+            raw = subprocess.check_output(['gh', 'api', '--method', 'POST', endpoint, '--input', '-'],
+                                          input=json.dumps(create).encode())
+            draft = json.loads(raw)
+        require(draft['tag_name'] == DIST, 'GitHub returned an unexpected draft tag')
         require(draft['draft'] and draft['target_commitish'] == PILOT, 'Unexpected existing release')
         for asset in draft['assets']:
             name = asset['name']
@@ -140,10 +148,17 @@ def backup(archive_dir, assets, download_dir):
         for name, (_, path) in expected.items():
             if name not in existing:
                 gh('release', 'upload', DIST, path, '--repo', REPO)
-        draft = json.loads(gh('api', 'repos/' + REPO + '/releases/' + str(draft['id'])))
-        require({a['name']: a['digest'] for a in draft['assets']} == {n:'sha256:'+d for n,(d,_) in expected.items()},
+        draft_url = endpoint + '/' + str(draft['id'])
+        wanted = {n:'sha256:'+d for n,(d,_) in expected.items()}
+        for attempt in range(10):
+            snapshot = json.loads(gh('api', draft_url + '?check=' + str(time.time_ns())))
+            actual = {a['name']: a['digest'] for a in snapshot['assets']}
+            if actual == wanted:
+                break
+            time.sleep(3)
+        require(actual == wanted and snapshot['draft'] and snapshot['target_commitish'] == tag_target,
                 'Refusing to lock an incomplete release')
-        gh('release', 'edit', DIST, '--repo', REPO, '--draft=false', '--latest=false')
+        gh('api', '--method', 'PATCH', draft_url, '-F', 'draft=false', '-f', 'make_latest=false')
     verify_public(archive_dir, assets, download_dir)
 
 
