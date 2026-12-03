@@ -2,10 +2,10 @@
   "distribution": "omp-19.3.0-r1",
   "manifestSHA256": "3158c19b1441d2db03308b0cc8effda1eeb2e2cc87911a6da1dfe95c85b2f3b6",
   "manifestPath": "/nix/store/gibsvnzjyafpfns1in7nv7gpzlqfyz40-centaur-omp-19.3.0-r1.json",
-  "candidateRevision": "52c6690c00466a20245ffdb536d2eab048aede3d",
+  "candidateRevision": "c53ba4290719a4987cad2bcdc38415fae0bf99e4",
   "candidateRoots": {
-    "aarch64-linux": "/nix/store/j3g0l8z0hbb3wkizilj8fsldda0hyd0c-centaur-gtk4-preview-0.4.0-preview",
-    "x86_64-linux": "/nix/store/vcfpa5i6693j8rwjm0rhc8j9ffywwb5k-centaur-gtk4-preview-0.4.0-preview"
+    "aarch64-linux": "/nix/store/1zw441jdaicy8bdkn0f35y53wlar4sw9-centaur-gtk4-preview-0.4.0-preview",
+    "x86_64-linux": "/nix/store/385djlhid3yl48i2i5ilvf6jb8cz666z-centaur-gtk4-preview-0.4.0-preview"
   },
   "candidateBudgetBytes": 400000000,
   "runtimeBudgetBytes": 450000000,
