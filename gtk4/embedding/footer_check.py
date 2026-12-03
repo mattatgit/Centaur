@@ -62,6 +62,9 @@ def check_footer(driver,folder):
         assert controls.icon.state=='disabled' and controls.footer_version.get_text()=='V0.4 4451f19'
         assert controls.version.get_text()==controls.footer_version.get_text()
         assert bounds(controls.version)[3]==bounds(controls.footer_version)[3]==24
+        for chip in (controls.version,controls.footer_version):
+            x,_=chip.get_layout_offsets(); width=chip.get_layout().get_pixel_size()[0]
+            assert abs(2*x+width-chip.get_width())<=1,(x,width,chip.get_width())
         assert all(widget.get_cursor().get_name()=='default' for widget in (controls.footer_button,controls.button))
         assert bounds(controls.settings_icon)[2:]==[16,16] and bounds(controls.button)[2:]==[32,32]
         assert bounds(owner.targets['settings-update-row'])[3]==48

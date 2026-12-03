@@ -1,7 +1,8 @@
-"""Exercise the signed pilot using an isolated HOME and a read-only, local pilot cache.
+"""Check the public installer in a packaged candidate or retest the local signed pilot.
 
-Run on a disposable NixOS test system with the original pilot cache staged locally.
-No account, system trust change or public release is needed.
+Use --public-package /nix/store/...-centaur-gtk4-preview-0.4.0-preview on each
+disposable NixOS system with the documented public cache trust configured.
+The positional pilot mode uses the original private cache and its separate key.
 """
 import argparse
 import base64
@@ -15,9 +16,6 @@ import sys
 import tempfile
 import threading
 import time
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'gtk4/embedding'))
-import agent_install as install
 
 PILOT_KEYS = {
     'aarch64-linux': 'centaur-omp-pilot-aarch64-linux-46386775682-1-1:pjFTF5/6BaLiGJL6ZDxrq0ewIKr8hM6uPFj3mcnXTr8=',
@@ -63,15 +61,81 @@ def run(job, *, cancel_on_bytes=False, expected_error=None):
     return maximum
 
 
+def check_public(install, work):
+    if os.geteuid() == 0:
+        raise RuntimeError('Run the public check as an ordinary NixOS user.')
+    distribution = install.public_distribution()
+    assert distribution is not None
+    assert distribution.cache == 'https://mattatgit-centaur.cachix.org'
+    assert distribution.signer == install.updater.KEY
+    profile = install.managed_profile()
+    def public_job():
+        job = install.AgentInstall()
+        assert job.distribution == distribution and job.snapshot()['available']
+        return job
+
+    # Each logical store starts empty, even if the native OS already has OMP.
+    # A real production job verifies the manifest and signatures before download.
+    # A local alternate store has no daemon. Use its documented public config
+    # there when the actual desktop daemon is configured via the systemd helper.
+    keys = subprocess.check_output([*install.NIX, 'config', 'show', 'trusted-public-keys'], text=True).split()
+    helper_config = Path('/etc/nix/centaur-cache.conf')
+    if distribution.signer not in keys:
+        assert helper_config.is_file() and helper_config.stat().st_uid == 0
+        assert ('extra-trusted-public-keys = ' + distribution.signer) in helper_config.read_text().splitlines()
+        os.environ['NIX_CONFIG'] = 'include ' + str(helper_config)
+    os.environ['NIX_REMOTE'] = 'local?root=' + str(work / 'cancel-store')
+    job = public_job()
+    assert run(job, cancel_on_bytes=True) > 0
+    assert not profile.is_symlink() and not profile.exists()
+
+    os.environ['NIX_REMOTE'] = 'local?root=' + str(work / 'cold-store')
+    job = public_job()
+    package = job.package
+    cache = ['--store', distribution.cache]
+    remote = install.verified_inventory(job._run(
+        [*install.NIX, 'path-info', *cache, '--recursive', '--json', package.root], 'cache'), package)
+    local = install.path_info(json.loads(job._run(
+        [*install.NIX, 'path-info', '--offline', '--json', *remote], 'local', codes=(0, 1))))
+    assert set(remote) == set(local) and all(info is None for info in local.values())
+
+    # Transfer and verify contents in the alternate store. Executing OMP and
+    # activating its canonical /nix/store path are verified in the native store below.
+    job._transfer(remote, local, list(remote))
+    raw = job._run([*install.NIX, 'path-info', '--offline', '--recursive', '--json', package.root], 'verification')
+    copied = install.verified_inventory(raw, package)
+    job._run([*install.NIX, 'store', 'verify', '--offline', '--recursive', '--sigs-needed', '1',
+              '--option', 'trusted-public-keys', distribution.signer, package.root], 'verification')
+    received = job.snapshot()['bytesDone']
+    assert received > 0 and len(copied) == len(remote)
+    print('Anonymous cold transfer:', len(copied), 'verified paths;', received, 'compressed bytes;', package.root, flush=True)
+
+    del os.environ['NIX_REMOTE']
+    os.environ.pop('NIX_CONFIG', None)
+    run(public_job())
+    assert profile.resolve() == Path(package.root)
+    previous = os.readlink(profile)
+    result = subprocess.check_output([str(profile / 'bin/omp'), '--version']).strip()
+    assert result == b'omp/19.3.0'
+    run(public_job())
+    assert profile.resolve() == Path(package.root) and os.readlink(profile) == previous
+    print(install.updater.update_system(), result.decode(), 'activated; repeated installation preserved its generation', flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('cache', type=Path)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument('cache', type=Path, nargs='?', help='Directory containing the signed private pilot cache')
+    mode.add_argument('--public-package', type=Path, help='Exact packaged Centaur candidate')
     args = parser.parse_args()
-    cache = args.cache.resolve(strict=True)
+    modules = ((args.public_package.resolve(strict=True) / 'share/centaur-gtk4-test') if args.public_package
+               else Path(__file__).resolve().parents[1] / 'gtk4/embedding')
+    assert (modules / 'agent_install.py').is_file(), 'Candidate does not contain the managed installer'
+    sys.path.insert(0, str(modules))
+    sys.dont_write_bytecode = True
+    import agent_install as install
     system = install.updater.update_system()
     package = install.PACKAGES[system]
-    key = PILOT_KEYS[system]
-    assert (cache / 'nix-cache-info').is_file()
     with tempfile.TemporaryDirectory(prefix='centaur-runtime-accept-') as temp:
         work = Path(temp)
         home = work / 'home'
@@ -79,13 +143,19 @@ def main():
         # No owner or service credentials enter the test process.
         path = os.environ['PATH']
         os.environ.clear()
-        os.environ.update(HOME=str(home), PATH=path, XDG_STATE_HOME=str(home / 'state'),
-                          NIX_CONFIG='extra-trusted-public-keys = ' + key)
+        os.environ.update(HOME=str(home), PATH=path, XDG_STATE_HOME=str(home / 'state'))
+        if args.public_package:
+            check_public(install, work)
+            return
+        cache = args.cache.resolve(strict=True)
+        key = PILOT_KEYS[system]
+        assert (cache / 'nix-cache-info').is_file()
+        os.environ['NIX_CONFIG'] = 'extra-trusted-public-keys = ' + key
         handler = functools.partial(Cache, directory=cache)
         with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server:
             threading.Thread(target=server.serve_forever, daemon=True).start()
             dist = install.Distribution('http://127.0.0.1:' + str(server.server_port), key)
-            assert not install.AgentInstall().start()
+            assert not install.AgentInstall(None).start()
             profile = install.managed_profile()
             for trial in ('cancel', 'cold-copy'):
                 # A fresh logical store forces a real, measured compressed download.

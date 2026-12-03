@@ -41,6 +41,8 @@ in pkgs.stdenvNoCC.mkDerivation {
     runHook preInstall
     mkdir -p "$out/bin" "$out/share/centaur-gtk4-test"
     cp *.py *.css "$out/share/centaur-gtk4-test/"
+    substituteInPlace "$out/share/centaur-gtk4-test/agent_install.py" \
+      --replace-fail "OPENSSL = 'openssl'" "OPENSSL = '${pkgs.openssl}/bin/openssl'"
     cp ${../templates/App.gtk.json} "$out/share/centaur-gtk4-test/sample-app.gtk.json"
     cp ${../tests/test_gtk4_agent_setup_ui.py} "$out/share/centaur-gtk4-test/test_gtk4_agent_setup_ui.py"
     mkdir -p "$out/share/centaur-gtk4-test/assets"

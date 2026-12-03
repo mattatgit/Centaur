@@ -1,6 +1,6 @@
 """Device-local setup presentation shared by Projects, Settings and the modal."""
 from gi.repository import Gtk
-from ui import ASSETS, box, button, button_text, label, original, picture
+from ui import ASSETS, accessible, box, button, button_text, label, original, picture
 from v2_ui import field, form_card
 
 
@@ -14,7 +14,7 @@ class SetupRow:
     def __init__(self, setup, modal=False):
         self.modal = modal
         self.widget = box(spacing=8, css='agent-install-row')
-        self.widget.set_size_request(-1, 64)
+        self.widget.set_size_request(-1, 64 if modal else 48)
         self.widget.append(original('agent-setup.svg', 32))
         column = box(True, 3)
         column.set_hexpand(True)
@@ -142,22 +142,21 @@ class AgentSetup:
         if phase == 'installed' and runtime.get('status') != 'ready':
             job['phase'] = 'discovering' if self.discovering else 'idle'
         ready = self.ready()
-        has_projects = bool(owner.data.get('projects'))
-        state = (job.copy(), runtime.copy(), ready, has_projects, self.modal)
+        state = (job.copy(), runtime.copy(), ready, self.modal)
         if state == self.previous_state and not job['active']:
             return
         self.previous_state = state
         main = owner.targets['create-main']
         button_text(main, 'Create' if ready else 'Set up agent')
-        owner.targets['project-menu'].set_visible(ready)
-        main.get_child().set_halign(Gtk.Align.START if ready else Gtk.Align.CENTER)
-        (main.remove_css_class if ready else main.add_css_class)('setup-only')
+        accessible(owner.targets['project-menu'], 'Create, import or join a project' if ready else 'Set up agent or join a project')
+        owner.targets['setup-option'].set_visible(not ready)
+        owner.targets['create'].set_visible(ready)
+        owner.targets['import'].set_visible(ready)
         main.centaur_label.set_size_request(39 if ready else -1, 16)
         main.set_size_request(64 if ready else 96, 32)
         owner.empty_projects.status.set_text('Create, import or join one' if ready else
             'Set up your agent to start building.')
         owner.empty_join.set_visible(not ready)
-        owner.join_shortcut.set_visible(not ready and has_projects)
         owner.empty_projects.status.set_justify(Gtk.Justification.CENTER)
         available_runtime = runtime.get('status') == 'ready'
         self.settings_row.widget.set_visible(not ready or job['active'])

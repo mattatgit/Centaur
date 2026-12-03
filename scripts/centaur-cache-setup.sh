@@ -145,10 +145,19 @@ case ${1:-check} in
         systemctl restart nix-daemon.service
         systemctl is-active --quiet nix-daemon.service
         # Check the actual new daemon environment, not just systemd's plan.
-        daemon_pid=$(systemctl show nix-daemon.service -p MainPID --value)
-        [[ $daemon_pid =~ ^[1-9][0-9]*$ ]] || die 'Nix daemon PID was not found.'
-        tr '\0' '\n' < "/proc/$daemon_pid/environ" | grep -Fx "NIX_CONFIG=include $config" >/dev/null \
-            || die 'The new daemon did not receive the cache configuration.'
+        # With Type=simple, restart may return while systemd's child is still
+        # preparing to exec nix-daemon. Its PID exists before the new environment does.
+        daemon_ready=0
+        for _ in {1..50}; do
+            daemon_pid=$(systemctl show nix-daemon.service -p MainPID --value)
+            if [[ $daemon_pid =~ ^[1-9][0-9]*$ && -r /proc/$daemon_pid/environ ]] &&
+               tr '\0' '\n' < "/proc/$daemon_pid/environ" | grep -Fx "NIX_CONFIG=include $config" >/dev/null; then
+                daemon_ready=1
+                break
+            fi
+            sleep 0.05
+        done
+        (( daemon_ready )) || die 'The new daemon did not receive the cache configuration.'
         trap - EXIT
         echo 'Centaur cache enabled permanently. Signature checking remains enabled.'
         echo 'Return to your normal desktop user for installation and updates.'

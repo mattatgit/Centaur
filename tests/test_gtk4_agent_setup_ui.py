@@ -119,7 +119,12 @@ class SetupInterfaceTests(unittest.TestCase):
                 self.assertTrue(ok)
                 app.settings.scroll.get_vadjustment().set_value(max(0,bounds.get_y()-64))
                 pump()
-                def background_alpha():
+                def action_bounds():
+                    ok,bounds=action.compute_bounds(row)
+                    self.assertTrue(ok)
+                    return (row.get_height(),round(bounds.get_y()),round(bounds.get_height()))
+                self.assertEqual(action_bounds(),(48,8,32))
+                def background():
                     snapshot=Gtk.Snapshot.new()
                     Gtk.WidgetPaintable.new(action).snapshot(snapshot,action.get_width(),action.get_height())
                     area=Graphene.Rect().init(0,0,action.get_width(),action.get_height())
@@ -127,12 +132,16 @@ class SetupInterfaceTests(unittest.TestCase):
                     sample=Path(tmp)/'action-sample.png'
                     self.assertTrue(texture.save_to_png(str(sample)))
                     with Image.open(sample) as image:
-                        return image.convert('RGBA').getpixel((5,8))[3]
-                self.assertEqual(background_alpha(),0)
+                        return image.convert('RGBA').getchannel('A')
+                self.assertEqual(background().getpixel((5,8)),0)
                 capture(name+'-rest')
                 row.set_state_flags(Gtk.StateFlags.PRELIGHT,False)
                 pump()
-                self.assertEqual(background_alpha(),255)
+                pixels=background()
+                self.assertEqual(action_bounds(),(48,8,32))
+                self.assertEqual(pixels.getpixel((5,8)),255)
+                self.assertEqual(pixels.getpixel((0,0)),0)
+                self.assertEqual(pixels.getpixel((8,0)),255)
                 capture(name+'-row-hover')
                 if action==setup.settings_row.action:
                     job['available']=False
@@ -141,7 +150,7 @@ class SetupInterfaceTests(unittest.TestCase):
                     action.set_sensitive(False)
                 pump()
                 self.assertFalse(action.is_sensitive())
-                self.assertEqual(background_alpha(),0)
+                self.assertEqual(background().getpixel((5,8)),0)
                 if action==setup.settings_row.action:
                     job['available']=True
                     setup.refresh()
@@ -158,7 +167,16 @@ class SetupInterfaceTests(unittest.TestCase):
                 setup.refresh()
                 self.assertEqual(app.targets['create-main'].centaur_label.get_text(), 'Set up agent')
                 capture('projects-246-4699')
-                self.assertFalse(app.targets['project-menu'].get_mapped())
+                def open_project_menu(expected):
+                    arrow=app.targets['project-menu']
+                    self.assertTrue(arrow.get_mapped())
+                    arrow.popup();pump()
+                    actual=[item.centaur_label.get_text() for item in app.targets['create-actions'] if item.get_mapped()]
+                    self.assertEqual(actual,expected)
+                open_project_menu(['Set up agent','Join project'])
+                click('setup-option')
+                self.assertIsNotNone(setup.modal)
+                click('setup-later')
                 self.assertTrue(app.empty_join.get_mapped() and app.empty_join.get_focusable())
                 ok,area=app.empty_join.compute_bounds(app.window)
                 self.assertTrue(ok)
@@ -183,8 +201,8 @@ class SetupInterfaceTests(unittest.TestCase):
                 app.dismiss_dialog(app.active_form)
                 app.data['projects']=[{'id':'joined'}]
                 setup.refresh()
-                self.assertTrue(app.join_shortcut.get_visible())
-                click('join-shortcut')
+                open_project_menu(['Set up agent','Join project'])
+                click('join')
                 self.assertEqual(app.active_form.get_title(),'Join a project')
                 app.dismiss_dialog(app.active_form)
                 app.data['projects']=[]
@@ -269,10 +287,13 @@ class SetupInterfaceTests(unittest.TestCase):
                 self.assertEqual(app.page,'settings')
                 self.assertEqual(app.targets['create-main'].centaur_label.get_text(),'Create')
                 self.assertTrue(app.targets['project-menu'].get_visible())
-                self.assertFalse(app.join_shortcut.get_visible() or app.empty_join.get_visible())
+                self.assertFalse(app.empty_join.get_visible())
                 app.settings.scroll.get_vadjustment().set_value(0)
                 capture('settings-installed-246-2580')
                 app.navigate('projects')
+                pump()
+                open_project_menu(['Create project','Import project','Join project'])
+                app.targets['project-menu'].popdown()
                 click('create-main')
                 app.targets['create-name'].set_text('Unsubmitted project')
                 app.targets['create-prompt'].get_buffer().set_text('Build Inkpad')
@@ -291,12 +312,18 @@ class SetupInterfaceTests(unittest.TestCase):
                 capture('settings-initial-246-3154')
                 app.navigate('projects')
                 self.assertIsNone(app.active_form)
+                app.data['localAgentRuntime']={'status':'ready','version':'19.3.0'}
+                setup.refresh()
+                pump()
+                open_project_menu(['Create project','Import project','Join project'])
                 click('create')
                 self.assertEqual(app.targets['create-name'].get_text(),'Unsubmitted project')
                 buf=app.targets['create-prompt'].get_buffer()
                 self.assertEqual(buf.get_text(*buf.get_bounds(),False),'Build Inkpad')
                 self.assertFalse(any(c.args==('create',) for c in service.send.call_args_list))
                 app.dismiss_dialog(app.active_form)
+                app.data['localAgentRuntime']={'status':'missing'}
+                setup.refresh()
                 app.project={'id':'fixture','agentName':'centaur'}
                 text=app.editor.get_buffer()
                 text.set_text('@centaur check the reference')

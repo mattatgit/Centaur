@@ -36,7 +36,7 @@ class UpdateControls:
         row.append(self.button)
         self.status=label('Check for updates','settings-update-caption',True)
         self.status.set_hexpand(True); self.status.set_width_chars(1); row.append(self.status)
-        self.version=self.version_badge(); self.version.set_xalign(1); row.append(self.version)
+        self.version=self.version_badge(); row.append(self.version)
         section.append(row)
         owner.targets.update({'update-app':self.button,'settings-update-row':row,'settings-update-version':self.version})
         self.build_footer()
@@ -57,6 +57,7 @@ class UpdateControls:
 
     def version_badge(self):
         badge=label(compact_version(self.owner.version()),'version-chip')
+        badge.set_xalign(.5)
         badge.set_valign(Gtk.Align.CENTER)
         accessible(badge,'Running version '+self.owner.version())
         return badge

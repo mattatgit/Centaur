@@ -146,10 +146,6 @@ class Centaur(Gtk.Application):
         # Modes belong to the canvas toolbar below the integrated window header.
         self.targets['mode-switch']=self.modes
         self.top_actions = box(spacing=8); self.top_actions.set_margin_end(24); self.top_actions.set_valign(Gtk.Align.CENTER)
-        self.project_actions=box(spacing=8)
-        self.join_shortcut=button('Join project',self.join,tone='plain')
-        self.project_actions.append(self.join_shortcut)
-        self.targets['join-shortcut']=self.join_shortcut
         self.create_menu=box(spacing=0,css='project-create-split'); self.create_menu.set_size_request(96,32)
         create_main=button('Set up agent',lambda:self.agent_setup.projects_action(),css='project-create-main',tone='dark',width=96)
         self.create_menu.append(create_main); self.targets['create-main']=create_main
@@ -163,7 +159,8 @@ class Centaur(Gtk.Application):
         create_pop.set_halign(Gtk.Align.END)
         create_actions=box(True,0)
         def project_action(callback): create_pop.popdown(); callback()
-        for key,title,callback in [('create','Create project',self.new_project),('import','Import project',lambda:show_import(self)),('join','Join project',self.join)]:
+        for key,title,callback in [('setup-option','Set up agent',lambda:self.agent_setup.projects_action()),
+                                   ('create','Create project',self.new_project),('import','Import project',lambda:show_import(self)),('join','Join project',self.join)]:
             action=button(title,lambda cb=callback:project_action(cb),tone='plain',height=24)
             action.get_child().set_halign(Gtk.Align.START); create_actions.append(action); self.targets[key]=action
             self.targets[key+'-option-caption']=action.centaur_label
@@ -177,7 +174,7 @@ class Centaur(Gtk.Application):
         create_motion.connect('enter',lambda c,x,y:(create_hover.__setitem__(0,True),create_state()))
         create_motion.connect('leave',lambda c:(create_hover.__setitem__(0,False),create_state()))
         self.create_menu.add_controller(create_motion); create_pop.connect('notify::visible',create_state)
-        self.project_actions.append(self.create_menu); self.top_actions.append(self.project_actions)
+        self.top_actions.append(self.create_menu)
         self.targets['project-menu']=arrow_menu
         self.targets['project-create-split']=self.create_menu
         self.targets.update({'create-caption':create_caption,'create-arrow':chevron,'create-actions':create_actions})
@@ -509,8 +506,9 @@ class Centaur(Gtk.Application):
         workspace=page=='workspace'
         self.top_start.set_margin_start(24)
         if hasattr(self,'settings'): self.settings.status()
-        for item in (self.projects_crumb,self.breadcrumb_arrow,self.breadcrumb,self.invite_button,self.deploy_button): item.set_visible(workspace)
-        self.project_actions.set_visible(page=='projects'); self.import_button.set_visible(page=='systems')
+        for item in (self.projects_crumb,self.breadcrumb_arrow,self.breadcrumb,self.deploy_button): item.set_visible(workspace)
+        self.invite_button.set_visible(workspace and not self.data.get('remote'))
+        self.create_menu.set_visible(page=='projects'); self.import_button.set_visible(page=='systems')
         self.targets['nav-projects']=self.projects_crumb if workspace else self.nav['projects']
         if workspace:
             self.layout_workspace()
@@ -789,7 +787,8 @@ class Centaur(Gtk.Application):
             self.update_send()
             activity=self.current_activity()
             self.update_activity_caption(activity)
-            remote=data.get('remote',False); button_text(self.invite_button,'Shared' if remote else 'Invite'); self.invite_button.set_sensitive(not remote)
+            remote=data.get('remote',False)
+            self.invite_button.set_visible(self.page=='workspace' and not remote)
             self.deploy_button.set_sensitive(self.project.get('appFormat')=='gtk4-v1' and (not remote or data.get('connected',False)) and not self.project.get('creationPending'))
             self.undo_button.set_sensitive(self.can_undo())
             participants=self.project.get('sharing',{}).get('participants',[])

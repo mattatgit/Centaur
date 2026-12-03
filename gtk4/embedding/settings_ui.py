@@ -167,6 +167,7 @@ class SettingsView:
         line.add_css_class('settings-action-row')
         open_folder=button('Open folder',lambda:Gio.AppInfo.launch_default_for_uri(owner.root.as_uri(),None),
                            css='settings-inline-action',tone='plain',width=80)
+        open_folder.set_valign(Gtk.Align.CENTER)
         line.append(open_folder); folder.append(line)
         owner.targets['settings-open-folder']=open_folder
         owner.stack.add_named(page,'settings')

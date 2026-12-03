@@ -145,8 +145,8 @@ if cfg.get('fixtureProgressGate'):
             until(lambda:state().get('page')=='projects' and not state().get('motion',{}).get('workspaceRunning'),
                   'Projects navigation did not settle before opening its menu')
             targets=state().get('targets',{})
-            if name=='join' and ('empty-join' in targets or 'join-shortcut' in targets):
-                name='empty-join' if 'empty-join' in targets else 'join-shortcut'
+            if name=='join' and 'empty-join' in targets:
+                name='empty-join'
             elif name not in targets: click(state,window,'project-menu')
         if name.startswith(('settings-','provider-')) and state()['page']=='settings':
             x,y,w,h=settings_target(driver,state,window,name)
@@ -339,6 +339,7 @@ if cfg.get('fixtureProgressGate'):
         driver.type(code); driver.key('Return')
         until(lambda:(gs().get('child') or {}).get('ready'),'Guest did not join and embed the GTK app')
         assert gs()['status']=='Guest connected'
+        assert 'invite' in hs()['targets'] and 'invite' not in gs()['targets']
         until(lambda:hs()['collaborationUI']['peer']=='Guest online' and gs()['collaborationUI']['peer']=='Host online',
               'The authenticated peer did not appear online on both machines')
         assert hs()['collaborationUI']['role']=='Host' and gs()['collaborationUI']['role']=='Guest'

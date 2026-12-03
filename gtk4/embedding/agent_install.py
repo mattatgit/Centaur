@@ -1,4 +1,5 @@
 """Explicit, binary-cache-only installation into the dedicated Host runtime profile."""
+import base64
 from dataclasses import dataclass
 import errno
 import fcntl
@@ -7,10 +8,12 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import subprocess
 import tempfile
 import threading
 import time
+from typing import Optional
 
 from cache_transfer import measured_cache, RelayUnavailable
 from download_progress import DownloadProgress, download_plan, path_info
@@ -21,6 +24,10 @@ import updater
 class RuntimePackage:
     root: str
     inventory_sha256: str
+    nar_hash: str
+    executable_sha256: str
+    receipt_sha256: str
+    archive_sha256: str
 
 
 # Full closure digests from the two approved 19.3.0 receipts rendered by
@@ -28,23 +35,48 @@ class RuntimePackage:
 # These store paths are never evaluated as flakes or derivations.
 PACKAGES = {
     'aarch64-linux': RuntimePackage('/nix/store/n6fh4fz76ifn9q421n893m075dmxhd4m-omp-19.3.0',
-                                    '08d0cc5b029d5db28a0f798b17a64a4cebacc7bd02583fe84ffbe3d44147614f'),
+                                    '08d0cc5b029d5db28a0f798b17a64a4cebacc7bd02583fe84ffbe3d44147614f',
+                                    'sha256-3T7RXxyLhEvu39716wk2ZFwr2bbbZWmJuoE5UnnIsPc=',
+                                    '31f3fe2678e5f6e81d34ff54363de24b1a8965906c3a6980ed64f40780d67253',
+                                    '6989eb62f01f6a5d7b5062c164e3ea5bde24c2c330c40478b69a1ba041764a31',
+                                    'd726d8f82dd8c0e561cc2679a8564ad15e0e9d9ce4efdc2d8225b36cd7a31c3f'),
     'x86_64-linux': RuntimePackage('/nix/store/r42rqmkv0a5fkrpsb9wgj9wjdxv1hq04-omp-19.3.0',
-                                   'b63e78ab8268158993aafce7e5e6a70c2b1effe4cdb4d33e2f696cb456ee9b80'),
+                                   'b63e78ab8268158993aafce7e5e6a70c2b1effe4cdb4d33e2f696cb456ee9b80',
+                                   'sha256-ThMU/MB90UYO60G+R2PUfalomMoj4f1EUG24yk5cikA=',
+                                   'ff66b9bfaf91efedadf6ad8c51b2c429cbebbbbba3d857df7de9dd467c714713',
+                                   '6c5fa3fa979bceed282779a9151ab614561a42a489a21dc6821abd0819bf16aa',
+                                   '37d0993e94db6f5a46559375fcf698fb15cda76987678a4a5e10aba2c854d821'),
 }
 VERSION = '19.3.0'
+RELEASE = 'omp-19.3.0-r1'
+OPENSSL = 'openssl'
+
+
+@dataclass(frozen=True)
+class ManifestPin:
+    store_path: str
+    sha256: str
 
 
 @dataclass(frozen=True)
 class Distribution:
     cache: str
     signer: str
+    manifest: Optional[ManifestPin] = None
 
 
-# Promote only after the public, signed, two-architecture release is approved.
-# A fixture may inject a distribution into its own Python process. There is no
-# environment, project, RPC or Settings override for this trust decision.
-PUBLIC_DISTRIBUTION = None
+# This candidate pins an immutable publication. There is no environment,
+# project, RPC or Settings override for this trust decision.
+PUBLIC_MANIFEST = ManifestPin('/nix/store/gibsvnzjyafpfns1in7nv7gpzlqfyz40-centaur-omp-19.3.0-r1.json',
+                             '3158c19b1441d2db03308b0cc8effda1eeb2e2cc87911a6da1dfe95c85b2f3b6')
+
+
+def public_distribution():
+    if PUBLIC_MANIFEST is None:
+        return None
+    return Distribution(updater.CACHE, updater.KEY, PUBLIC_MANIFEST)
+
+
 OPTIONS = ['--option', 'max-jobs', '0', '--option', 'builders', '',
            '--option', 'fallback', 'false', '--option', 'require-sigs', 'true',
            '--option', 'substituters', '']
@@ -78,15 +110,64 @@ def managed_profile():
     return state / 'nix/profiles/centaur-omp'
 
 
+DAEMON_CONFIG = Path('/etc/nix/centaur-cache.conf')
+DAEMON_DROPINS = {Path('/etc/systemd') / directory / 'nix-daemon.service.d/90-centaur-cache.conf'
+                  for directory in ('system.control', 'system')}
+
+
+def official_daemon_key(signer):
+    # The supported cache setup helper configures the daemon, not the desktop
+    # process. Recognise only its fixed administrator-owned configuration.
+    if signer != updater.KEY:
+        return False
+    try:
+        attributes = DAEMON_CONFIG.lstat()
+        if (not stat.S_ISREG(attributes.st_mode) or attributes.st_uid != 0
+                or attributes.st_mode & 0o022 or attributes.st_size > 4096):
+            return False
+        fields = DAEMON_CONFIG.read_bytes().splitlines()
+        return (b'# Managed by Centaur cache setup v1' in fields
+                and b'require-sigs = true' in fields
+                and ('extra-trusted-public-keys = ' + signer).encode() in fields)
+    except OSError:
+        return False
+
+
+def inventory_digest(canonical):
+    return hashlib.sha256(json.dumps(canonical, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+
 def verified_inventory(raw, package):
     try:
         paths = path_info(json.loads(raw))
         canonical = {p: [v['narHash'], v['narSize'], sorted(v['references'])] for p, v in paths.items()}
-        digest = hashlib.sha256(json.dumps(canonical, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
-        if package.root not in paths or digest != package.inventory_sha256:
+        if package.root not in paths or inventory_digest(canonical) != package.inventory_sha256:
             raise ValueError()
         return paths
     except (ValueError, KeyError, TypeError):
+        raise InstallError('verification') from None
+
+
+def verify_release_manifest(raw, distribution):
+    if hashlib.sha256(raw).hexdigest() != distribution.manifest.sha256:
+        raise InstallError('verification')
+    try:
+        value = json.loads(raw)
+        if (value['schemaVersion'] != 1 or value['distribution'] != RELEASE or value['version'] != VERSION
+                or value['cache']['url'] != distribution.cache or value['cache']['publicKey'] != distribution.signer
+                or set(value['packages']) != set(PACKAGES)):
+            raise ValueError()
+        for system, expected in PACKAGES.items():
+            package = value['packages'][system]
+            exact = {'root': expected.root, 'narHash': expected.nar_hash,
+                     'inventorySHA256': expected.inventory_sha256, 'executableSHA256': expected.executable_sha256,
+                     'archiveSHA256': expected.archive_sha256, 'receiptSHA256': expected.receipt_sha256}
+            if any(package[key] != val for key, val in exact.items()):
+                raise ValueError()
+            records = {p: [v['narHash'], v['narBytes'], sorted(v['refs'])] for p, v in package['paths'].items()}
+            if inventory_digest(records) != expected.inventory_sha256:
+                raise ValueError()
+    except (ValueError, KeyError, TypeError, AttributeError):
         raise InstallError('verification') from None
 
 
@@ -106,7 +187,9 @@ def profile_generation(profile):
 
 class AgentInstall:
     """One job observed by Settings and Projects. No work starts in the constructor."""
-    def __init__(self, distribution=PUBLIC_DISTRIBUTION):
+    def __init__(self, distribution=...):
+        if distribution is ...:
+            distribution = public_distribution()
         self.distribution = distribution
         self.package = PACKAGES.get(updater.update_system()) if Path('/etc/NIXOS').is_file() else None
         self._lock = threading.RLock()
@@ -171,7 +254,8 @@ class AgentInstall:
         finally:
             self._set(phase=phase, error=code, message=message, cancellable=False, active=False)
 
-    def _run(self, args, failure, *, tick=None, progress=None, timeout=300, codes=(0,), env=None):
+    def _run(self, args, failure, *, tick=None, progress=None, timeout=300, codes=(0,), env=None,
+             missing_public_path=False):
         self._check_cancel()
         with tempfile.TemporaryFile() as output, tempfile.TemporaryFile() as errors:
             # The daemon may deliver internal-json transfer events on stderr.
@@ -217,6 +301,8 @@ class AgentInstall:
                     detail = errors.read().lower()
                     if b'no space left' in detail or b'disk quota' in detail:
                         raise InstallError('space')
+                    if missing_public_path and (b'is not valid' in detail or re.search(rb'\b404\b', detail)):
+                        raise InstallError('unavailable')
                     if failure == 'cache' and (b'lacks a signature' in detail or b'not trusted' in detail):
                         raise InstallError('trust')
                     raise InstallError(failure)
@@ -232,17 +318,30 @@ class AgentInstall:
         generation = profile_generation(profile)
         keys = self._run([*NIX, 'config', 'show', 'trusted-public-keys'], 'local').decode().split()
         if distribution.signer not in keys:
-            raise InstallError('trust')
+            if not official_daemon_key(distribution.signer):
+                raise InstallError('trust')
+            active = self._run(['systemctl', 'show', 'nix-daemon.service', '--property=DropInPaths', '--value'],
+                               'trust', timeout=10).decode().split()
+            if not DAEMON_DROPINS.intersection(map(Path, active)):
+                raise InstallError('trust')
+        if distribution.manifest is not None:
+            self._verify_publication()
+        elif distribution.cache == updater.CACHE:
+            raise InstallError('verification')
 
         # Verify the cache, even when this machine already has the same store
         # paths. A rebuild of this upstream recipe can have different contents.
         remote_args = ['--store', distribution.cache, '--recursive']
-        raw = self._run([*NIX, 'path-info', *remote_args, '--json', root], 'cache')
+        raw = self._run([*NIX, 'path-info', *remote_args, '--json', root], 'cache',
+                        missing_public_path=distribution.manifest is not None)
         remote = verified_inventory(raw, package)
         signer_prefix = distribution.signer.split(':', 1)[0] + ':'
         if not all(any(signature.startswith(signer_prefix) for signature in v.get('signatures', []))
                    for v in remote.values()):
             raise InstallError('verification')
+        for path, info in remote.items():
+            if info.get('ca'):
+                self._verify_attestation(path, info)
         self._run([*NIX, 'store', 'verify', *remote_args, '--no-contents', '--sigs-needed', '1',
                    '--option', 'trusted-public-keys', distribution.signer, root], 'verification')
         try:
@@ -278,6 +377,54 @@ class AgentInstall:
                            '--profile', str(profile), '--set', root], 'profile')
             if profile.resolve() != Path(root):
                 raise InstallError('profile')
+
+    def _verify_publication(self):
+        pin = self.distribution.manifest
+        root = pin.store_path
+        if (not re.fullmatch(r'/nix/store/[0-9a-df-np-sv-z]{32}-centaur-omp-19\.3\.0-r1\.json', root)
+                or not re.fullmatch(r'[0-9a-f]{64}', pin.sha256)):
+            raise InstallError('verification')
+        raw = self._run([*NIX, 'path-info', '--store', self.distribution.cache, '--json', root], 'cache',
+                        missing_public_path=True)
+        try:
+            metadata = path_info(json.loads(raw))[root]
+            if metadata['references'] != [] or not 0 < metadata['narSize'] <= 1_000_000:
+                raise ValueError()
+        except (ValueError, TypeError, KeyError):
+            raise InstallError('verification') from None
+        self._verify_attestation(root, metadata)
+        self._run([*NIX, 'copy', '--from', self.distribution.cache, '--no-recursive', root], 'cache')
+        verify_release_manifest(self._run([*NIX, 'store', 'cat', '--offline', root], 'verification'), self.distribution)
+
+    def _verify_attestation(self, path, metadata):
+        # Nix considers content-addressed paths trusted even with --sigs-needed.
+        # Verify Cachix's Ed25519 signature over the standard Nix fingerprint.
+        try:
+            signer, encoded_key = self.distribution.signer.split(':', 1)
+            key = base64.b64decode(encoded_key, validate=True)
+            signatures = [base64.b64decode(sig[len(signer)+1:], validate=True)
+                          for sig in metadata['signatures'] if sig.startswith(signer + ':')]
+            if len(key) != 32 or len(signatures) != 1 or len(signatures[0]) != 64:
+                raise ValueError()
+            nar_hash = metadata['narHash']
+            if not nar_hash.startswith('sha256-'):
+                raise ValueError()
+            nix32 = self._run([*NIX, 'hash', 'convert', '--to', 'nix32', nar_hash], 'verification').decode().strip()
+            if not re.fullmatch(r'[0-9a-df-np-sv-z]{52}', nix32):
+                raise ValueError()
+            fingerprint = ';'.join(['1', path, 'sha256:' + nix32, str(metadata['narSize']),
+                                    ','.join(sorted(metadata['references']))])
+        except (ValueError, TypeError, KeyError, AttributeError):
+            raise InstallError('verification') from None
+        with tempfile.TemporaryDirectory(prefix='centaur-publisher-') as temporary:
+            stage = Path(temporary)
+            # RFC 8410 SubjectPublicKeyInfo for Ed25519, followed by the 32-byte key.
+            (stage / 'key.der').write_bytes(bytes.fromhex('302a300506032b6570032100') + key)
+            (stage / 'signature').write_bytes(signatures[0])
+            (stage / 'message').write_bytes(fingerprint.encode())
+            self._run([OPENSSL, 'pkeyutl', '-verify', '-pubin', '-keyform', 'DER', '-rawin',
+                       '-inkey', str(stage / 'key.der'), '-sigfile', str(stage / 'signature'),
+                       '-in', str(stage / 'message')], 'verification')
 
     def _transfer(self, remote, local, missing):
         cache = self.distribution.cache

@@ -43,7 +43,6 @@ textview, textview text { background: transparent; color: #171717; padding: 0; }
 .flat-button.brand:hover { background: transparent; }
 .project-create-split { background: #171717; border-radius: 8px; color: white; }
 .project-create-split .project-create-main { padding: 0 0 0 16px; border-radius: 8px 0 0 8px; }
-.project-create-split .project-create-main.setup-only { padding: 0; border-radius: 8px; }
 .flat-button.empty-projects-join { padding: 0; min-height: 18px; color: #767b76; }
 .empty-projects-join .button-label { font-size: 12px; font-weight: 500; text-decoration-line: underline; }
 .project-create-arrow > button { min-height: 32px; padding: 0; border-radius: 0 8px 8px 0; background: #171717; color: white; }
@@ -204,7 +203,7 @@ scrollbar slider { min-width: 8px; min-height: 32px; border: 0; border-radius: 8
 .provider-arrow { transform: scaleY(-1); }
 .flat-button.settings-refresh { min-height: 24px; }
 .settings-folder-row { background: #f8f8f8; border-radius: 12px; padding: 0 8px 0 16px; min-height: 48px; }
-.settings-action-row .settings-inline-action, .settings-action-row .settings-inline-action:disabled { background: transparent; }
+.settings-action-row .settings-inline-action, .settings-action-row .settings-inline-action:disabled { min-height: 32px; border-radius: 8px; background: transparent; }
 .settings-action-row:hover .settings-inline-action:not(:disabled),
 .settings-action-row .settings-inline-action:focus-visible { background: #ebebeb; }
 .colour-button .button-label { font-weight: 500; }
