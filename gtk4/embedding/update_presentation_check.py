@@ -72,7 +72,11 @@ def check_update_presentation(driver,folder):
         controls.tick(); settle(.24); photo(name)
 
     try:
-        wait(window.get_mapped,'Updater fixture did not map');handle=driver.find_window('org.centaur.Gtk4',os.getpid());settle()
+        wait(window.get_mapped,'Updater fixture did not map')
+        if driver.wayland:
+            wait(lambda:any(n.get('app_id')=='org.centaur.Gtk4' and n.get('pid')==os.getpid() for n in driver.nodes()),
+                 'Compositor did not publish the updater fixture window')
+        handle=driver.find_window('org.centaur.Gtk4',os.getpid());settle()
         hover(entry)
         assert bounds(controls.row)[2:]==[504,48],bounds(controls.row)
         assert bounds(controls.chip)[3]==24 and bounds(controls.icon)[2:]==[16,16]

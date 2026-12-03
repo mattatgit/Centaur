@@ -89,6 +89,27 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" |
             jq -e --arg tag "$RELEASE_TAG" 'select(.tag_name == $tag and .draft == false and .prerelease == true) | .body | fromjson' \
               > "$RUNNER_TEMP/gtk4-published-manifest.json"
+      - name: Assemble the pinned review binaries against the published GTK4 closure
+        if: github.ref == 'refs/heads/codex/updater-sidebar-polish'
+        run: |
+          review="$RUNNER_TEMP/gtk4-review"
+          mkdir -p "$review"
+          published=$(jq -r .storePath "$RUNNER_TEMP/gtk4-published-manifest.json")
+          public_cache=$(jq -r .cacheUrl "$RUNNER_TEMP/gtk4-published-manifest.json")
+          nix path-info --store "$public_cache" --recursive "$published" | LC_ALL=C sort > "$RUNNER_TEMP/published-paths"
+          nix path-info --recursive ./result-gtk4 ./result-updater-previous | LC_ALL=C sort -u > "$RUNNER_TEMP/review-paths"
+          LC_ALL=C comm -23 "$RUNNER_TEMP/review-paths" "$RUNNER_TEMP/published-paths" > "$review/paths.txt"
+          nix-store --generate-binary-cache-key centaur-ci-review-1 "$RUNNER_TEMP/review.secret" "$review/review.pub"
+          nix copy --no-recursive --to "file://$review/cache?secret-key=$RUNNER_TEMP/review.secret&compression=zstd" --stdin < "$review/paths.txt"
+          jq -n --arg revision "$GITHUB_SHA" --arg package "$(realpath result-gtk4)" --arg previous "$(realpath result-updater-previous)" \
+            --arg base "$published" '{revision:$revision,package:$package,previousFixture:$previous,publishedBase:$base}' > "$review/build.json"
+      - name: Save precompiled GTK4 binaries for Architecture review
+        if: github.ref == 'refs/heads/codex/updater-sidebar-polish'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: gtk4-review-${{ matrix.system }}
+          path: ${{ runner.temp }}/gtk4-review/
+          if-no-files-found: error
       - name: Native embedding, scaling, capture and two-profile GTK4 integration
         env:
           GTK_A11Y: none
