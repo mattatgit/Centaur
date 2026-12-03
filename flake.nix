@@ -119,6 +119,14 @@
           composer-peer-check = pkgs.writeShellScriptBin "composer-peer-check" ''
             exec ${self.packages.${system}.gtk4-preview}/bin/centaur-gtk4-integration-check --composer-peer "$@"
           '';
+          deploy-acceptance = let
+            candidate = self.packages.${system}.gtk4-preview;
+          in pkgs.writeShellScriptBin "deploy-acceptance" ''
+            export PATH="${pkgs.git}/bin:$PATH"
+            export CENTAUR_ACCEPTANCE_PACKAGE="${candidate}"
+            export CENTAUR_ACCEPTANCE_RUNTIME="${candidate.standalone}"
+            exec ${candidate.python}/bin/python3 -I ${./scripts/deploy-acceptance.py} "$@"
+          '';
           landline-test-client = landline.packages.${system}.default;
           landline-embedding-test = pkgs.symlinkJoin {
             name = "centaur-landline-embedding-test";
@@ -133,6 +141,7 @@
             meta.mainProgram = "centaur-landline-test";
           };
         } // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+          standalone-gtk-runtime = import ./packaging/standalone-runtime.nix { pkgs = gtk-nixpkgs.legacyPackages.${system}; };
           gtk4-preview = import ./packaging/gtk4-embedding-test.nix {
             pkgs = gtk-nixpkgs.legacyPackages.${system};
             buildId = self.shortRev or self.dirtyShortRev or "dev";

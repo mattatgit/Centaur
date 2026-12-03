@@ -2,7 +2,7 @@
 import json
 import time
 from PIL import Image
-from check import until,target
+from check import until,target,settings_target
 
 
 def check_provider_hovers(driver,folder,state,window):
@@ -18,7 +18,7 @@ def check_provider_hovers(driver,folder,state,window):
             return image.convert('RGB').crop((x,y,x+w,y+h))
     for provider,connected in [('openai-codex',True),('anthropic',False)]:
         action='provider-'+provider; card='provider-card-'+provider
-        baseline=[target(state,card),target(state,action)]
+        baseline=[settings_target(driver,state,window,card),target(state,action)]
         row,bounds=baseline; x,y,w,h=bounds
         assert row[2:]==[504,48] and [w,h]==([80,32] if connected else [67,32]),baseline
         background=(241,250,248) if connected else (248,248,248)
@@ -56,7 +56,10 @@ def check_provider_hovers(driver,folder,state,window):
             until(lambda:state().get('focusSequence',0)>previous,'Native Tab focus did not reach the next control')
         until(lambda:'provider-'+provider in state().get('focusedTargets',[]),'Provider action was unreachable by keyboard')
         capture('ui-provider-'+provider+'-keyboard-focus',target(state,'provider-card-'+provider))
-    assert [target(state,'provider-card-anthropic'),target(state,'provider-anthropic')]==baseline
+    row_after=target(state,'provider-card-anthropic')
+    action_after=target(state,'provider-anthropic')
+    assert row_after[2:]==row[2:] and action_after[2:]==bounds[2:]
+    assert [action_after[i]-row_after[i] for i in (0,1)]==[bounds[i]-row[i] for i in (0,1)]
     (folder/'provider-hover-metrics.json').write_text(json.dumps(report,indent=2))
     return 'figma-connected-disconnected-row-and-action-hover-pixels-stable-layout-keyboard-focus-no-tooltips'
 

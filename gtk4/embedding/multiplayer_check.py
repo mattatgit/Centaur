@@ -219,7 +219,8 @@ def check_multiplayer(driver, folder, launch, click, message, bridge, env, host,
 
     try:
         until(lambda:control.data.get('snapshotReady'),'Host bridge unavailable')
-        control.send('create',name='Multiplayer Verification',description='Disposable collaboration project')
+        reply.write_text(json.dumps(dict(kind='proposal',message='Create the test board',conflict=None,gtk=starter)))
+        control.send('create',name='Multiplayer Verification',description='Make a disposable collaboration app',generate=True)
         pid=until(lambda:control.data.get('project',{}).get('id') if control.data.get('project',{}).get('name')=='Multiplayer Verification' else None,
                   'Could not create multiplayer project')
         projects(host,hw); click(host,hw,'open-'+pid); until(lambda:opened(host),'Host native app unavailable')

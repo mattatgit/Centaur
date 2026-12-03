@@ -275,15 +275,10 @@ void Controller::setAuthor(const QString &author) {
     emit changed();
 }
 
-bool Controller::setAgentDefaults(const QJsonObject &settings) {
-    if (settings.contains("agentName")) {
-        const auto name = settings["agentName"].toString().trimmed().remove('@').left(30);
-        if (name.isEmpty() || name.contains(QRegularExpression("\\s"))) { emit error("Use a single agent name without spaces."); return false; }
-        m_preferences.setValue("agent/name", name);
-    }
-    if (settings.contains("model")) m_preferences.setValue("agent/model", settings["model"].toString().left(300));
+bool Controller::setSelectedModel(const QString &model) {
+    m_preferences.setValue("agent/model", model.left(300));
     savePreferences();
-    if (settings.contains("model") && preferencesSaved()) refreshDisplayModel();
+    if (preferencesSaved()) refreshDisplayModel();
     emit preferencesChanged(); return preferencesSaved();
 }
 
@@ -410,7 +405,6 @@ void Controller::voteOnProposal(const QString &proposalId, const QString &choice
     command({{"type", reject ? "rejectProposal" : "accept"}, {"proposalId", proposalId}, {"choice", choice}});
 }
 void Controller::renameAgent(const QString &name) { command({{"type", "agentName"}, {"name", name}}); }
-void Controller::renameProjectAgent(const QString &id, const QString &name) { route(id, {{"type", "agentName"}, {"name", name}}); }
 void Controller::cancelAgent(const QString &requestId) {
     const auto target = requestId.isEmpty() ? project()["agentActivity"].toMap()["requestId"].toString() : requestId;
     command({{"type", "cancel"}, {"requestId", target}});
@@ -480,4 +474,33 @@ QString Controller::capturePath() const {
 }
 void Controller::revealProject() {
     if (!m_projectId.isEmpty()) QDesktopServices::openUrl(QUrl::fromLocalFile(projectPath()));
+}
+
+bool Controller::deploymentAction(const QString &id, const QJsonObject &command) {
+    if (!m_states.contains(id) || m_states[id]["appFormat"] != "gtk4-v1") return false;
+    return route(id,command);
+}
+QJsonObject Controller::applicationOffers() const {
+    QJsonObject result;
+    for (auto it = m_states.begin(); it != m_states.end(); ++it) {
+        const auto state = it.value();
+        const auto remote = m_shared.value(it.key(), nullptr);
+        if (remote && (remote->leaving() || remote->ended() || remote->removed())) continue;
+        const auto member = remote ? remote->participantId() : QString("host");
+        QJsonObject newest;
+        for (const auto &value : state["releases"].toObject()) {
+            const auto release = value.toObject();
+            if (!release["targets"].toArray().contains(member)) continue;
+            if (release["version"].toInt() <= newest["version"].toInt()) continue;
+            newest=release;
+        }
+        if (!newest.isEmpty()) {
+            auto entry = newest;
+            entry["remote"] = remote != nullptr;
+            entry["member"] = member;
+            entry["connected"] = !remote || remote->writable();
+            result[newest["digest"].toString()] = entry;
+        }
+    }
+    return result;
 }

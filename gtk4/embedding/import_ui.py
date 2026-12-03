@@ -14,6 +14,8 @@ def suggested_name(value):
 
 def show_import(owner, retry=False):
     from v2_ui import form_card
+    form_key=('import',owner.project.get('id') if retry else '')
+    if owner.agent_setup.resume_form(form_key): return
     dialog,card,footer=form_card(owner,'Import a project')
     owner.targets['dialog-card'].add_css_class('import-dialog'); card.set_spacing(0)
     def field(caption,widget,top=22):
@@ -126,6 +128,7 @@ def show_import(owner, retry=False):
                 spec={'type':'github','location':value,'branch':selected['branch']}
             if not name.get_text().strip(): raise ImportError('Give the project a name.')
             buf=prompt.get_buffer(); instructions=buf.get_text(buf.get_start_iter(),buf.get_end_iter(),False)
+            if instructions.strip() and not owner.agent_setup.require(form_key): return
             sent=owner.service.send('retryImport',source=spec) if retry else owner.service.send('importProject',name=name.get_text().strip(),source=spec,instructions=instructions)
             if sent: owner.dismiss_dialog(dialog)
         except (ValueError,OSError) as exc: error.set_text(str(exc)); error.set_visible(True)

@@ -165,7 +165,7 @@ QJsonObject Attachments::agentContext(const QJsonArray &messages, qsizetype mess
     // An address and a shared file can have the same name ("@centaur" and
     // "Centaur"). Neither a mention nor a file title authorizes a design read.
     const auto insensitive = QRegularExpression::CaseInsensitiveOption;
-    const QRegularExpression address("(?<![\\w@])@" + QRegularExpression::escape(agentName) + "(?![\\w-])", insensitive);
+    const QRegularExpression address("(?<![\\w@])@(?:" + QRegularExpression::escape(agentName) + "|build)(?![\\w-])", insensitive);
     auto words = message["text"].toString().remove(address).simplified();
     words.remove(QRegularExpression("^[:,\\s]+"));
     static const QRegularExpression designRequest(QStringLiteral(

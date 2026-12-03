@@ -60,9 +60,11 @@ public:
     QJsonArray endedShares() const;
     void resolveEndedShare(const QString &id, bool retain);
     void setAuthor(const QString &author);
-    bool setAgentDefaults(const QJsonObject &settings);
-    QString defaultAgentName() const { return m_preferences.value("agent/name", "centaur").toString(); }
-    QString selectedModel() const { return m_preferences.value("agent/model").toString(); }
+    bool setSelectedModel(const QString &model);
+    QString selectedModel() const {
+        const auto model = m_preferences.value("agent/model").toString();
+        return model.isEmpty() ? qEnvironmentVariable("CENTAUR_MODEL") : model;
+    }
     bool preferencesSaved() const { return m_preferences.status() == QSettings::NoError; }
     bool agentAvailable() const;
     QString agentModel() const { return project().value("agentModel").toString(); }
@@ -84,6 +86,8 @@ public:
     void setGridOpacity(int value);
     void setGridColor(const QColor &value);
     QString agentExecutable() const { return m_agentExecutable; }
+    QJsonObject localAgentRuntime() const { return m_localSnapshot["localAgentRuntime"].toObject(); }
+    void refreshAgentRuntime() { m_session.send({{"type","refreshAgentRuntime"}}); }
     bool remoteProject() const { return m_shared.contains(m_projectId); }
     bool canContribute() const;
     QString connectionStatus() const;
@@ -107,6 +111,8 @@ public:
     Q_INVOKABLE void createProject(const QString &name, const QString &description);
     void createGtkProject(const QString &name, const QString &description, bool generate = false);
     void importGtkProject(const QJsonObject &data);
+    bool deploymentAction(const QString &id, const QJsonObject &command);
+    QJsonObject applicationOffers() const;
     void importAction(const QString &type, const QJsonObject &source = {});
     QJsonObject importSource() const;
     Q_INVOKABLE void openProject(const QString &id);
@@ -119,7 +125,6 @@ public:
     Q_INVOKABLE void undoAnnotation();
     Q_INVOKABLE void acceptProposal();
     Q_INVOKABLE void renameAgent(const QString &name);
-    void renameProjectAgent(const QString &id, const QString &name);
     Q_INVOKABLE void cancelAgent(const QString &requestId = {});
     Q_INVOKABLE void startPreview();
     Q_INVOKABLE void stopPreview();

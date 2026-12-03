@@ -339,7 +339,9 @@ Session::Session(const QString &root, QObject *parent, int agentDeadlineMs, int 
 }
 
 Session::~Session() {
-    for (auto *process : m_imports) {
+    auto workers = m_imports.values();
+    workers.append(m_deployments.values());
+    for (auto *process : workers) {
         disconnect(process,nullptr,this,nullptr); process->terminate();
         if (!process->waitForFinished(2000)) { process->kill(); process->waitForFinished(1000); }
     }
@@ -399,6 +401,13 @@ void Session::start(bool background) {
         for (const auto &project : m_workspace.projects()) {
             const auto id = project.toMap()["id"].toString();
             auto state = m_workspace.load(id);
+            auto job = state.value("deployJob").toObject();
+            if (job["active"].toBool()) {
+                job["active"] = false; job["phase"] = "interrupted";
+                job["error"] = "Deployment was interrupted. Retry to publish this revision.";
+                state["deployJob"] = job;
+                persist(id, state);
+            }
             auto imported = state.value("import").toObject();
             auto importLocal=state["importLocal"].toObject();
             if (!imported.isEmpty() && !importLocal.contains("sourceAvailable")) {
@@ -518,8 +527,9 @@ void Session::publish(const QString &id) {
         if (m_activities.contains(state["id"].toString())) state["agentActivity"]=m_activities.value(state["id"].toString());
         states.append(state);
     }
+    const auto runtime = m_agent.runtime();
     QJsonObject data{{"type", "snapshot"}, {"projects", QJsonArray::fromVariantList(projects)},
-        {"states", states}, {"agentAvailable", m_agent.available()}, {"agentExecutable", m_agent.executable()},
+        {"states", states}, {"localAgentRuntime", runtime}, {"agentAvailable", runtime["status"] == "ready"}, {"agentExecutable", runtime["executable"]},
         {"busyProject", m_agent.busy() ? m_agentProject : m_validatingProject}, {"changedProject", id},
         {"updateBlocked", updateBlocked()}, {"updateHeld", !m_updateToken.isEmpty()}, {"localWindows", m_peers.size()}};
     emit snapshot(data);
@@ -564,7 +574,7 @@ bool Session::persist(const QString &id, QJsonObject state) {
 }
 
 bool Session::updateBlocked() const {
-    if (!m_imports.isEmpty() || m_agent.busy() || !m_validatingProject.isEmpty() || m_validator.state() != QProcess::NotRunning
+    if (!m_deployments.isEmpty() || !m_imports.isEmpty() || m_agent.busy() || !m_validatingProject.isEmpty() || m_validator.state() != QProcess::NotRunning
         || (m_network && m_network->preparingInvitation())) return true;
     for (const auto &project : m_workspace.projects()) {
         const auto state = m_workspace.load(project.toMap()["id"].toString());
@@ -580,6 +590,10 @@ void Session::handle(const QJsonObject &command, QIODevice *sender) {
         reply(sender, {{"type", strokeId.isEmpty() ? "error" : "annotationRejected"}, {"message", message}, {"annotationId", strokeId}});
     };
     if (type=="message") activityTiming("hostReceived",command["clientId"].toString());
+    if (type=="refreshAgentRuntime") {
+        if (sender && !m_peers.contains(qobject_cast<QLocalSocket *>(sender))) return;
+        m_agent.refreshRuntime(); publish(); return;
+    }
     if (type=="refreshDisplayModel") {
         if (sender && !m_peers.contains(qobject_cast<QLocalSocket *>(sender))) return;
         const QSettings preferences(m_workspace.root() + "/preferences.ini", QSettings::IniFormat);
@@ -635,17 +649,15 @@ void Session::handle(const QJsonObject &command, QIODevice *sender) {
         // Only the host has the authoritative list at startup. Resolve this in
         // one command so joining windows cannot each create a starter project.
         const bool starter = type == "openStarter";
+        const bool emptyGtk = !starter && command["appFormat"] == "gtk4-v1";
         const auto projects = starter ? m_workspace.projects() : QVariantList();
         QString error;
         const auto id = !projects.isEmpty() ? projects.first().toMap()["id"].toString()
             : m_workspace.createProject(starter ? "Family board" : command["name"].toString(),
-                starter ? "A little space for everyday things, made together." : command["description"].toString(), &error, command["appFormat"].toString());
+                starter ? "A little space for everyday things, made together." : command["description"].toString(), &error, command["appFormat"].toString(),
+                emptyGtk ? Workspace::InitialSource::Empty : Workspace::InitialSource::Starter);
         if (id.isEmpty()) { fail(error); return; }
         const auto prompt=command["appFormat"]=="gtk4-v1" ? command["createPrompt"].toString().trimmed().left(12000) : QString();
-        if (!prompt.isEmpty()) {
-            auto state=m_workspace.load(id); state["creationPending"]=true;
-            if (!persist(id,state)) return;
-        }
         publish(id);
         reply(sender, {{"type", starter ? "opened" : "created"}, {"projectId", id}});
         if (!prompt.isEmpty()) {
@@ -671,6 +683,10 @@ void Session::handle(const QJsonObject &command, QIODevice *sender) {
     if (!command["_memberId"].toString().isEmpty()) {
         auto acks = state["networkAcks"].toObject();
         acks[command["_memberId"].toString()] = command["sequence"]; state["networkAcks"] = acks;
+    }
+    if (type == "deploy" || type == "stopDeploy" || type == "deployOutcome") {
+        deployCommand(state, command, qobject_cast<QSslSocket *>(sender) ? participant : "host", sender);
+        return;
     }
     if (type == "invite" || type == "stopSharing") {
         QString error;
@@ -716,6 +732,11 @@ void Session::handle(const QJsonObject &command, QIODevice *sender) {
         auto contributors = state["contributors"].toArray();
         if (!contributors.contains(author)) contributors.append(author);
         state["contributors"] = contributors;
+        static const QRegularExpression deployAddress("(?<![\\w@])@deploy(?![\\w-])",QRegularExpression::CaseInsensitiveOption);
+        if (state["appFormat"]=="gtk4-v1" && deployAddress.match(text).hasMatch()) {
+            if (persist(id,state)) publish(id);
+            return;
+        }
         if (correctImportBranch(id,state,text,author)) return;
         const auto imported = state.value("import").toObject();
         const bool importAnswer = !imported.isEmpty() && !imported["previewReady"].toBool()
@@ -723,7 +744,7 @@ void Session::handle(const QJsonObject &command, QIODevice *sender) {
                 || imported["status"] == "failed" || imported["status"] == "interrupted");
         const QRegularExpression mention("(?<![\\w@])@" + QRegularExpression::escape(state["agentName"].toString("centaur")) + "(?![\\w-])",
             QRegularExpression::CaseInsensitiveOption | QRegularExpression::UseUnicodePropertiesOption);
-        const bool addressed = importAnswer || mention.match(text).hasMatch();
+        const bool addressed = importAnswer || mention.match(text).hasMatch() || (state["appFormat"] == "gtk4-v1" && QRegularExpression("(?<![\\w@])@build(?![\\w-])", QRegularExpression::CaseInsensitiveOption).match(text).hasMatch());
         if (!addressed && sharing["participants"].toArray().size() >= 2) {
             const auto pointer = state["humanPointer"].toObject();
             if (pointer.isEmpty() || pointer["participant"] != participant) {
@@ -889,6 +910,7 @@ void Session::handle(const QJsonObject &command, QIODevice *sender) {
         if (!persist(id, state)) return;
         if (unanimous) QTimer::singleShot(0, this, &Session::nextRequest);
     } else if (type == "agentName") {
+        if (state["appFormat"] == "gtk4-v1") { fail("Address the agent as @centaur."); return; }
         const auto name = command["name"].toString().trimmed().remove('@').left(30);
         if (name.isEmpty() || name.contains(' ')) { fail("Use a single name without spaces."); return; }
         state["agentName"] = name;

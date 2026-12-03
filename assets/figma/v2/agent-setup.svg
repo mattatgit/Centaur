@@ -1,0 +1,28 @@
+<svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect width="32" height="32" fill="#F5F5F5"/>
+<g id="Settings update December 2">
+<path d="M-1522 -970C-1522 -971.105 -1521.1 -972 -1520 -972H5008C5009.1 -972 5010 -971.105 5010 -970V2194C5010 2195.1 5009.1 2196 5008 2196H-1520C-1521.1 2196 -1522 2195.1 -1522 2194V-970Z" fill="#EBEBEB"/>
+<path d="M-1520 -972V-971H5008V-972V-973H-1520V-972ZM5010 -970H5009V2194H5010H5011V-970H5010ZM5008 2196V2195H-1520V2196V2197H5008V2196ZM-1522 2194H-1521V-970H-1522H-1523V2194H-1522ZM-1520 2196V2195C-1520.55 2195 -1521 2194.55 -1521 2194H-1522H-1523C-1523 2195.66 -1521.66 2197 -1520 2197V2196ZM5010 2194H5009C5009 2194.55 5008.55 2195 5008 2195V2196V2197C5009.66 2197 5011 2195.66 5011 2194H5010ZM5008 -972V-971C5008.55 -971 5009 -970.552 5009 -970H5010H5011C5011 -971.657 5009.66 -973 5008 -973V-972ZM-1520 -972V-973C-1521.66 -973 -1523 -971.657 -1523 -970H-1522H-1521C-1521 -970.552 -1520.55 -971 -1520 -971V-972Z" fill="black" fill-opacity="0.1"/>
+<g id="Settings LLM setup states">
+<rect width="1204" height="636" transform="translate(-128 -136)" fill="white"/>
+<g id="Default hovered list element">
+<rect x="-8" y="-16" width="504" height="64" rx="12" fill="#F8F8F8"/>
+<g id="Agent_icon">
+<rect width="32" height="32" rx="8" fill="white"/>
+<g id="Group 1667">
+<path id="Vector" d="M12 10H20C21.1046 10 22 10.8954 22 12V20C22 21.1046 21.1046 22 20 22H12C10.8954 22 10 21.1046 10 20V12C10 10.8954 10.8954 10 12 10Z" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="black"/>
+<path id="Vector_2" d="M13 10V8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="black"/>
+<path id="Vector_3" d="M19 10V8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="black"/>
+<path id="Vector_4" d="M13 24V22" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="black"/>
+<path id="Vector_5" d="M19 24V22" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="black"/>
+<path id="Vector_6" d="M22 13H24" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="black"/>
+<path id="Vector_7" d="M22 19H24" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="black"/>
+<path id="Vector_8" d="M8 13H10" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="black"/>
+<path id="Vector_9" d="M8 19H10" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="black"/>
+<path id="Vector_10" d="M14 14H18V18H14V14Z" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="black"/>
+</g>
+</g>
+</g>
+</g>
+</g>
+</svg>

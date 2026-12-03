@@ -3,6 +3,10 @@ let
   importSandbox = if pkgs.stdenv.hostPlatform.system == "aarch64-linux"
     then import ./import-sandbox.nix { inherit pkgs; }
     else null;
+  standalone = import ./standalone-runtime.nix { inherit pkgs; };
+  runtimeHash = pkgs.runCommand "centaur-native-runtime-nar-hash" {} ''
+    ${pkgs.nix}/bin/nix --extra-experimental-features nix-command hash path ${standalone} > "$out"
+  '';
   python = pkgs.python3.withPackages (p: [ p.pygobject3 p.pycairo p.pillow ]);
   fonts = pkgs.runCommandNoCC "centaur-inter-fonts" { } ''
     mkdir -p "$out/share/fonts"
@@ -37,10 +41,15 @@ in pkgs.stdenvNoCC.mkDerivation {
     runHook preInstall
     mkdir -p "$out/bin" "$out/share/centaur-gtk4-test"
     cp *.py *.css "$out/share/centaur-gtk4-test/"
+    substituteInPlace "$out/share/centaur-gtk4-test/agent_install.py" \
+      --replace-fail "OPENSSL = 'openssl'" "OPENSSL = '${pkgs.openssl}/bin/openssl'"
+    cp ${../templates/App.gtk.json} "$out/share/centaur-gtk4-test/sample-app.gtk.json"
+    cp ${../tests/test_gtk4_agent_setup_ui.py} "$out/share/centaur-gtk4-test/test_gtk4_agent_setup_ui.py"
     mkdir -p "$out/share/centaur-gtk4-test/assets"
     cp ${../assets/dialogue}/*.svg ${../assets/dialogue}/*.png "$out/share/centaur-gtk4-test/assets/"
     cp ${../assets/figma}/*.svg "$out/share/centaur-gtk4-test/assets/"
     cp -r ${../assets/figma/composer} "$out/share/centaur-gtk4-test/assets/composer"
+    cp -r ${../assets/figma/deploy} "$out/share/centaur-gtk4-test/assets/deploy"
     cp -r ${../assets/figma/v2} "$out/share/centaur-gtk4-test/assets/v2"
     cp ${../assets/dialogue/LICENSE} "$out/share/centaur-gtk4-test/Dialogue-LICENSE"
     cp ${../assets/branding/Centaur_mono.svg} "$out/share/centaur-gtk4-test/assets/centaur.svg"
@@ -88,8 +97,24 @@ PY
       ''}
       substitute ${./gtk4-centaur.desktop} "$out/share/applications/org.centaur.Gtk4.desktop" --subst-var out
       desktop-file-validate "$out/share/applications/org.centaur.Gtk4.desktop"
-      for entry in centaur-gtk4 centaur-gtk4-preview centaur-gtk4-integration-check centaur-gtk4-update centaur-gtk4-updater-check centaur-gtk4-import; do
+      ${python}/bin/python3 -c 'from PIL import Image; import sys; Image.open(sys.argv[1]).resize((256,256), Image.Resampling.LANCZOS).save(sys.argv[2])' \
+        "$out/share/centaur-gtk4-test/assets/v2/dc3c7.png" "$out/share/centaur-gtk4-test/deploy-default.png"
+      install -m 0644 ${pkgs.writeText "deploy-runtime-v1.json" (builtins.toJSON {
+        version = 1;
+        abi = "centaur-standalone-gtk4-1";
+        system = pkgs.stdenv.hostPlatform.system;
+        runtime = builtins.unsafeDiscardStringContext (toString standalone);
+        cache = "https://mattatgit-centaur.cachix.org";
+        cacheKey = "mattatgit-centaur.cachix.org-1:ouvsfGud6lFrvNNxpE1S5yGkNFm9J2WKtnIm38OSQ58=";
+        openssl = "${pkgs.openssl}/bin/openssl";
+        xvfb = "${pkgs.xvfb-run}/bin/xvfb-run";
+        validationPath = pkgs.lib.makeBinPath [ pkgs.coreutils pkgs.xauth pkgs.xorg-server pkgs.util-linux ];
+      })} "$out/share/centaur-gtk4-test/deploy-runtime-v1.json"
+      ${python}/bin/python3 -c 'import json, pathlib, sys; p=pathlib.Path(sys.argv[1]); m=json.loads(p.read_bytes()); m["narHash"]=pathlib.Path(sys.argv[2]).read_text().strip(); p.write_text(json.dumps(m))' \
+        "$out/share/centaur-gtk4-test/deploy-runtime-v1.json" ${runtimeHash}
+      for entry in centaur-deploy-broker centaur-gtk4 centaur-gtk4-preview centaur-gtk4-integration-check centaur-gtk4-update centaur-gtk4-updater-check centaur-gtk4-import; do
         case "$entry" in
+          centaur-deploy-broker) module=deploy_broker ;;
           centaur-gtk4) module=shell ;;
           centaur-gtk4-preview) module=runner ;;
           centaur-gtk4-integration-check) module=integration_check ;;
@@ -128,8 +153,9 @@ PY
       '' else ''
         gappsWrapperArgs+=(--set CENTAUR_IMPORT_SANDBOX ${importSandbox}/bin/centaur-import-sandbox)
       ''}
+      gappsWrapperArgs+=(--set CENTAUR_DEPLOY_BROKER "$out/bin/centaur-deploy-broker")
       gappsWrapperArgs+=(--set CENTAUR_GTK_IMPORT_TOOL "$out/bin/centaur-gtk4-import")
-      gappsWrapperArgs+=(--prefix PATH : ${pkgs.lib.makeBinPath [ pkgs.git ]})
+      gappsWrapperArgs+=(--prefix PATH : ${pkgs.lib.makeBinPath [ pkgs.git pkgs.desktop-file-utils ]})
       gappsWrapperArgs+=(--set CENTAUR_GTK_PACKAGE "$out")
       gappsWrapperArgs+=(--set CENTAUR_GTK4_SOURCE_TIME ${toString sourceTimestamp})
     ''}
@@ -137,7 +163,7 @@ PY
     gappsWrapperArgs+=(--set CENTAUR_GTK4_CASILDA_VERSION ${casilda.version})
   '';
   passthru = {
-    inherit python services importSandbox;
+    inherit python services importSandbox standalone;
     dbusConfig = "${pkgs.dbus}/share/dbus-1/session.conf";
     dbusForTests = pkgs.dbus;
     waylandTestSeat = import ./gtk4-test-seat.nix { inherit pkgs; };

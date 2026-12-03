@@ -27,7 +27,7 @@ def main():
         click('create-name');driver.type('Agent visibility verification');click('create-submit')
         until(lambda:state().get('page')=='workspace' and state().get('project',{}).get('id'),'Disposable project missing')
         source=root/'projects'/state()['project']['id']/'App.gtk.json'
-        before=source.read_bytes();revision=state()['project']['revision']
+        assert not source.exists();revision=state()['project']['revision']
         text='@centaur Please reply only with an informational answer saying connection verified. Do not propose or restore any app or source change.'
         click('editor');driver.type(text);driver.key('Return')
         until(lambda:state().get('activity',{}).get('requestId'),'Real request did not expose inline activity')
@@ -43,7 +43,7 @@ def main():
         final=state();messages=final['project']['messages']
         failures=[m['agentDiagnostics'] for m in messages if m.get('agentDiagnostics')]
         result.update(samples=samples,requestId=request,seconds=round(time.monotonic()-started,2),failureDetails=failures,
-            sourceUnchanged=source.read_bytes()==before,revisionUnchanged=final['project']['revision']==revision,
+            sourceUnchanged=not source.exists(),revisionUnchanged=final['project']['revision']==revision,
             inline=all('PRIVATE' not in x.get('caption','') for x in samples),animationStopped=not final['workingAnimation']['running'])
         assert result['sourceUnchanged'] and result['revisionUnchanged'] and result['animationStopped'],result
         assert not failures and any('connection verified' in m.get('text','').lower() for m in messages if m.get('kind')=='agent'),result

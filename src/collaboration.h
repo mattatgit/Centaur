@@ -35,6 +35,7 @@ public:
     QJsonObject sharing(const QString &id) const;
     bool setOwnerDisplayName(const QString &name);
     void refreshAvatar();
+    bool ensurePublisher(QString *error) { return certificate(error); }
     static QString suggestedAddress();
     quint16 port() const { return m_server.serverPort(); }
     bool preparingInvitation() const { return !m_invitations.isEmpty(); }

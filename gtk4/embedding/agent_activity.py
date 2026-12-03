@@ -2,6 +2,9 @@
 from datetime import datetime,timezone
 
 PHASES={
+    'deploy_provisioning':'Downloading the native application runtime…',
+    'deploy_preparing':'Preparing application…', 'deploy_validating':'Validating application…',
+    'deploy_packaging':'Packaging application…',
     'starting':'Preparing request…', 'waiting':'Waiting for response…',
     'reading_design':'Reading the referenced Figma design…', 'processing':'Thinking…', 'responding':'Responding…',
     'retrying':'Trying again…', 'finishing':'Finishing up…',

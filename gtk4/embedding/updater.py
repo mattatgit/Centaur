@@ -4,6 +4,7 @@ The old package's detached helper owns the transaction through restart/rollback.
 All subprocess calls use argument arrays; manifests never supply commands.
 """
 import argparse
+from contextlib import contextmanager
 from datetime import datetime
 import fcntl
 import json
@@ -27,7 +28,8 @@ RELEASE_TAGS = {'aarch64-linux': 'gtk4-preview', 'x86_64-linux': 'gtk4-preview-x
 FIXTURE_FEED = None
 ALLOWED_BINS = {'centaur-gtk4','centaur-gtk4-preview','centaur-gtk4-bridge',
                 'centaur-gtk4-test','centaur-gtk4-check','centaur-gtk4-integration-check',
-                'centaur-gtk4-update','centaur-gtk4-updater-check','centaur-gtk4-import','centaur-host','centaur-network'}
+                'centaur-gtk4-update','centaur-gtk4-updater-check','centaur-gtk4-import','centaur-host','centaur-network',
+                'centaur-deploy-broker'}
 NIX_FLAGS = ['--extra-experimental-features','nix-command flakes','--max-jobs','0',
              '--builders','','--option','fallback','false','--option','require-sigs','true']
 
@@ -35,8 +37,29 @@ NIX_FLAGS = ['--extra-experimental-features','nix-command flakes','--max-jobs','
 class UpdateError(Exception): pass
 
 
+class InstallationBusy(UpdateError): pass
+
+
 def profile_path(): return Path.home()/'.local/state/nix/profiles/centaur-gtk4'
 def state_path(): return Path(os.environ.get('XDG_STATE_HOME',Path.home()/'.local/state'))/'centaur-gtk4-updater'
+
+
+@contextmanager
+def installation_lock():
+    """Serialize managed runtime installation with the updater, including its restart."""
+    base=state_path()
+    base.mkdir(parents=True,exist_ok=True,mode=0o700)
+    with (base/'lock').open('a') as lock:
+        try: fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise InstallationBusy('Another installation or update is in progress. Try again when it finishes.') from None
+        yield
+
+
+def installation_busy():
+    try:
+        with installation_lock(): return False
+    except InstallationBusy: return True
 
 
 def write_json(path,value):
@@ -262,6 +285,7 @@ class Runtime:
     def launch(self,package,data,work,token,omp):
         env=dict(os.environ); env['CENTAUR_UPDATE_STARTING']=token
         if omp: env['CENTAUR_AGENT']=omp
+        else: env.pop('CENTAUR_AGENT',None)
         # The wrapper's interpreter/module paths must follow the NEW package.
         for name in ('PYTHONPATH','PYTHONHOME'): env.pop(name,None)
         with (self.work/'application.log').open('a') as log:
@@ -389,14 +413,13 @@ class Transaction:
 def run_transaction(work):
     work=Path(work).resolve(); base=state_path(); base.mkdir(parents=True,exist_ok=True,mode=0o700)
     if work.parent!=base.resolve() or not work.name.startswith('run-'): raise UpdateError('Invalid update transaction.')
-    with (base/'lock').open('a') as lock:
-        try: fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        except BlockingIOError: raise UpdateError('Another Centaur update is already running.') from None
-        transaction=Transaction(work)
-        try: transaction.apply(validate_manifest(read_json(work/'manifest.json'), update_system()), {})
-        except Exception as error:
-            if read_json(work/'status.json').get('phase') not in ('recovered','recovery-required'): transaction.status('failed',str(error))
-            raise
+    transaction=Transaction(work)
+    try:
+        with installation_lock():
+            transaction.apply(validate_manifest(read_json(work/'manifest.json'), update_system()), {})
+    except Exception as error:
+        if read_json(work/'status.json').get('phase') not in ('recovered','recovery-required'): transaction.status('failed',str(error))
+        raise
 
 
 def main():
@@ -411,8 +434,7 @@ def main():
         if args.recover:
             recovery=read_json(state_path()/'recovery.json'); work=Path(recovery['work']).resolve()
             if work.parent!=state_path().resolve() or recovery['profile']!=str(profile_path()): raise UpdateError('Invalid recovery record.')
-            with (state_path()/'lock').open('a') as lock:
-                fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            with installation_lock():
                 runtime=Runtime(work)
                 runtime.stop_host(recovery['candidate'],recovery['dataDir'],recovery['token'])
                 runtime.activate(profile_path(),recovery['previous'])

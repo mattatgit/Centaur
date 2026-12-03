@@ -39,15 +39,15 @@ int main(int argc, char **argv) {
             projects.append(project);
         }
         output({{"type", "snapshot"}, {"projects", projects},
-            {"project", state}, {"author", controller.author()}, {"remote", controller.remoteProject()},
+            {"apps", controller.applicationOffers()}, {"project", state}, {"author", controller.author()}, {"remote", controller.remoteProject()},
             {"collaborationRole", controller.collaborationRole()}, {"endedShares", controller.endedShares()},
             {"participantId", controller.participantId()}, {"ownMemberships", controller.ownMemberships()}, {"drawingColor", controller.drawingColor()},
             {"connected", controller.canContribute()}, {"status", controller.connectionStatus()}, {"peerConnection",controller.peerConnection()},
             {"busy", controller.agentBusy()}, {"agentAvailable", controller.agentAvailable()},
             {"updateBlocked", controller.updateBlocked()}, {"updateHeld", controller.updateHeld()},
             {"snapshotReady", controller.snapshotReady()},
-            {"agentModel", controller.agentModel()}, {"agentExecutable", controller.agentExecutable()},
-            {"defaultAgentName", controller.defaultAgentName()}, {"selectedModel", controller.selectedModel()},
+            {"agentModel", controller.agentModel()}, {"agentExecutable", controller.agentExecutable()}, {"localAgentRuntime", controller.localAgentRuntime()},
+            {"selectedModel", controller.selectedModel()},
             {"preferencesSaved", controller.preferencesSaved()},
             {"importSource",controller.importSource()},
             {"invitation", controller.invitationCode()}, {"inviting", controller.inviting()}, {"localAddress", controller.localAddress()},
@@ -90,7 +90,7 @@ int main(int argc, char **argv) {
             else if (type == "open") controller.openProject(id);
             else if (type == "close") controller.closeProject();
             else if (type == "author") controller.setAuthor(command["name"].toString());
-            else if (type == "agentDefaults") settingsValid = controller.setAgentDefaults(command);
+            else if (type == "agentDefaults") settingsValid = command["model"].isString() && controller.setSelectedModel(command["model"].toString());
             else if (type == "message") {
                 activityTiming("bridgeReceived",command["clientId"].toString());
                 QJsonArray attachments;
@@ -104,6 +104,9 @@ int main(int argc, char **argv) {
                     activityTiming("bridgeDispatched",command["clientId"].toString());
                     output({{"type","sent"}, {"text",command["text"]}});
                 }
+            }
+            else if (type == "deploy" || type == "stopDeploy" || type == "deployOutcome" || type == "getRelease") {
+                if (!controller.deploymentAction(id,command)) output({{"type","error"},{"message","This deployment action is currently unavailable."}});
             }
             else if (type == "rename") controller.renameProject(id, command["name"].toString());
             else if (type == "delete") controller.deleteProject(id);
@@ -119,13 +122,10 @@ int main(int argc, char **argv) {
                 else if (type == "accept") controller.acceptProposal();
             }
             else if (type == "refreshAvatar") controller.refreshAvatar();
+            else if (type == "refreshAgentRuntime") controller.refreshAgentRuntime();
             else if (type == "refreshDisplayModel") controller.refreshDisplayModel(command["runtimeModel"].toString());
             else if (type == "cancel" && (id.isEmpty() || id == controller.projectId()))
                 controller.cancelAgent(command["requestId"].toString());
-            else if (type == "agentName") {
-                if (id.isEmpty()) controller.renameAgent(command["name"].toString());
-                else controller.renameProjectAgent(id, command["name"].toString());
-            }
             else if (type == "annotation") {
                 const auto annotation = command["annotation"].toObject();
                 if (!controller.submitAnnotation(annotation, command["baseRevision"].toInt()))

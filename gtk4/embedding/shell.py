@@ -114,7 +114,7 @@ class Centaur(Gtk.Application):
         self.nav = {}; self.nav_labels = []
         links = box(True, 8); links.set_margin_top(40); links.set_margin_start(24); links.set_margin_end(24)
         self.links=links
-        for key, title, icon in [('projects','Projects','v2/bab90.svg'),('systems','Design systems','v2/4f431.svg'),('settings','Settings','v2/2adf1.svg')]:
+        for key, title, icon in [('projects','Projects','v2/bab90.svg'),('apps','Apps','deploy/43479.svg'),('systems','Design systems','v2/4f431.svg'),('settings','Settings','v2/2adf1.svg')]:
             item = button(title, lambda k=key:self.navigate(k), icon, 'navigation', tone='plain', height=32, icon_size=16)
             row=item.get_child(); row.set_halign(Gtk.Align.START)
             icon=item.centaur_image; row.remove(icon); slot=box(spacing=0); slot.set_size_request(32,32); slot.set_halign(Gtk.Align.CENTER); slot.append(icon); row.prepend(slot)
@@ -147,7 +147,7 @@ class Centaur(Gtk.Application):
         self.targets['mode-switch']=self.modes
         self.top_actions = box(spacing=8); self.top_actions.set_margin_end(24); self.top_actions.set_valign(Gtk.Align.CENTER)
         self.create_menu=box(spacing=0,css='project-create-split'); self.create_menu.set_size_request(96,32)
-        create_main=button('Create',self.new_project,css='project-create-main',tone='dark',width=64)
+        create_main=button('Set up agent',lambda:self.agent_setup.projects_action(),css='project-create-main',tone='dark',width=96)
         self.create_menu.append(create_main); self.targets['create-main']=create_main
         create_caption=create_main.centaur_label
         create_caption.set_size_request(39,16); create_main.get_child().set_halign(Gtk.Align.START)
@@ -159,7 +159,8 @@ class Centaur(Gtk.Application):
         create_pop.set_halign(Gtk.Align.END)
         create_actions=box(True,0)
         def project_action(callback): create_pop.popdown(); callback()
-        for key,title,callback in [('create','Create project',self.new_project),('import','Import project',lambda:show_import(self)),('join','Join project',self.join)]:
+        for key,title,callback in [('setup-option','Set up agent',lambda:self.agent_setup.projects_action()),
+                                   ('create','Create project',self.new_project),('import','Import project',lambda:show_import(self)),('join','Join project',self.join)]:
             action=button(title,lambda cb=callback:project_action(cb),tone='plain',height=24)
             action.get_child().set_halign(Gtk.Align.START); create_actions.append(action); self.targets[key]=action
             self.targets[key+'-option-caption']=action.centaur_label
@@ -173,12 +174,13 @@ class Centaur(Gtk.Application):
         create_motion.connect('enter',lambda c,x,y:(create_hover.__setitem__(0,True),create_state()))
         create_motion.connect('leave',lambda c:(create_hover.__setitem__(0,False),create_state()))
         self.create_menu.add_controller(create_motion); create_pop.connect('notify::visible',create_state)
-        self.top_actions.append(self.create_menu); self.targets['project-menu']=arrow_menu
+        self.top_actions.append(self.create_menu)
+        self.targets['project-menu']=arrow_menu
         self.targets['project-create-split']=self.create_menu
         self.targets.update({'create-caption':create_caption,'create-arrow':chevron,'create-actions':create_actions})
         self.import_button = button('Import',lambda:None,tone='dark'); self.import_button.set_sensitive(False); self.top_actions.append(self.import_button)
         self.invite_button = button('Invite',self.invite,tone='outline',width=62); self.top_actions.append(self.invite_button)
-        self.deploy_button = button('Deploy',lambda:self.notice('Deploy','Deployment is planned for a later version.'),tone='dark',width=72); self.top_actions.append(self.deploy_button)
+        self.deploy_button = button('Deploy',lambda:self.deployment.form(),tone='dark',width=72); self.top_actions.append(self.deploy_button)
         self.targets.update({'invite':self.invite_button,'deploy':self.deploy_button})
         self.saved_status=box(spacing=2,css='saved-status'); self.saved_status.set_valign(Gtk.Align.CENTER)
         self.saved_status.set_margin_end(1)
@@ -212,7 +214,13 @@ class Centaur(Gtk.Application):
         self.error_toast.append(dismiss); self.targets['dismiss-error']=dismiss
         self.root_overlay.add_overlay(self.error_toast); self.error_toast.set_visible(False)
         self.window.set_child(self.root_overlay)
+        from deploy_ui import DeploymentView
+        self.deployment = DeploymentView(self)
+        from agent_install import AgentInstall
+        from agent_setup_ui import AgentSetup
+        self.agent_setup = AgentSetup(self, AgentInstall())
         self.build_projects(); self.build_workspace(); self.build_systems(); self.build_settings()
+        self.agent_setup.refresh()
         self.navigate('projects'); self.set_mode('Interact')
         self.window.connect('close-request',lambda w:self.close()); self.window.present()
         self.service = Service(self.root,self.receive,self.runtime.name)
@@ -232,9 +240,14 @@ class Centaur(Gtk.Application):
         self.cards = margins(ProjectGrid(),40); scroll.set_child(self.cards)
         overlay = Gtk.Overlay(vexpand=True); overlay.set_child(scroll)
         self.empty_projects = ProjectStatusCard('No projects created yet','Create, import or join one')
+        def open_empty_link(widget, uri):
+            if uri == 'centaur:join':
+                self.join()
+            return True
+        self.empty_projects.status.connect('activate-link',open_empty_link)
+        self.empty_projects.set_can_target(True)
         self.empty_limit = WidthLimit(self.empty_projects,304,centred=True)
         self.empty_limit.set_valign(Gtk.Align.CENTER)
-        self.empty_limit.set_can_target(False)
         self.empty_limit.set_margin_start(8); self.empty_limit.set_margin_end(8)
         # Centre across the Projects pane and vertically against the window.
         self.empty_limit.set_margin_bottom(HEADER-self.stack.get_margin_bottom())
@@ -282,8 +295,11 @@ class Centaur(Gtk.Application):
         self.zoom.connect('notify::selected',lambda c,p:self.zoom_changed()); self.canvas_bar.append(self.zoom); self.targets['zoom']=self.zoom
         self.preview_label=label('','small muted',True); self.preview_label.set_halign(Gtk.Align.CENTER); self.preview_label.set_valign(Gtk.Align.CENTER); self.preview_label.set_can_target(False)
         self.overlay.add_overlay(self.preview_label)
-        from v2_ui import ImportWaiting, WorkingMark, rule
+        from v2_ui import ImportWaiting, ProjectStatusCard, WorkingMark, rule
         self.import_working=ImportWaiting(); self.import_working.set_visible(False)
+        self.empty_canvas=ProjectStatusCard('You haven’t created anything yet','Ask @centaur to make something')
+        self.empty_canvas.set_size_request(304,256); self.empty_canvas.set_halign(Gtk.Align.CENTER)
+        self.empty_canvas.set_visible(False); self.targets['empty-canvas']=self.empty_canvas
         self.targets.update({'canvas-waiting':self.import_working,'waiting-illustration':self.import_working.clay})
         self.build_tools=box(spacing=8,css='tools'); self.build_tools.set_halign(Gtk.Align.CENTER); self.build_tools.set_valign(Gtk.Align.END); self.build_tools.set_margin_bottom(16)
         self.tool_buttons={}
@@ -300,7 +316,7 @@ class Centaur(Gtk.Application):
         self.targets['undo-icon']=self.undo_button.centaur_image
         self.overlay.add_overlay(self.build_tools); self.canvas_column=box(True,0,'canvas-panel'); self.canvas_column.set_overflow(Gtk.Overflow.HIDDEN)
         self.canvas_column.append(self.canvas_bar); self.canvas_column.append(rule('2115d.svg')); self.canvas_column.append(self.overlay)
-        canvas=Gtk.Overlay(); canvas.set_child(self.canvas_column); canvas.add_overlay(self.import_working)
+        canvas=Gtk.Overlay(); canvas.set_child(self.canvas_column); canvas.add_overlay(self.empty_canvas); canvas.add_overlay(self.import_working)
         canvas.add_overlay(Gtk.Box(can_target=False,css_classes=['panel-outline']))
         self.targets['canvas-panel']=canvas
         self.canvas_layer=MotionLayer(canvas)
@@ -440,10 +456,6 @@ class Centaur(Gtk.Application):
     @staticmethod
     def version(): return '0.4.0-preview+'+os.environ.get('CENTAUR_GTK4_BUILD_ID','dev')
 
-    def save_name(self): self.settings.flush('name')
-
-    def save_agent_name(self): self.settings.flush('agent')
-
     def open_repo(self):
         if self.data.get('sourcePath'): Gio.AppInfo.launch_default_for_uri(Path(self.data['sourcePath']).parent.as_uri(),None)
 
@@ -482,11 +494,14 @@ class Centaur(Gtk.Application):
         opened_settings=page=='settings' and self.page!='settings'
         self.page=page
         self.composer_input.refresh_notice()
-        if opened_settings and hasattr(self,'settings'): self.settings.opened()
+        if opened_settings and hasattr(self,'settings'):
+            self.settings.opened()
+            self.agent_setup.refresh()
         if page=='settings' and hasattr(self,'updates') and not self.updates.checked: self.updates.check()
         if page=='settings' and hasattr(self,'settings'): self.settings.refresh()
         if page!='workspace': self.stack.set_visible_child_name(page)
         if page=='projects' and hasattr(self,'cards'): self.refresh_cards()
+        if page=='apps': self.deployment.render()
         for key,item in self.nav.items():
             selected(item,key==page)
         self.nav['projects'].centaur_image.set_from_file(str(ASSETS/'v2'/('bab90.svg' if page=='projects' else 'aef7a.svg')))
@@ -494,7 +509,8 @@ class Centaur(Gtk.Application):
         workspace=page=='workspace'
         self.top_start.set_margin_start(24)
         if hasattr(self,'settings'): self.settings.status()
-        for item in (self.projects_crumb,self.breadcrumb_arrow,self.breadcrumb,self.invite_button,self.deploy_button): item.set_visible(workspace)
+        for item in (self.projects_crumb,self.breadcrumb_arrow,self.breadcrumb,self.deploy_button): item.set_visible(workspace)
+        self.invite_button.set_visible(workspace and not self.data.get('remote'))
         self.create_menu.set_visible(page=='projects'); self.import_button.set_visible(page=='systems')
         self.targets['nav-projects']=self.projects_crumb if workspace else self.nav['projects']
         if workspace:
@@ -510,6 +526,8 @@ class Centaur(Gtk.Application):
                 self.workspace_motion.stop()
                 self.workspace_motion.value=self.workspace_motion.destination=int(workspace)
             self.render_workspace()
+            if workspace and not self.active_form:
+                self.editor.grab_focus()
         if hasattr(self,'updates'):
             self.updates.refresh_footer()
 
@@ -724,6 +742,7 @@ class Centaur(Gtk.Application):
         if data.get('type')!='snapshot': return
         old_id=self.project.get('id')
         self.data=data; self.project=data.get('project',{})
+        self.deployment.refresh()
         if getattr(self,'requested_grid',None)==data.get('grid'): self.requested_grid=None
         new_id=self.project.get('id')
         revision=self.project.get('revision')
@@ -760,25 +779,30 @@ class Centaur(Gtk.Application):
         role=data.get('collaborationRole','')
         self.profile_role.set_text(role); self.profile_role.set_visible(bool(role))
         self.settings.receive(data)
+        self.agent_setup.refresh(snapshot_received=True)
         self.sync_grid()
         key=json.dumps(data.get('projects',[]),sort_keys=True)
         if self.project_key!=key:
             self.project_key=key; self.refresh_cards()
         if self.project:
             if old_id!=self.project['id'] or self.open_id==self.project['id']:
+                if self.page=='workspace' and old_id!=new_id and not self.active_form:
+                    self.editor.grab_focus()
                 self.open_id=None; self.navigate('workspace')
             self.breadcrumb.set_text(self.project.get('name',''))
             self.update_chat_header()
             self.update_send()
             activity=self.current_activity()
             self.update_activity_caption(activity)
-            remote=data.get('remote',False); button_text(self.invite_button,'Shared' if remote else 'Invite'); self.invite_button.set_sensitive(not remote)
-            self.deploy_button.set_sensitive(not remote)
+            remote=data.get('remote',False)
+            self.invite_button.set_visible(self.page=='workspace' and not remote)
+            self.deploy_button.set_sensitive(self.project.get('appFormat')=='gtk4-v1' and (not remote or data.get('connected',False)) and not self.project.get('creationPending'))
             self.undo_button.set_sensitive(self.can_undo())
             participants=self.project.get('sharing',{}).get('participants',[])
             proposal=self.project.get('proposal') or {}
             conflict=proposal if proposal.get('conflict') else {}
             messages=json.dumps([self.project.get('id'),self.project.get('messages',[]),participants,conflict,
+                                 self.project.get('deployJob'),self.project.get('releases'),
                                  data.get('participantId'),data.get('ownMemberships'),data.get('author'),data.get('connected'),
                                  activity.get('requestId'),activity.get('afterMessage'),[available_images(self,m) for m in self.project.get('messages',[]) if m.get('attachments')]],sort_keys=True)
             if messages!=self.message_key:
@@ -793,6 +817,7 @@ class Centaur(Gtk.Application):
             active=bool(activity or data.get('busy') or self.project.get('queueCount'))
             working=(bool(imported) and not imported.get('previewReady') and (active or phase in ('fetching','inspecting'))) or (creating and active)
             self.import_working.set_visible(working)
+            self.empty_canvas.set_visible(creating and not working)
             self.import_working.update(phase,'create' if creating else 'import')
             self.working_mark.set_working(bool(activity))
             if self.page=='workspace': GLib.idle_add(self.start_preview)
@@ -827,7 +852,7 @@ class Centaur(Gtk.Application):
         self.peer_dot.set_visible(state in ('online','offline'))
         if state in ('online','offline'): self.peer_dot.set_visible_child_name(state)
         offline=guest and not self.data.get('connected')
-        prompt='The project host is currently offline' if offline else 'Message, or ask @'+self.composer_input.name()
+        prompt='The project host is currently offline' if offline else 'Message, or ask @centaur'
         self.composer.set_prompt(prompt,offline)
         model=self.project.get('displayModel') or self.data.get('agentModel','')
         provider,separator,identifier=model.partition('/')
@@ -881,7 +906,7 @@ class Centaur(Gtk.Application):
         for key in list(self.targets):
             if key.startswith(('open-','menu-','thumbnail-','collaborators-')): del self.targets[key]
         projects=self.data.get('projects',[])
-        self.empty_projects.set_visible(not projects)
+        self.empty_limit.set_visible(not projects)
         for project in projects:
             card=Gtk.Overlay(); open_button=Gtk.Button(); open_button.add_css_class('project-card')
             open_button.connect('clicked',lambda b,p=project:self.open_project(p['id']))
@@ -1061,7 +1086,7 @@ class Centaur(Gtk.Application):
             index=next((i for i in reversed(range(len(messages))) if messages[i].get('kind')=='agent'
                         and messages[i].get('text')==proposal.get('message')),None)
             if index is None:
-                messages.append({'kind':'agent','author':self.project.get('agentName','centaur'),
+                messages.append({'kind':'agent','author':'centaur',
                                  'id':conflict_id,'conflictId':conflict_id})
             else: messages[index]=dict(messages[index],conflictId=conflict_id)
         for index,message in enumerate(messages):
@@ -1070,7 +1095,8 @@ class Centaur(Gtk.Application):
             face=self.person_avatar(profile) if profile else None
             conflict=proposal if conflict_id and message.get('conflictId')==conflict_id else None
             vote_state=(conflict,self.project.get('sharing',{}).get('participants',[]),self.data.get('participantId'),self.data.get('connected')) if conflict else None
-            fingerprint=(self.project.get('id'),available_images(self,message),avatar_stamp,face,profile.get('self'),profile.get('displayName'),vote_state,
+            deploy_state = (self.project.get('deployJob'),self.project.get('releases'), self.deployment.local) if message.get('kind')=='deploy' else None
+            fingerprint=(repr(deploy_state),self.project.get('id'),available_images(self,message),avatar_stamp,face,profile.get('self'),profile.get('displayName'),vote_state,
                          hashlib.sha256(json.dumps(message,sort_keys=True).encode()).digest())
             old=previous_rows.get(key)
             rows.append((key,message,fingerprint,old if old and old[0]==fingerprint else None,profile,face,conflict))
@@ -1091,7 +1117,7 @@ class Centaur(Gtk.Application):
         inserted=False
         if activity and not activity.get('afterMessage'): put_activity(); inserted=True
         previous=self.busy if inserted else None
-        self.empty_chat.set_visible(not self.project.get('messages') and not activity)
+        self.empty_chat.set_visible(not self.project.get('messages') and not activity and not self.project.get('creationPending'))
         for key,message,fingerprint,old,profile,face,conflict in rows:
             if old:
                 _,item,widgets,action,mark=old
@@ -1136,6 +1162,11 @@ class Centaur(Gtk.Application):
             if author.lower()=='centaur': author='Centaur'
         if agent:
             mark=original('2fe69.svg' if message.get('kind')=='system' else '144b3.svg',32)
+            if message.get('kind')=='deploy':
+                from deploy_ui import illustration
+                job=self.project.get('deployJob') or {}
+                mark=illustration('6413d.svg' if job.get('active') and job.get('id')==message.get('clientId') else '351fd.svg',32)
+                item.add_css_class('deploy-card')
             avatar=mark; avatar.set_halign(Gtk.Align.START)
         else:
             avatar=None
@@ -1170,6 +1201,7 @@ class Centaur(Gtk.Application):
             attributes.insert(weight)
         body.set_attributes(attributes)
         column.append(body); item.append(column)
+        if message.get('kind')=='deploy': self.deployment.job_card(column,message,body,head)
         if conflict and not conflict.get('resolving'): self.add_conflict_choices(column,conflict)
         if message.get('agentDiagnostics'):
             details=message['agentDiagnostics']
@@ -1216,11 +1248,19 @@ class Centaur(Gtk.Application):
     def send(self):
         buffer=self.editor.get_buffer(); text=buffer.get_text(buffer.get_start_iter(),buffer.get_end_iter(),False)
         if self.send_button.get_sensitive() and (text.strip() or self.composer_input.refs):
+            build_request = (mentions_agent(text,'centaur') or mentions_agent(text,'build'))
+            if build_request and not mentions_agent(text,'deploy') and not self.data.get('remote') and not self.agent_setup.require():
+                return
             fields={'text':text,'projectId':self.project['id'],'clientId':str(uuid4()),'attachments':list(self.composer_input.refs)}
             if self.comment.phase=='placed': fields['comment']=self.comment.target
             self.pending_message={'text':text,'clientId':fields['clientId'],'attachments':fields['attachments'],'seen':{m['id'] for m in self.project.get('messages',[])},'commentToken':self.comment.token,'comment':fields.get('comment')}
             self.update_send()
-            if not mentions_agent(text,self.project.get('agentName','centaur')):
+            if mentions_agent(text,'deploy'):
+                if self.service.send('message',**fields):
+                    self.deployment.form(instructions=re.sub(r'(?i)(?<![\w@])@deploy(?![\w-])','',text).strip())
+                else: self.clear_preparation()
+                return
+            if not build_request:
                 if not self.service.send('message',**fields): self.clear_preparation()
                 return
             pending=self.pending_message
@@ -1333,7 +1373,9 @@ class Centaur(Gtk.Application):
 
     def dismiss_dialog(self,dialog):
         dialog.destroy()
+        if hasattr(self,'deployment') and not self.closing: GLib.idle_add(self.deployment.next_invitation)
         if self.active_form is dialog: self.active_form=None
+        if getattr(dialog,'after_dismiss',None) and not self.closing: dialog.after_dismiss()
         if getattr(self,'ended_shares',None) and not self.closing:
             GLib.idle_add(self.show_next_sharing_notice)
 
@@ -1362,6 +1404,7 @@ class Centaur(Gtk.Application):
 
     def new_project(self):
         from v2_ui import form_card,field,prompt_field,cancel_button
+        if self.agent_setup.resume_form('create') or not self.agent_setup.require(): return
         dialog,content,footer=form_card(self,'Create a project')
         name=Gtk.Entry(placeholder_text='Give the project a name',max_length=100,width_chars=1,css_classes=['import-field'])
         name.set_size_request(-1,40); field(content,'Name',name)
@@ -1370,6 +1413,7 @@ class Centaur(Gtk.Application):
         def done():
             if not name.get_text().strip(): return
             buf=prompt.get_buffer(); text=buf.get_text(buf.get_start_iter(),buf.get_end_iter(),False)
+            if text.strip() and not self.agent_setup.require('create'): return
             if self.service.send('create',name=name.get_text().strip(),description=text,generate=bool(text.strip())): self.dismiss_dialog(dialog)
         create=button('Create project',done,tone='dark',width=104); footer.append(create)
         name.connect('changed',lambda e:create.set_sensitive(bool(e.get_text().strip())))
@@ -1394,23 +1438,41 @@ class Centaur(Gtk.Application):
             'Sharing will end and guests will\nlose access to this project.',
             'Yes, proceed',lambda:self.service.send('stopSharing',projectId=project['id']),'stop-sharing')
 
-    def confirm_project_action(self,caption,heading,description,action,submit,target):
+    def confirm_project_action(self,caption,heading,description,action,submit,target,
+                               cancel_label='Cancel',on_cancel=None,destructive=True):
         dialog,card=self.dialog(caption,288)
         self.clear(card); card.add_css_class('delete-dialog'); card.set_spacing(0); card.set_overflow(Gtk.Overflow.HIDDEN)
         hero=Gtk.Overlay(css_classes=['delete-hero']); hero.set_size_request(-1,128); hero.set_child(box())
+        if not destructive: hero.add_css_class('install-hero')
         clay=picture(ASSETS/'v2/dc3c7.png',72); clay.set_halign(Gtk.Align.CENTER); clay.set_valign(Gtk.Align.CENTER)
         hero.add_overlay(clay); card.append(hero)
         title=label(heading,'dialog-title',True)
-        title.set_xalign(.5); title.set_size_request(-1,24); title.set_margin_top(25); card.append(title)
+        title.set_xalign(.5); title.set_justify(Gtk.Justification.CENTER)
+        title.set_size_request(-1,24); title.set_margin_top(25); card.append(title)
         text=label(description,'delete-description',True)
         text.set_size_request(-1,60 if target=='stop-sharing' else 36)
         text.set_xalign(.5); text.set_justify(Gtk.Justification.CENTER); card.append(text)
         row=box(spacing=16); row.set_margin_top(19); row.set_margin_bottom(24); row.set_margin_start(24); row.set_margin_end(24); card.append(row)
-        cancel=button('Cancel',lambda:self.dismiss_dialog(dialog),tone='soft',width=112); row.append(cancel)
+        def dismiss():
+            if on_cancel: on_cancel()
+            self.dismiss_dialog(dialog)
+        cancel=button(cancel_label,dismiss,tone='soft',width=112); row.append(cancel)
         def done():
             if submit(): self.dismiss_dialog(dialog)
-        confirm=button(action,done,css='delete-confirm',tone='dark',width=112); row.append(confirm)
-        self.targets[target+'-cancel']=cancel; self.targets[target+'-confirm']=confirm; dialog.present(cancel)
+        confirm=button(action,done,css='delete-confirm' if destructive else None,tone='dark',width=112); row.append(confirm)
+        self.targets[target+'-cancel']=cancel; self.targets[target+'-confirm']=confirm
+        if target == 'app':
+            card.add_css_class('app-consent')
+            title.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+            text.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+            text.set_margin_start(16); text.set_margin_end(16)
+            text.set_margin_top(1); text.set_size_request(-1,44)
+            row.set_margin_top(10)
+            card.set_focusable(True)
+            dialog.present(card)
+        else:
+            dialog.present(cancel)
+        return dialog
 
     def refresh_ended_shares(self,notices):
         self.ended_shares=notices
@@ -1602,7 +1664,7 @@ class Centaur(Gtk.Application):
                 'Import could not finish. See chat to retry.' if phase in ('failed','interrupted') else 'Reply in chat to continue the import.')
             return False
         if self.project.get('creationPending'):
-            self.stop_preview(); self.preview_status='See chat to continue creating your project.'; return False
+            self.stop_preview(); self.preview_status=''; return False
         if self.project.get('appFormat')!='gtk4-v1':
             self.preview_status='This Qt project is preserved. Open it with Qt Centaur.'; return False
         key=(self.project['id'],self.project.get('revision'))
@@ -1717,6 +1779,7 @@ class Centaur(Gtk.Application):
 
     def poll(self):
         if self.closing: return False
+        self.agent_setup.refresh()
         self.updates.tick()
         activity=self.current_activity()
         self.working_mark.set_working(bool(activity))
@@ -1764,7 +1827,7 @@ class Centaur(Gtk.Application):
                   'workingAnimation':{'mapped':self.working_mark.get_mapped(),'running':self.working_mark.tick is not None,
                       'opacities':self.working_mark.frame_opacities,'motionProperty':self.working_mark.motion_property,
                       'preference':int(self.working_mark.settings.get_property(self.working_mark.motion_property))},
-                  'settings':{'pending':bool(self.settings.pending or self.settings.debounces or self.settings.agent_pending),'failed':self.settings.failed,'status':self.saved_caption.get_text(),
+                  'settings':{'pending':bool(self.settings.pending or self.settings.name_timeout),'failed':self.settings.failed,'status':self.saved_caption.get_text(),
                               'badgeVisible':self.saved_status.get_visible(),'badgeOpacity':self.saved_status.get_opacity(),'savedUntil':self.settings.saved_until},
                   'waiting':{'visible':self.import_working.get_visible(),'operation':getattr(self.import_working,'operation','import'),
                              'title':self.import_working.title.get_text(),'support':self.import_working.status.get_text()},
@@ -1900,6 +1963,7 @@ class Centaur(Gtk.Application):
                     row[key]=entry
                 if len(row)==4: data['chatRows'].append(row)
             data['updater']={'version':self.version(),'status':self.updates.status.get_text(),
+                             'settingsVersion':self.updates.version.get_text(),'settingsIcon':self.updates.settings_icon.state,
                              'footerLabel':self.updates.footer_labels.get_visible_child().get_text(),
                              'footerStatus':self.updates.footer_status.get_text(),
                              'iconState':self.updates.icon.state,'iconPhase':self.updates.icon.phase,'iconAnimated':self.updates.icon.tick is not None,
@@ -1934,6 +1998,9 @@ class Centaur(Gtk.Application):
     def close(self):
         if self.scrollbar_timeout is not None: GLib.source_remove(self.scrollbar_timeout); self.scrollbar_timeout=None
         if self.closing: return False
+        if self.agent_setup.install.snapshot()['active']:
+            self.settings.open_models()
+            return True
         self.settings.close()
         self.closing=True; self.stop_preview()
         self.workspace_motion.stop()
@@ -1941,6 +2008,7 @@ class Centaur(Gtk.Application):
         self.chat_layer.release()
         self.canvas_layer.release()
         if self.active_form: self.dismiss_dialog(self.active_form)
+        self.agent_setup.close()
         if hasattr(self,'service'): self.service.close()
         self.composer_input.close(); self.composer.release(); self.cards.clear(); self.settings_limit.release(); self.empty_limit.release()
         self.runtime.cleanup()

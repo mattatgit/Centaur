@@ -64,7 +64,7 @@ def main():
         worker.chmod(0o700)
     if args.product and args.scenario!='recovery':worker=args.product/'bin/centaur-gtk4-import'
     invocations=folder/'omp-arguments.jsonl'; adapter=folder/'omp-adapter'
-    adapter.write_text('#!'+sys.executable+'\nimport os,sys,json\nwith open('+repr(str(invocations))+',"a") as out: out.write(json.dumps(sys.argv[1:])+"\\n")\nos.execv('+repr(args.omp)+',['+repr(args.omp)+',*sys.argv[1:]])\n'); adapter.chmod(0o700)
+    adapter.write_text('#!'+sys.executable+'\nimport os,sys,json\nif sys.argv[1:]==["--version"]: os.execv('+repr(args.omp)+',['+repr(args.omp)+',"--version"])\nwith open('+repr(str(invocations))+',"a") as out: out.write(json.dumps(sys.argv[1:])+"\\n")\nos.execv('+repr(args.omp)+',['+repr(args.omp)+',*sys.argv[1:]])\n'); adapter.chmod(0o700)
     data=folder/'data'; env=dict(os.environ,CENTAUR_AGENT=str(adapter),CENTAUR_GTK_IMPORT_TOOL=str(worker),
         CENTAUR_HOST=str(args.services/'bin/centaur-host'),CENTAUR_GTK_HOST=str(args.services/'bin/centaur-host'))
     if args.sandbox:env['CENTAUR_IMPORT_SANDBOX']=str(args.sandbox)

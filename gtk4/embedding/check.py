@@ -39,6 +39,21 @@ def target(state,name):
     return until(settled,'Missing or unsettled GTK control '+name)
 
 
+def settings_target(driver,state,window,name):
+    """Reach a Settings control with real wheel input, including after tab navigation."""
+    left,top,width,height=target(state,'settings-viewport')
+    for _ in range(32):
+        bounds=target(state,name)
+        x,y,w,h=bounds
+        if y>=top and y+h<=top+height: return bounds
+        rect=driver.rect(window)
+        driver.ipc(f"seat seat0 cursor set {round(rect['x']+left+width/2)} {round(rect['y']+top+height/2)}")
+        driver.seat_command('motion 0 0')
+        driver.seat_command('scroll up' if y<top else 'scroll down')
+        time.sleep(.15)
+    raise AssertionError('Could not scroll to Settings control '+name)
+
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit('Usage: centaur-gtk4-check NEW_REPORT_DIRECTORY (disposable CI display only)')

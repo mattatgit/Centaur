@@ -1,3 +1,4 @@
+#include "ompfixture.h"
 #include "workspace.h"
 #include "session.h"
 #include "agent.h"
@@ -29,7 +30,7 @@
 
 static bool writeAgentReply(const QString &path, const QJsonObject &reply, const QByteArray &before = {}) {
     const auto shell = QStandardPaths::findExecutable("sh").toUtf8();
-    return !shell.isEmpty() && Workspace::writeFile(path, "#!" + shell + "\ncat >/dev/null\n" + before
+    return !shell.isEmpty() && Workspace::writeFile(path, "#!" + shell + ompVersionCheck + "\ncat >/dev/null\n" + before
         + "cat <<'CENTAUR_REPLY'\n" + QJsonDocument(reply).toJson(QJsonDocument::Compact) + "\nCENTAUR_REPLY\n")
         && QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
 }
@@ -39,7 +40,7 @@ static bool writeAgentEvents(const QString &path, const QJsonArray &events) {
     QByteArray stream;
     for (const auto &event : events) stream += QJsonDocument(event.toObject()).toJson(QJsonDocument::Compact) + '\n';
     // Split the first JSON frame across reads, like a real subprocess pipe.
-    return !shell.isEmpty() && !stream.isEmpty() && Workspace::writeFile(path, "#!" + shell
+    return !shell.isEmpty() && !stream.isEmpty() && Workspace::writeFile(path, "#!" + shell + ompVersionCheck
         + "\ncat >/dev/null\nprintf '{'\nsleep 0.05\ncat <<'CENTAUR_EVENTS'\n" + stream.mid(1)
         + "CENTAUR_EVENTS\n")
         && QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
@@ -52,7 +53,7 @@ static bool writeSlowAgent(const QString &path,const QByteArray &during = {}) {
 {"type":"message_update","assistantMessageEvent":{"type":"thinking_start","private":"DO_NOT_PUBLISH"}}
 {"type":"message_update","assistantMessageEvent":{"type":"thinking_delta","delta":"DO_NOT_PUBLISH"}}
 )JSON";
-    return !shell.isEmpty() && Workspace::writeFile(path,"#!"+shell+"\ncat >/dev/null\ncat <<'EVENTS'\n"+events+
+    return !shell.isEmpty() && Workspace::writeFile(path,"#!"+shell + ompVersionCheck+"\ncat >/dev/null\ncat <<'EVENTS'\n"+events+
         "EVENTS\nprintf 'SECRET_ERROR_CHANNEL' >&2\n"+during+"sleep 10\n")
         && QFile::setPermissions(path,QFile::ReadOwner|QFile::WriteOwner|QFile::ExeOwner);
 }
@@ -73,6 +74,46 @@ private:
 class CoreTests : public QObject {
     Q_OBJECT
 private slots:
+    void agentRuntimeDiscoveryIsLocalAndExplicitOverridesNeverFallThrough() {
+        QTemporaryDir dir;
+        const auto shell = QStandardPaths::findExecutable("sh").toUtf8();
+        const auto saved = QProcessEnvironment::systemEnvironment();
+        const QStringList variables{"CENTAUR_AGENT","HOME","PATH","XDG_STATE_HOME"};
+        const auto restore = qScopeGuard([&] {
+            for (const auto &name : variables) {
+                if (saved.contains(name)) qputenv(name.toLatin1(), saved.value(name).toUtf8());
+                else qunsetenv(name.toLatin1());
+            }
+        });
+        auto fixture = [&](const QString &path, const QByteArray &version) {
+            return QDir().mkpath(QFileInfo(path).path())
+                && Workspace::writeFile(path, "#!" + shell + "\necho " + version + "\n")
+                && QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        };
+        qputenv("HOME", dir.path().toUtf8());
+        qputenv("XDG_STATE_HOME", dir.filePath("state").toUtf8());
+        qputenv("PATH", (dir.filePath("older") + QDir::listSeparator() + dir.filePath("external")).toUtf8());
+        qunsetenv("CENTAUR_AGENT");
+        Agent agent;
+        QCOMPARE(agent.runtime()["status"].toString(), "missing");
+        const auto managed = dir.filePath("state/nix/profiles/centaur-omp/bin/omp");
+        QVERIFY(fixture(managed, "omp/19.3.0"));
+        QVERIFY(fixture(dir.filePath("older/omp"), "other-program/19.3.0"));
+        QCOMPARE(agent.runtime()["source"].toString(), "managed");
+        const auto external = dir.filePath("external/omp");
+        QVERIFY(fixture(external, "omp/18.12.6"));
+        QCOMPARE(agent.executable(), external);
+        QCOMPARE(agent.runtime()["version"].toString(), "18.12.6");
+        qputenv("CENTAUR_AGENT", dir.filePath("wrong").toUtf8());
+        QCOMPARE(agent.runtime()["status"].toString(), "brokenExplicit");
+        QVERIFY(!agent.available());
+        qputenv("CENTAUR_AGENT", dir.filePath("older/omp").toUtf8());
+        QCOMPARE(agent.runtime()["status"].toString(), "brokenExplicit");
+        qputenv("CENTAUR_AGENT", managed.toUtf8());
+        QCOMPARE(agent.runtime()["source"].toString(), "explicit");
+        QCOMPARE(agent.executable(), managed);
+    }
+
     void agentContextUsesOnlyRequestedProjectReferences() {
         const QJsonObject image{{"type","image"},{"hash","old"}}, newerImage{{"type","image"},{"hash","new"}};
         const QString url="https://www.figma.com/design/Fixture/Centaur?node-id=1-2";
@@ -199,7 +240,7 @@ private slots:
     void initTestCase() { Q_INIT_RESOURCE(starter); }
     void importedProjectsHaveNoStarterAndRecoverInterruptedAcquisition() {
         QTemporaryDir directory; Workspace workspace(directory.path()); QString error;
-        const auto id=workspace.createProject("Imported app","Existing source",&error,"gtk4-v1",true);
+        const auto id=workspace.createProject("Imported app","Existing source",&error,"gtk4-v1",Workspace::InitialSource::Import);
         QVERIFY2(!id.isEmpty(),qPrintable(error)); QVERIFY(!QFileInfo::exists(workspace.projectPath(id)+"/App.gtk.json"));
         auto state=workspace.load(id);
         state["import"]=QJsonObject{{"status","fetching"},{"previewReady",false}};
@@ -220,7 +261,7 @@ private slots:
     }
     void restartingDuringDiagnosticPreservesSourceAndRejectsPendingResult() {
         QTemporaryDir directory; Workspace workspace(directory.path()); QString error;
-        const auto id=workspace.createProject("Diagnostic restart","Existing source",&error,"gtk4-v1",true);
+        const auto id=workspace.createProject("Diagnostic restart","Existing source",&error,"gtk4-v1",Workspace::InitialSource::Import);
         QVERIFY(!id.isEmpty()); auto state=workspace.load(id);
         state["import"]=QJsonObject{{"status","inspecting"},{"storage","saved-attempt"},{"previewReady",false}};
         state["importLocal"]=QJsonObject{{"sourceAvailable",true},{"networkRemaining",2},
@@ -271,7 +312,7 @@ private slots:
     }
     void importedHistoryExcludesIdentityOnlyCommitAndKeepsRepeatedAppCheckpoints() {
         QTemporaryDir directory; Workspace workspace(directory.path()); QString error;
-        const auto id=workspace.createProject("Imported","Source",&error,"gtk4-v1",true);
+        const auto id=workspace.createProject("Imported","Source",&error,"gtk4-v1",Workspace::InitialSource::Import);
         auto state=workspace.load(id); state["import"]=QJsonObject{{"status","readyToRun"},{"previewReady",false}};
         QVERIFY(workspace.save(id,state)); QVERIFY(workspace.history(id).isEmpty());
         QFile starter(":/templates/App.gtk.json"); QVERIFY(starter.open(QIODevice::ReadOnly));
@@ -397,7 +438,7 @@ private slots:
         QVERIFY(QFile::setPermissions(helper,QFile::ReadOwner|QFile::WriteOwner|QFile::ExeOwner));
         const auto first=QJsonDocument(QJsonObject{{"kind","inspect"},{"message","Check the diagnostic runtime."},{"tool",QJsonObject{{"operation","runtime_version"},{"runtime","python"}}}}).toJson(QJsonDocument::Compact);
         const auto second=QJsonDocument(QJsonObject{{"kind","question"},{"message","I can continue inspecting the files."}}).toJson(QJsonDocument::Compact);
-        QVERIFY(Workspace::writeFile(agent,("#!"+shell+"\nfor arg; do case \"$arg\" in @*) cat \"${arg#@}\" >>'"+capture+"';; esac; done\nif test -f '"+count+"'; then\ncat <<'REPLY'\n").toUtf8()
+        QVERIFY(Workspace::writeFile(agent,("#!"+shell + ompVersionCheck+"\nfor arg; do case \"$arg\" in @*) cat \"${arg#@}\" >>'"+capture+"';; esac; done\nif test -f '"+count+"'; then\ncat <<'REPLY'\n").toUtf8()
             +second+"\nREPLY\nelse\n"+("touch '"+count+"'\ncat <<'REPLY'\n").toUtf8()+first+"\nREPLY\nfi\n"));
         QVERIFY(QFile::setPermissions(agent,QFile::ReadOwner|QFile::WriteOwner|QFile::ExeOwner));
         const auto previous=qgetenv("CENTAUR_GTK_IMPORT_TOOL"),sandbox=qgetenv("CENTAUR_IMPORT_SANDBOX");
@@ -450,10 +491,11 @@ private slots:
         qputenv("CENTAUR_GTK_RUNNER", checker.toUtf8());
         auto cleanup = qScopeGuard([previous] { if (previous.isNull()) qunsetenv("CENTAUR_GTK_RUNNER"); else qputenv("CENTAUR_GTK_RUNNER", previous); });
         AgentOverride override(agentPath);
-        Controller host(dir.path()); host.start(); host.setAuthor("Matt");
-        host.createGtkProject("GTK family", "A native GTK app");
-        const auto id = host.projectId(); QVERIFY(!id.isEmpty());
         Workspace workspace(dir.path());
+        QString error;
+        const auto id = workspace.createProject("GTK family", "A previously saved GTK app", &error, "gtk4-v1");
+        QVERIFY(!id.isEmpty());
+        Controller host(dir.path()); host.start(); host.setAuthor("Matt"); host.openProject(id);
         const auto original = workspace.source(id);
         auto bundle = QJsonDocument::fromJson(original.toUtf8()).object();
         QCOMPARE(bundle["format"].toString(), QString("gtk4-v1"));
@@ -464,7 +506,6 @@ private slots:
         auto files = bundle["files"].toObject();
         files["app.ui"] = files["app.ui"].toString().replace("Family board", "Family Planner"); bundle["files"] = files;
         QJsonObject reply{{"kind", "proposal"}, {"message", "Change the title"}, {"conflict", QJsonValue::Null}, {"gtk", bundle}};
-        QString error;
         QVERIFY(!Agent::parseReply(QJsonDocument(reply).toJson(), &error).isEmpty());
         auto invalid = reply; invalid["qml"] = "Item {}";
         QVERIFY(Agent::parseReply(QJsonDocument(invalid).toJson(), &error).isEmpty());
@@ -548,25 +589,16 @@ private slots:
         reopened.setGridOpacity(101); QCOMPARE(reopened.gridOpacity(), 100);
         reopened.setGridColor(QColor()); QCOMPARE(reopened.gridColor(), QColor("#aabbcc"));
     }
-    void gtkAgentDefaultsPersistWithoutChangingOmpConfiguration() {
+    void gtkModelPreferencePersistsWithoutChangingOmpConfiguration() {
         QTemporaryDir dir;
         Controller controller(dir.path());
-        QVERIFY(controller.setAgentDefaults({{"agentName", "atlas"}, {"model", "fixture/model-from-live-catalog"}}));
-        QVERIFY(controller.preferencesSaved());
+        QVERIFY(controller.setSelectedModel("fixture/model-from-live-catalog"));
         Controller reopened(dir.path());
-        QCOMPARE(reopened.defaultAgentName(), QString("atlas"));
         QCOMPARE(reopened.selectedModel(), QString("fixture/model-from-live-catalog"));
-        QVERIFY(!reopened.setAgentDefaults({{"agentName", "two names"}, {"model", "must-not-change"}}));
-        QCOMPARE(reopened.selectedModel(), QString("fixture/model-from-live-catalog"));
-        Workspace workspace(dir.path()); QString error;
-        const auto id=workspace.createProject("Configured agent", "", &error, "gtk4-v1");
-        QVERIFY2(!id.isEmpty(), qPrintable(error));
-        QCOMPARE(workspace.load(id)["agentName"].toString(), QString("atlas"));
-        QCOMPARE(workspace.projects().first().toMap()["appFormat"].toString(), QString("gtk4-v1"));
         QTemporaryDir broken;
         QVERIFY(QDir().mkpath(broken.path()+"/preferences.ini"));
         Controller unwritable(broken.path());
-        QVERIFY(!unwritable.setAgentDefaults({{"agentName", "cannot-save"}}));
+        QVERIFY(!unwritable.setSelectedModel("fixture/model"));
         QVERIFY(!unwritable.preferencesSaved());
     }
     void gtkModelSelectionReachesTheExistingHostWithoutRestart() {
@@ -579,14 +611,14 @@ private slots:
         Controller host(dir.path()); host.start(); host.setAuthor("Matt");
         host.createGtkProject("Model preference", "");
         QVERIFY(!host.projectId().isEmpty());
-        QVERIFY(host.setAgentDefaults({{"model","fixture/first"}}));
+        QVERIFY(host.setSelectedModel("fixture/first"));
         QVERIFY(host.sendMessage("@centaur First request"));
         QTRY_VERIFY(QFileInfo::exists(arguments));
         QTRY_VERIFY(!host.agentBusy());
         QFile first(arguments); QVERIFY(first.open(QIODevice::ReadOnly));
         QVERIFY(first.readAll().contains("--model\nfixture/first\n")); first.close();
         QVERIFY(QFile::remove(arguments));
-        QVERIFY(host.setAgentDefaults({{"model","fixture/second"}}));
+        QVERIFY(host.setSelectedModel("fixture/second"));
         QVERIFY(host.sendMessage("@centaur Second request"));
         QTRY_VERIFY(QFileInfo::exists(arguments));
         QTRY_VERIFY(!host.agentBusy());
@@ -595,17 +627,31 @@ private slots:
         QVERIFY(args.contains("--model\nfixture/second\n"));
         QVERIFY(args.contains("--no-tools\n") && args.contains("--no-extensions\n"));
     }
-    void agentNameEditsKeepTheirOriginalProjectAfterNavigation() {
+    void gtkUsesCentaurForExistingAndNewProjectsWithoutRewritingPastMessages() {
         QTemporaryDir dir;
-        Controller host(dir.path()); host.start(); host.setAuthor("Matt");
-        host.createGtkProject("Original project", ""); const auto original=host.projectId();
-        host.createGtkProject("Next project", ""); const auto next=host.projectId();
-        QVERIFY(!original.isEmpty() && !next.isEmpty() && original!=next);
-        host.renameProjectAgent(original,"atlas");
-        Workspace workspace(dir.path());
-        QTRY_COMPARE(workspace.load(original)["agentName"].toString(),QString("atlas"));
-        QCOMPARE(workspace.load(next)["agentName"].toString(),QString("centaur"));
-        QCOMPARE(host.projectId(),next);
+        QSettings preferences(dir.filePath("preferences.ini"), QSettings::IniFormat);
+        preferences.setValue("agent/name", "atlas"); preferences.sync();
+        Workspace workspace(dir.path()); QString error;
+        const auto id=workspace.createProject("Previously named", "", &error, "gtk4-v1");
+        QVERIFY2(!id.isEmpty(), qPrintable(error));
+        auto state=workspace.load(id);
+        QCOMPARE(state["agentName"].toString(), QString("centaur"));
+        const QJsonObject past{{"author","atlas"},{"kind","agent"},{"text","Earlier reply"}};
+        state["agentName"]="atlas";
+        state["messages"]=QJsonArray{past};
+        QVERIFY(workspace.save(id, state, &error));
+        const auto fake=dir.filePath("omp");
+        QVERIFY(writeAgentReply(fake, {{"kind","question"},{"message","New reply"}}));
+        AgentOverride override(fake);
+        Controller host(dir.path()); host.start(); host.openProject(id);
+        QCOMPARE(host.project().value("agentName").toString(), QString("centaur"));
+        QVERIFY(host.sendMessage("@atlas Ordinary chat"));
+        QVERIFY(host.sendMessage("@centaur Reply please"));
+        QTRY_COMPARE(workspace.load(id)["messages"].toArray().size(), 4);
+        const auto messages=workspace.load(id)["messages"].toArray();
+        QCOMPARE(messages.first().toObject(), past);
+        QCOMPARE(messages.last().toObject()["text"].toString(), QString("New reply"));
+        QCOMPARE(messages.last().toObject()["author"].toString(), QString("centaur"));
     }
     void gridAndOriginalSvgDoNotInterceptInput() {
         DesignGrid grid;
@@ -839,12 +885,14 @@ private slots:
             QCOMPARE(workspace.source(id).contains("Created clock"),valid);
         }
     }
-    void gtkCreationWithoutPromptKeepsExistingStarterBehaviour() {
+    void gtkCreationWithoutPromptKeepsConversationAndCanvasEmpty() {
         QTemporaryDir dir;Workspace workspace(dir.path());Session session(dir.path());session.start();
         session.send({{"type","create"},{"name","Empty prompt"},{"appFormat","gtk4-v1"},{"createPrompt"," "},{"author","Matt"}});
         QTRY_COMPARE(workspace.projects().size(),1);
-        const auto state=workspace.load(workspace.projects().first().toMap()["id"].toString());
-        QVERIFY(!state.contains("creationPending")); QVERIFY(state["messages"].toArray().isEmpty());
+        const auto id=workspace.projects().first().toMap()["id"].toString();
+        const auto state=workspace.load(id);
+        QVERIFY(state["creationPending"].toBool()); QVERIFY(state["messages"].toArray().isEmpty());
+        QVERIFY(!QFileInfo::exists(workspace.projectPath(id)+"/App.gtk.json")); QVERIFY(workspace.history(id).isEmpty());
         QVERIFY(state["agentQueue"].toArray().isEmpty()); QCOMPARE(state["revision"].toInt(),1);
     }
     void focusedGtkEditsAreExactAtomicAndBoundToCurrentSource() {
@@ -960,7 +1008,7 @@ private slots:
         if (scenario=="question") second={{"kind","question"},{"message","Which window needs the new size?"}};
         QVERIFY(writeReply("corrected",second));
         const auto shell=QStandardPaths::findExecutable("sh").toUtf8();
-        const auto script=QByteArray("#!")+shell+"\ncd '"+dir.path().toUtf8()+"'\n"
+        const auto script=QByteArray("#!")+shell + ompVersionCheck+"\ncd '"+dir.path().toUtf8()+"'\n"
             "if [ ! -f tried ]; then touch tried; cat first; exit; fi\n"
             "touch correcting\n";
         QByteArray after;
@@ -1052,7 +1100,7 @@ private slots:
         const auto shell = QStandardPaths::findExecutable("sh").toUtf8();
         QVERIFY(!shell.isEmpty());
         // Like omp's print mode, consume piped stdin before handling argv.
-        QVERIFY(Workspace::writeFile(fake, "#!" + shell + "\ncat >/dev/null\n"
+        QVERIFY(Workspace::writeFile(fake, "#!" + shell + ompVersionCheck + "\ncat >/dev/null\n"
             "printf '%s\\n' '{\"kind\":\"question\",\"message\":\"Connection test\"}'\n"));
         QVERIFY(QFile::setPermissions(fake, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
         const bool hadAgent = qEnvironmentVariableIsSet("CENTAUR_AGENT");
@@ -1175,6 +1223,30 @@ private slots:
         QVERIFY(!QJsonDocument(details).toJson().contains("SECRET"));
         QVERIFY(!QJsonDocument(details).toJson().contains("DO_NOT_PUBLISH"));
     }
+    void lateReasoningGetsOneBoundedResponseExtension() {
+        QTemporaryDir dir; Workspace workspace(dir.path()); QString error;
+        const auto id=workspace.createProject("Notes","",&error);
+        const auto executable=dir.filePath("agent");
+        AgentOverride override(executable);
+        Agent agent(nullptr,1000);
+        QSignalSpy complete(&agent,&Agent::completed), failure(&agent,&Agent::failureReady);
+        const QByteArray update="printf '%s\\n' '{\"type\":\"message_update\",\"assistantMessageEvent\":{\"type\":\"thinking_delta\"}}'\n";
+        const QJsonObject reply{{"kind","question"},{"message","Notes ready"}};
+        const QJsonObject part{{"type","text"},{"text",QString::fromUtf8(QJsonDocument(reply).toJson(QJsonDocument::Compact))}};
+        const QJsonObject message{{"role","assistant"},{"content",QJsonArray{part}}};
+        const QJsonObject end{{"type","agent_end"},{"messages",QJsonArray{message}}};
+        const auto response=QJsonDocument(end).toJson(QJsonDocument::Compact);
+        QVERIFY(writeSlowAgent(executable,"sleep .65\n"+update+"sleep .55\nprintf '%s\\n' '"+response+"'\nexit 0\n"));
+        agent.ask(workspace.projectPath(id),workspace.load(id),workspace.source(id));
+        QTRY_COMPARE_WITH_TIMEOUT(complete.size(),1,3500);
+        QCOMPARE(complete.first()[0].toJsonObject()["message"].toString(),QString("Notes ready"));
+        QVERIFY(failure.isEmpty());
+        QVERIFY(writeSlowAgent(executable,"sleep .65\n"+update+"sleep .8\n"+update));
+        agent.ask(workspace.projectPath(id),workspace.load(id),workspace.source(id));
+        QTRY_COMPARE_WITH_TIMEOUT(failure.size(),1,3500);
+        QCOMPARE(failure.first()[2].toJsonObject()["deadlineMs"].toInt(),2000);
+        QCOMPARE(complete.size(),1);
+    }
     void agentDiagnosticsDistinguishQuietWaitingFromShutdown() {
         for (bool ended:{false,true}) {
             QTemporaryDir dir;Workspace workspace(dir.path());QString error;
@@ -1182,7 +1254,7 @@ private slots:
             const auto executable=dir.path()+"/agent";
             const auto shell=QStandardPaths::findExecutable("sh").toUtf8();
             const QByteArray event=ended ? QByteArray("printf '%s\\n' '{\"type\":\"agent_end\",\"messages\":[]}'\n") : QByteArray();
-            QVERIFY(Workspace::writeFile(executable,"#!"+shell+"\ncat >/dev/null\n"+event+"sleep 10\n"));
+            QVERIFY(Workspace::writeFile(executable,"#!"+shell + ompVersionCheck+"\ncat >/dev/null\n"+event+"sleep 10\n"));
             QVERIFY(QFile::setPermissions(executable,QFile::ReadOwner|QFile::WriteOwner|QFile::ExeOwner));
             AgentOverride override(executable);Agent agent(nullptr,250);QSignalSpy failures(&agent,&Agent::failureReady);
             agent.ask(workspace.projectPath(id),workspace.load(id),workspace.source(id));
@@ -1445,7 +1517,7 @@ private slots:
             {"qml", "import QtQuick\nRectangle { color: 'blue' }"}}).toJson(QJsonDocument::Compact);
         const auto shell = QStandardPaths::findExecutable("sh").toUtf8();
         QVERIFY(!shell.isEmpty());
-        QVERIFY(Workspace::writeFile(fake, "#!" + shell + "\nsleep 0.2\ncat <<'CENTAUR_REPLY'\n" + reply + "\nCENTAUR_REPLY\n"));
+        QVERIFY(Workspace::writeFile(fake, "#!" + shell + ompVersionCheck + "\nsleep 0.2\ncat <<'CENTAUR_REPLY'\n" + reply + "\nCENTAUR_REPLY\n"));
         QVERIFY(QFile::setPermissions(fake, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
         const auto previousAgent = qgetenv("CENTAUR_AGENT");
         qputenv("CENTAUR_AGENT", fake.toUtf8());

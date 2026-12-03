@@ -6,9 +6,9 @@ import threading
 import time
 import uuid
 from gi.repository import GLib, Gtk, Pango
-from ui import ASSETS,box,button,button_text,label,accessible,picture
+from ui import ASSETS,box,button,label,accessible,picture
 from v2_ui import UpdateIcon
-from updater import (check_update,process_identity,profile_path,read_json,state_path,write_json)
+from updater import check_update,installation_busy,process_identity,read_json,state_path,write_json
 from download_progress import status_message
 from build_display import compact_version
 
@@ -25,16 +25,20 @@ class UpdateControls:
         self.next_check=time.monotonic()+2
         self.completion_until=0
         self.completion_waiting=False
+        self.settings_complete=False
+        self.failed=False
         self.confirmation=None
         self.starting=bool(os.environ.get('CENTAUR_UPDATE_STARTING'))
         self.resume=read_json(owner.update_session/'resume.json') if owner.update_session else {}
         self.restore_page_pending=bool(owner.update_session)
-        self.version=label('Centaur '+compact_version(owner.version()),'small muted'); section.append(self.version)
-        row=box(spacing=16)
-        self.button=button('Update app',self.clicked); self.button.set_halign(Gtk.Align.START)
-        row.append(self.button); self.status=label('','small muted',True); self.status.set_hexpand(True); row.append(self.status)
+        row=box(spacing=7,css='settings-update-row')
+        self.button,self.settings_icon=self.update_button('settings-update-action')
+        row.append(self.button)
+        self.status=label('Check for updates','settings-update-caption',True)
+        self.status.set_hexpand(True); self.status.set_width_chars(1); row.append(self.status)
+        self.version=self.version_badge(); self.version.set_selectable(True); row.append(self.version)
         section.append(row)
-        owner.targets['update-app']=self.button
+        owner.targets.update({'update-app':self.button,'settings-update-row':row,'settings-update-version':self.version})
         self.build_footer()
         self.status.connect('notify::label',lambda *_:self.refresh_footer_status())
         self.set_sensitive(not self.starting)
@@ -42,13 +46,25 @@ class UpdateControls:
             self.work=owner.update_session
             self.origin_page=read_json(self.work/'request.json').get('originPage',self.resume.get('page'))
             self.status.set_text(read_json(self.work/'status.json').get('message','Starting the updated app…'))
+        self.refresh_footer()
+
+    def update_button(self,css):
+        action=Gtk.Button(css_classes=['update-icon',css],valign=Gtk.Align.CENTER)
+        art=UpdateIcon(); action.set_child(art)
+        action.set_cursor_from_name('default')
+        action.connect('clicked',lambda _:self.clicked())
+        return action,art
+
+    def version_badge(self):
+        badge=label(compact_version(self.owner.version()),'version-chip')
+        badge.set_xalign(.5)
+        badge.set_valign(Gtk.Align.CENTER)
+        accessible(badge,'Running version '+self.owner.version())
+        return badge
 
     def build_footer(self):
         owner=self.owner
-        self.footer_button=Gtk.Button(css_classes=['update-icon'],width_request=16,height_request=24,valign=Gtk.Align.CENTER)
-        self.footer_button.set_cursor_from_name('pointer')
-        accessible(self.footer_button,'Update app · '+compact_version(owner.version()))
-        self.icon=UpdateIcon(); self.footer_button.set_child(self.icon)
+        self.footer_button,self.icon=self.update_button('footer-update-action')
         left=box(spacing=8); left.set_hexpand(True); left.append(self.footer_button)
         captions=box(True,0); captions.set_hexpand(True); captions.set_valign(Gtk.Align.CENTER)
         self.footer_labels=Gtk.Stack(hhomogeneous=False,vhomogeneous=True)
@@ -56,7 +72,6 @@ class UpdateControls:
             caption=label(text,'update-caption',True); caption.set_halign(Gtk.Align.START)
             self.footer_labels.add_named(caption,name)
         self.footer_labels.set_visible_child_name('disabled'); captions.append(self.footer_labels)
-        self.footer_button.connect('clicked',lambda b:self.clicked())
         motion=Gtk.EventControllerMotion()
         motion.connect('enter',lambda c,x,y:self.footer_state(hovered=True))
         motion.connect('leave',lambda c:self.footer_state(hovered=False)); self.footer_button.add_controller(motion)
@@ -66,7 +81,7 @@ class UpdateControls:
         self.footer_status=label('','version muted',True); self.footer_status.set_hexpand(True)
         self.footer_status.set_lines(2); self.footer_status.set_ellipsize(Pango.EllipsizeMode.END)
         self.footer_status.set_width_chars(1); captions.append(self.footer_status); left.append(captions)
-        self.footer_version=label(compact_version(owner.version()),'version-chip'); self.footer_version.set_valign(Gtk.Align.CENTER)
+        self.footer_version=self.version_badge()
         owner.update_footer.append(left); owner.update_footer.append(self.footer_version)
         owner.targets.update({'update-footer':owner.update_footer,'update-version':self.footer_button,
                               'update-icon':self.footer_button,'update-art':self.icon,
@@ -106,14 +121,20 @@ class UpdateControls:
         complete=now<self.completion_until
         name='updating' if busy else 'complete' if complete else 'available' if self.manifest else 'disabled'
         self.icon.set_state(name)
+        settings_name='updating' if busy else 'complete' if self.settings_complete else 'available' if self.manifest and not self.checking else 'disabled'
+        self.settings_icon.set_state(settings_name)
+        if settings_name=='disabled': self.button.add_css_class('idle')
+        else: self.button.remove_css_class('idle')
+        self.status.set_css_classes(['settings-update-caption','failure' if self.failed else settings_name])
         self.footer_labels.set_visible_child_name(name)
+        self.footer_labels.set_visible(name!='disabled')
         self.owner.targets['update-caption']=self.footer_labels.get_visible_child()
         self.refresh_footer_status()
         accessible(self.footer_button,{'available':'Update available','updating':'Updating Centaur','complete':'Update complete','disabled':'Check for updates'}[name],
                    'Installed version '+compact_version(self.owner.version()))
         self.footer_button.set_sensitive(name in ('available','disabled') and not self.checking)
-        accessible(self.button,'Update app' if self.manifest else 'Check for updates')
-        button_text(self.button,'Update app' if self.manifest else 'Check for updates')
+        self.button.set_sensitive(not self.checking and not busy)
+        accessible(self.button,'Retry update' if self.failed else 'Update app' if self.manifest else 'Check for updates',self.status.get_text())
 
     def refresh_footer_status(self):
         show=self.checking or self.work or self.process or self.starting or self.footer_feedback
@@ -124,6 +145,7 @@ class UpdateControls:
 
     def check(self,install=False):
         if self.checking or self.process or self.starting or self.work: return
+        self.failed=False; self.settings_complete=False
         focus=self.owner.window.get_focus()
         self.check_focus=focus if focus in (self.button,self.footer_button) else None
         self.checked=True; self.checking=True; self.status.set_text('Checking for updates…'); self.set_sensitive(False)
@@ -141,10 +163,11 @@ class UpdateControls:
     def checked_result(self,manifest,error):
         if self.owner.closing: return False
         self.checking=False; self.manifest=manifest
+        self.failed=bool(error)
         install=self.install_after_check; self.install_after_check=False
         self.footer_notice_until=0
         self.footer_feedback=bool(error)
-        self.status.set_text(error or ('Update available · '+compact_version(manifest['version'].removeprefix('Centaur GTK4 ')) if manifest else 'You’re up to date.'))
+        self.status.set_text(error or ('Centaur '+compact_version(manifest['version'].removeprefix('Centaur GTK4 '))+' is available' if manifest else 'No updates available'))
         accessible(self.button,'Update available' if manifest else 'Check for updates')
         self.set_sensitive(True)
         # Disabling GtkButton clears keyboard focus. Restore the initiating
@@ -192,8 +215,12 @@ class UpdateControls:
         owner=self.owner
         self.completion_until=0
         self.completion_waiting=False
+        self.settings_complete=False; self.failed=False
         self.origin_page=owner.page
         try:
+            if installation_busy():
+                self.status.set_text('Another installation or update is in progress. Try again when it finishes.')
+                self.refresh_footer(); return
             base=state_path(); base.mkdir(parents=True,exist_ok=True,mode=0o700)
             self.work=base/('run-'+uuid.uuid4().hex); self.work.mkdir(mode=0o700)
             package=os.environ['CENTAUR_GTK_PACKAGE']
@@ -202,7 +229,7 @@ class UpdateControls:
                        'originPage':self.origin_page,
                        'parentPid':os.getpid(),'parentIdentity':process_identity(os.getpid()),
                        'reportDir':str(owner.reports) if owner.reports else None,
-                       'omp':os.environ.get('CENTAUR_AGENT') or owner.data.get('agentExecutable','')})
+                       'omp':os.environ.get('CENTAUR_AGENT','')})
             write_json(self.work/'status.json',{'phase':'starting','message':'Preparing the update…'})
             with (self.work/'helper.log').open('a') as log:
                 self.process=subprocess.Popen([package+'/bin/centaur-gtk4-update','--transaction',str(self.work)],
@@ -210,11 +237,10 @@ class UpdateControls:
                                               start_new_session=True,close_fds=True)
             self.status.set_text('Preparing the update…'); self.set_sensitive(False); self.refresh_footer()
         except Exception as error:
-            self.process=None; self.work=None; self.status.set_text('Could not start the updater. '+str(error)); self.set_sensitive(True); self.refresh_footer()
+            self.failed=True; self.process=None; self.work=None; self.status.set_text('Could not start the updater. '+str(error)); self.set_sensitive(True); self.refresh_footer()
 
     def blocked(self):
         owner=self.owner
-        buffer=owner.editor.get_buffer()
         return bool(owner.data.get('updateBlocked') or owner.data.get('busy') or owner.data.get('joining') or
                     owner.data.get('inviting') or owner.pending_message or owner.points or owner.active_form or
                     getattr(getattr(owner,'comment',None),'phase','idle')!='idle' or
@@ -240,7 +266,15 @@ class UpdateControls:
         self._tick()
         self.refresh_footer()
 
-    def record_completion(self):
+    def record_completion(self,receipt):
+        if receipt.get('version','').removeprefix('Centaur GTK4 ')!=self.owner.version():
+            self.manifest=None; self.failed=True; self.footer_feedback=True
+            self.status.set_text('Could not confirm the running update. Check for updates again.')
+            return
+        self.settings_complete=True
+        self.failed=False
+        self.next_check=time.monotonic()+900
+        self.status.set_text('Updated to '+compact_version(self.owner.version()))
         self.manifest=None
         self.footer_feedback=False
         self.completion_waiting=getattr(self,'origin_page',None)!='workspace'
@@ -272,9 +306,11 @@ class UpdateControls:
             owner.quit()
         elif self.process and self.process.poll() is not None:
             if phase not in ('failed','recovered','complete'): self.status.set_text('The update stopped. Your installed version is preserved.')
-            if phase=='complete': self.record_completion()
+            if phase=='complete': self.record_completion(value)
+            else: self.failed=True; self.footer_feedback=True
             self.process=None; self.set_sensitive(True); self.work=None
         elif not self.process and phase in ('complete','recovered','failed','recovery-required'):
-            if phase=='complete': self.record_completion()
+            if phase=='complete': self.record_completion(value)
+            else: self.failed=True; self.footer_feedback=True
             self.work=None; self.set_sensitive(True); self.reset_footer_action()
 

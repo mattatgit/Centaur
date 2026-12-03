@@ -70,6 +70,7 @@ export GDK_BACKEND=wayland CENTAUR_GTK4_TEST_BACKEND=wayland CENTAUR_GTK4_TEST_U
 if [[ ${CENTAUR_GTK4_UPDATER:-0} == 1 ]]; then
     "$package/bin/centaur-gtk4-updater-check" "$CENTAUR_UPDATER_PREVIOUS" "$CENTAUR_UPDATER_MANIFEST" "$reports/updater"
 elif [[ ${CENTAUR_GTK4_PRODUCT:-0} == 1 ]]; then
+    "$package/bin/centaur-gtk4-integration-check" --agent-setup "$reports/agent-setup"
     "$package/bin/centaur-gtk4-check" "$reports/embedding"
     if [[ ${CENTAUR_CHECK_SIGNED_TRANSFER:-0} == 1 ]]; then
         "$package/bin/centaur-gtk4-updater-check" --signed-transfer "$reports/signed-transfer" "$CENTAUR_TRANSFER_MANIFEST"

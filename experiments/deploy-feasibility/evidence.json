@@ -1,0 +1,125 @@
+{
+  "date": "2026-12-01",
+  "baseline": "96859e95ce7dfc84f896af40909d0c943eb8afa4",
+  "packages": "local disposable prototypes",
+  "systems": {
+    "aarch64": {
+      "system": "aarch64",
+      "runtime": "/nix/store/99p8j5fv9ns8a21rqmscn7mc5aphmngc-centaur-standalone-gtk4-1",
+      "checks": [
+        "offer received without installation",
+        "verified signed release, packaged icon and idempotent install",
+        "GNOME desktop ID launched native 600 by 842 Inkpad",
+        "running app protected from update and uninstall",
+        "typed and saved a Markdown document using Inkpad",
+        "damaged content, mismatched signature and incompatible target rejected",
+        "private validation filesystem, network, environment, active cancellation and abandoned-stage cleanup",
+        "cancelled preparation cleared staging and retained the active release",
+        "failed validation and injected activation failure retained a launchable release 1",
+        "interrupted activation reopened the last verified Inkpad before any broker recovery",
+        "release 2 launched at 620 by 842 and edited release 1 document with preferences and state retained",
+        "uninstall removed desktop entry and payloads; reinstall restored application with data"
+      ],
+      "releases": {
+        "1": {
+          "revision": "070e20ba49d03814c35caa260a0514aef6f601da",
+          "digest": "785c01c0e851d944049b277b921a676d4e7bc4920212f87fec360a47be63e615",
+          "sourceSHA256": "44ee77597c39eb2634478d7d5c4dddfc32fb76e91c562b097b2d74ec00e3f96d"
+        },
+        "2": {
+          "revision": "2859871b47249752026ddecf6d009a58155e78f6",
+          "digest": "8f2c22858e713b71aa56e3696ad1812d07039847c9a247d69ab6b8b95c785983",
+          "sourceSHA256": "5148b81bca44d9683f05d05a2622f87b232d39fe86c45d2841f42a0532560f48"
+        }
+      },
+      "dataPreserved": true,
+      "nativeLauncher": "gtk4-launch",
+      "runtimeHash": "sha256-Ik51czz+4CqLGfaX9lvGYY19ZdZ96JJAV7q+CWqOPp8=",
+      "runtimeClosurePaths": 272,
+      "runtimeClosureNarBytes": 991139648,
+      "additionalPathsRelativeToCentaur": 5,
+      "additionalNarBytesRelativeToCentaur": 12188592,
+      "releaseBytes": 710553,
+      "signatureBytes": 318,
+      "noCentaurOrOMPInClosure": true,
+      "disposableSourceWorktreeClean": true,
+      "currentSourceRevision": "2859871b47249752026ddecf6d009a58155e78f6",
+      "gnome": {
+        "desktopId": "org.centaur.Appaa658053189a4edabb19e71b29802942.desktop",
+        "name": "Inkpad",
+        "title": "Untitled \u2014 Inkpad",
+        "width": 620,
+        "height": 842,
+        "wayland": true,
+        "trackedApp": "org.centaur.Appaa658053189a4edabb19e71b29802942.desktop",
+        "windowClass": "org.centaur.Appaa658053189a4edabb19e71b29802942",
+        "iconResolved": true
+      },
+      "screenshotSHA256": "60dc02c64fb0f370fda7efd40681640f82acf08ed8fcbed90f63b51009a25961",
+      "validationScopesStillRunning": 0
+    },
+    "x86_64": {
+      "system": "x86_64",
+      "runtime": "/nix/store/pjmm5mv2fb5v1g26r7kz20jlvrn4bxiv-centaur-standalone-gtk4-1",
+      "checks": [
+        "offer received without installation",
+        "verified signed release, packaged icon and idempotent install",
+        "GNOME desktop ID launched native 600 by 842 Inkpad",
+        "running app protected from update and uninstall",
+        "typed and saved a Markdown document using Inkpad",
+        "damaged content, mismatched signature and incompatible target rejected",
+        "private validation filesystem, network, environment, active cancellation and abandoned-stage cleanup",
+        "cancelled preparation cleared staging and retained the active release",
+        "failed validation and injected activation failure retained a launchable release 1",
+        "interrupted activation reopened the last verified Inkpad before any broker recovery",
+        "release 2 launched at 620 by 842 and edited release 1 document with preferences and state retained",
+        "uninstall removed desktop entry and payloads; reinstall restored application with data"
+      ],
+      "releases": {
+        "1": {
+          "revision": "070e20ba49d03814c35caa260a0514aef6f601da",
+          "digest": "785c01c0e851d944049b277b921a676d4e7bc4920212f87fec360a47be63e615",
+          "sourceSHA256": "44ee77597c39eb2634478d7d5c4dddfc32fb76e91c562b097b2d74ec00e3f96d"
+        },
+        "2": {
+          "revision": "2859871b47249752026ddecf6d009a58155e78f6",
+          "digest": "8f2c22858e713b71aa56e3696ad1812d07039847c9a247d69ab6b8b95c785983",
+          "sourceSHA256": "5148b81bca44d9683f05d05a2622f87b232d39fe86c45d2841f42a0532560f48"
+        }
+      },
+      "dataPreserved": true,
+      "nativeLauncher": "gtk4-launch",
+      "runtimeHash": "sha256-SP4qmPHitW3AhgAi4FZnVfVXbW9K2cfN7Ap/VofViwk=",
+      "runtimeClosurePaths": 270,
+      "runtimeClosureNarBytes": 933405096,
+      "additionalPathsRelativeToCentaur": 6,
+      "additionalNarBytesRelativeToCentaur": 11706784,
+      "releaseBytes": 710553,
+      "signatureBytes": 318,
+      "noCentaurOrOMPInClosure": true,
+      "gnome": {
+        "desktopId": "org.centaur.Appaa658053189a4edabb19e71b29802942.desktop",
+        "name": "Inkpad",
+        "title": "Untitled \u2014 Inkpad",
+        "width": 620,
+        "height": 842,
+        "wayland": true,
+        "trackedApp": "org.centaur.Appaa658053189a4edabb19e71b29802942.desktop",
+        "windowClass": "org.centaur.Appaa658053189a4edabb19e71b29802942",
+        "iconResolved": true
+      },
+      "peerTransfer": {
+        "transport": "released Centaur Iroh + TLS 1.3",
+        "carrier": "private datagram link over two SSH connections",
+        "relayDiscovery": false,
+        "bytes": 710553,
+        "sha256": "8f2c22858e713b71aa56e3696ad1812d07039847c9a247d69ab6b8b95c785983",
+        "signatureVerified": true,
+        "separateRecipientApproval": true,
+        "recipientInstalled": true
+      },
+      "screenshotSHA256": "60dc02c64fb0f370fda7efd40681640f82acf08ed8fcbed90f63b51009a25961",
+      "validationScopesStillRunning": 0
+    }
+  }
+}

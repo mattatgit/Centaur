@@ -3,6 +3,8 @@ import os,sys,json,time,subprocess,collections,re,hashlib
 from pathlib import Path
 
 def main():
+    if sys.argv[1:] == ['--version']:
+        os.execv(os.environ['CENTAUR_REAL_OMP'],[os.environ['CENTAUR_REAL_OMP'],'--version'])
     out=Path(os.environ['CENTAUR_OBSERVATIONS']);out.mkdir(mode=0o700,parents=True,exist_ok=True)
     index=len(list(out.glob('run-*.json')))+1;dest=out/f'run-{index}.json';start=time.monotonic()
     counts=collections.Counter();deltas=collections.Counter();timeline=[];text='';bytes_out=0;stderr_bytes=0;last_write=0;prompt={};parsed={};last_stage=''

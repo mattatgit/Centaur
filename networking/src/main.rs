@@ -272,6 +272,18 @@ async fn client(
     result
 }
 
+fn bind_control_socket(folder: &Path, path: &Path) -> std::io::Result<UnixListener> {
+    // The directory exists even when its pathname is longer than sockaddr_un.
+    // Both spellings address the same private socket and use the same state lock.
+    #[cfg(target_os = "linux")]
+    if std::os::unix::net::SocketAddr::from_pathname(path).is_err() {
+        use std::os::fd::AsRawFd;
+        let directory = fs::File::open(folder)?;
+        return UnixListener::bind(format!("/proc/self/fd/{}/iroh.sock", directory.as_raw_fd()));
+    }
+    UnixListener::bind(path)
+}
+
 struct SocketFile(PathBuf);
 impl Drop for SocketFile {
     fn drop(&mut self) {
@@ -305,8 +317,8 @@ async fn main() -> Result<()> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
         Err(e) => return Err(e.into()),
     }
-    let listener =
-        UnixListener::bind(&path).context("Could not create the private networking socket")?;
+    let listener = bind_control_socket(&folder, &path)
+        .context("Could not create the private networking socket")?;
     let _socket_file = SocketFile(path.clone());
     fs::set_permissions(&path, fs::Permissions::from_mode(0o600))?;
     let endpoint = endpoint(identity(&folder)?).await?;

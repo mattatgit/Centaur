@@ -2,7 +2,7 @@ name: GTK4 Centaur integration
 
 on:
   push:
-    branches: [main, 'codex/composer-collaboration', 'codex/agent-recovery', 'codex/agent-responsiveness', 'codex/collaboration-ui-polish']
+    branches: [main, 'codex/composer-collaboration', 'codex/agent-recovery', 'codex/agent-responsiveness', 'codex/collaboration-ui-polish', 'codex/deploy-and-apps', 'codex/agent-setup-settings']
     paths:
       - 'src/**'
       - 'integrations/figma/**'
@@ -15,6 +15,7 @@ on:
       - 'packaging/gtk4-centaur.desktop'
       - 'tests/**'
       - 'packaging/gtk4-*.nix'
+      - 'packaging/standalone-runtime.nix'
       - 'packaging/import-*.nix'
       - 'scripts/import-isolation/**'
       - 'packaging/patches/casilda-*.patch'

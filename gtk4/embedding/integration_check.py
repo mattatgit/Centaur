@@ -8,7 +8,7 @@ import sys
 import threading
 import time
 from PIL import Image
-from check import until, read, target
+from check import until, read, target, settings_target
 from test_driver import Driver
 from ink_check import check_ink, assert_capture,place_agent_pointer
 from window_controls_check import check_window_controls
@@ -44,6 +44,15 @@ class Checks(list):
 
 
 def main():
+    if len(sys.argv)==3 and sys.argv[1]=='--agent-setup':
+        import unittest
+        from test_gtk4_agent_setup_ui import SetupInterfaceTests
+        os.environ['CENTAUR_SETUP_CAPTURES']=str(Path(sys.argv[2]).resolve())
+        result=unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromTestCase(SetupInterfaceTests))
+        return int(not result.wasSuccessful() or bool(result.skipped))
+    if len(sys.argv) in (2,3) and sys.argv[1] == '--deploy-ui':
+        from deploy_check import check_interface
+        return check_interface(Path(sys.argv[2]).resolve() if len(sys.argv)==3 else None)
     if len(sys.argv)==3 and sys.argv[1]=="--composer-peer":
         from composer_peer_check import run
         return run(sys.argv[2])
@@ -108,7 +117,8 @@ if cfg.get('fixtureProgressGate'):
  sys.exit(3)
 """
     fixture=fixture.replace("p=pathlib.Path(reply); answer=p.read_text()\n","p=pathlib.Path(reply); answer=p.read_text()\n"+gated)
-    agent.write_text('#!'+sys.executable+'\n'+fixture.replace('REQUEST_RECORD',repr(str(request_record))).replace('REPLY_FILE',repr(str(reply_file))))
+    from omp_test_fixture import VERSION_QUERY,sample_app
+    agent.write_text('#!'+sys.executable+'\n'+VERSION_QUERY+fixture.replace('REQUEST_RECORD',repr(str(request_record))).replace('REPLY_FILE',repr(str(reply_file))))
     agent.chmod(0o700)
     # The disposable compositor has no desktop portal. Exercise GTK's native
     # chooser fallback here; the owner's GNOME portal remains acceptance work.
@@ -118,11 +128,12 @@ if cfg.get('fixtureProgressGate'):
         if root not in roots: roots.append(root)
         (report/'shell.json').unlink(missing_ok=True)
         launch_env=env.copy()
+        if name=='guest': launch_env['CENTAUR_AGENT']=str(folder/'guest-without-omp')
         if name=='multiplayer-guest': launch_env.pop('CENTAUR_AUTHOR',None)
         process=subprocess.Popen([str(executable),'--data-dir',str(root),'--report-dir',str(report)],env=launch_env)
         processes.append(process)
         state=lambda:read(report/'shell.json')
-        until(lambda:state().get('targets',{}).get('project-menu'), 'GTK shell did not map')
+        until(lambda:state().get('targets',{}).get('create-main'), 'GTK shell did not map')
         window=driver.find_window('org.centaur.Gtk4',state()['pid'])
         driver.screenshot(window,folder/(name+'-initial.png'))
         driver.track_native(window,state); driver.resize(window,1200,860)
@@ -133,13 +144,27 @@ if cfg.get('fixtureProgressGate'):
         if name in ('create','import','join'):
             until(lambda:state().get('page')=='projects' and not state().get('motion',{}).get('workspaceRunning'),
                   'Projects navigation did not settle before opening its menu')
-            if name not in state().get('targets',{}): click(state,window,'project-menu')
-        x,y,w,h=target(state,name)
+            targets=state().get('targets',{})
+            if name not in targets: click(state,window,'project-menu')
+        if name.startswith(('settings-','provider-')) and state()['page']=='settings':
+            x,y,w,h=settings_target(driver,state,window,name)
+        else:
+            x,y,w,h=target(state,name)
         driver.click(window,round(x+w/2),round(y+h/2))
         time.sleep(.15)
     def message(state,window,text):
         click(state,window,'editor'); driver.type(text); driver.key('Return')
         until(lambda:any(m.get('text')==text for m in state()['project'].get('messages',[])), 'Chat submission failed')
+    def greeting_row(text):
+        snapshot=hs()
+        messages=snapshot['project'].get('messages',[])
+        if not messages or messages[-1].get('text')!=text: return None
+        row=snapshot.get('chatMessageAppearance',{}).get(messages[-1]['id'],{})
+        if not row.get('inConversation'): return None
+        parts=('avatar','name','time','body')
+        targets=snapshot['targets']
+        if all('chat-'+part in targets for part in parts):
+            return {part:{'bounds':targets['chat-'+part]} for part in parts}
     def proposal(bundle,conflict=None):
         reply_file.write_text(json.dumps({'kind':'proposal','message':'Update the native app','conflict':conflict,'gtk':bundle}))
     try:
@@ -240,7 +265,13 @@ if cfg.get('fixtureProgressGate'):
         driver.screenshot(hw,folder/'ui-new-project.png',focus=False)
         driver.key('ISO_Left_Tab','Tab')  # Wrap through the modal, not the page behind it.
         click(hs,hw,'create-name'); driver.type('Family test'); driver.key('Return')
-        until(lambda:(hs().get('child') or {}).get('ready'),'GTK project did not launch')
+        card=target(hs,'empty-canvas'); canvas=target(hs,'canvas-panel')
+        assert card[2:]==[304,256] and all(abs(card[n]+card[n+2]/2-canvas[n]-canvas[n+2]/2)<=1 for n in (0,1))
+        assert not hs()['project']['messages'] and not hs().get('childPid')
+        driver.screenshot(hw,folder/'ui-new-project-empty-canvas.png')
+        proposal(sample_app())
+        message(hs,hw,'@centaur Create our family board.')
+        until(lambda:(hs().get('child') or {}).get('ready') and 'empty-canvas' not in hs()['targets'],'First generated app did not replace the empty canvas')
         project=hs()['project']; project_id=project['id']
         source=roots[0]/'projects'/project_id/'App.gtk.json'
         original=json.loads(source.read_text()); changed=json.loads(source.read_text())
@@ -276,6 +307,7 @@ if cfg.get('fixtureProgressGate'):
         resize_host(1200,860); driver.ipc(f'[con_id={hw}] move position 40 px 60 px')
         original_pid=hs()['childPid']
         message(hs,hw,'Hello from Matt')
+        host_greeting=until(lambda:greeting_row('Hello from Matt'),'Host greeting did not allocate')
         until(lambda:hs()['layout']['bodyFont']=='Inter 14px','Chat body did not use the redline Inter style')
         assert target(hs,'chat-avatar')[2:]==[32,32]
         assert hs()['layout']['statusFont']=='Inter Tight 12px'
@@ -305,6 +337,7 @@ if cfg.get('fixtureProgressGate'):
         driver.type(code); driver.key('Return')
         until(lambda:(gs().get('child') or {}).get('ready'),'Guest did not join and embed the GTK app')
         assert gs()['status']=='Guest connected'
+        assert 'invite' in hs()['targets'] and 'invite' not in gs()['targets']
         until(lambda:hs()['collaborationUI']['peer']=='Guest online' and gs()['collaborationUI']['peer']=='Host online',
               'The authenticated peer did not appear online on both machines')
         assert hs()['collaborationUI']['role']=='Host' and gs()['collaborationUI']['role']=='Guest'
@@ -319,7 +352,8 @@ if cfg.get('fixtureProgressGate'):
         until(lambda:gs()['page']=='workspace' and not gs()['motion']['workspaceRunning'],'Guest did not return to the composer')
         message(gs,gw,'Hello from Guest')
         until(lambda:any(m.get('text')=='Hello from Guest' and m.get('author')=='Guest' for m in hs()['project']['messages']),'Host did not receive attributed guest chat')
-        rows=until(lambda:hs().get('chatRows') if len(hs().get('chatRows',[]))==2 else None,'Chat rows did not allocate')
+        guest_greeting=until(lambda:greeting_row('Hello from Guest'),'Guest greeting did not allocate')
+        rows=[host_greeting,guest_greeting]
         assert rows[0]['avatar']['bounds'][2:]==[32,32]
         assert rows[0]['name']['bounds'][0]-rows[0]['avatar']['bounds'][0]==40
         assert rows[1]['avatar']['bounds'][1]-rows[0]['avatar']['bounds'][1]>=64+16,'V2 chat cards lost their gap'
@@ -508,6 +542,7 @@ if cfg.get('fixtureProgressGate'):
         summary['checks'].append('responsive-project-grid-original-menu-rename-and-cancelled-delete')
         driver.screenshot(hw,folder/'gtk4-host.png'); driver.screenshot(gw,folder/'gtk4-guest.png')
         child_pids=[hs()['childPid'],gs()['childPid']]
+        proposal(original)
         summary['checks']+=check_sharing(driver,folder,launch,click,message,Bridge,env,hs,hw,gs,gw,project_id)
         summary['checks']+=check_multiplayer(driver,folder,launch,click,message,Bridge,env,hs,hw,reply_file,original,request_record)
         summary['checks']+=check_imports(driver,folder,hs,hw,click,message,roots[0],original,reply_file,request_record)

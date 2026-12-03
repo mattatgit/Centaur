@@ -1,3 +1,4 @@
+#include "ompfixture.h"
 #include <QUuid>
 #include "controller.h"
 #include "attachments.h"
@@ -21,7 +22,7 @@ static QJsonObject objectFile(const QString &path) {
     return QJsonDocument::fromJson(file.readAll()).object();
 }
 static bool fakeAgent(const QString &path, const QJsonObject &reply) {
-    const auto script = "#!" + QStandardPaths::findExecutable("sh").toUtf8() + "\ncat >/dev/null\nsleep 0.2\ncat <<'CENTAUR_REPLY'\n"
+    const auto script = "#!" + QStandardPaths::findExecutable("sh").toUtf8() + ompVersionCheck + "\ncat >/dev/null\nsleep 0.2\ncat <<'CENTAUR_REPLY'\n"
         + QJsonDocument(reply).toJson(QJsonDocument::Compact) + "\nCENTAUR_REPLY\n";
     return Workspace::writeFile(path, script) && QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
 }
@@ -35,10 +36,12 @@ struct Probe {
     QSslSocket socket;
     QByteArray buffer;
     QList<QJsonObject> messages;
-    Probe(const QJsonObject &connection) {
+    Probe(const QJsonObject &connection, const QString &system = {}) {
         socket.setPeerVerifyMode(QSslSocket::VerifyNone);
-        QObject::connect(&socket, &QSslSocket::encrypted, &socket, [this, connection] {
-            send({{"type", "hello"}, {"version", 1}, {"project", connection["project"]}, {"memberToken", connection["memberToken"]}});
+        QObject::connect(&socket, &QSslSocket::encrypted, &socket, [this, connection, system] {
+            QJsonObject hello{{"type", "hello"}, {"version", 1}, {"project", connection["project"]}, {"memberToken", connection["memberToken"]}};
+            if (!system.isEmpty()) hello["system"] = system;
+            send(hello);
         });
         QObject::connect(&socket, &QSslSocket::readyRead, &socket, [this] {
             buffer += socket.readAll();
@@ -53,6 +56,71 @@ struct Probe {
 class NetworkTests : public QObject {
     Q_OBJECT
 private slots:
+    void deploySystemsTravelInTheAuthenticatedRoster() {
+        QTemporaryDir hostRoot, guestRoot;
+        Controller host(hostRoot.path());
+        host.start(); host.setAuthor("Host"); host.createProject("Deployment targets", "");
+        host.invitePeople("127.0.0.1");
+        auto connection = SharedProject::parseInvitation(host.invitationCode(), nullptr);
+        connection["name"] = "Guest";
+        QString localSystem;
+#if defined(Q_OS_LINUX) && defined(Q_PROCESSOR_ARM_64)
+        localSystem = "aarch64-linux";
+#elif defined(Q_OS_LINUX) && defined(Q_PROCESSOR_X86_64)
+        localSystem = "x86_64-linux";
+#endif
+        {
+            SharedProject guest(guestRoot.path(), connection);
+            QVERIFY(guest.save()); guest.start();
+            QTRY_COMPARE(guest.state()["sharing"].toObject()["participants"].toArray().size(), 2);
+            const auto people = guest.state()["sharing"].toObject()["participants"].toArray();
+            QCOMPARE(people.first().toObject()["id"].toString(), QString("host"));
+            for (const auto &person : people) QCOMPARE(person.toObject()["system"].toString(), localSystem);
+            connection = objectFile(guest.path() + "/connection.json");
+        }
+        // One existing membership reconnects with a legacy spelling, an unknown
+        // platform, a supported system and finally a client with no system field.
+        const QList<QPair<QString,QString>> advertisements{
+            {"arm64-linux","aarch64-linux"}, {"x86_64-darwin",""}, {"x86_64-linux","x86_64-linux"}, {"",""}};
+        for (const auto &systems : advertisements) {
+            Probe peer(connection, systems.first);
+            QTRY_VERIFY(peer.has("project"));
+            for (const auto &packet : std::as_const(peer.messages)) {
+                if (packet["type"] != "project") continue;
+                const auto people = packet["state"].toObject()["sharing"].toObject()["participants"].toArray();
+                QCOMPARE(people.size(), 2);
+                QCOMPARE(people.last().toObject()["system"].toString(), systems.second);
+            }
+        }
+    }
+    void agentRuntimeDetailsStayOnTheLocalDevice() {
+        QTemporaryDir hostRoot, guestRoot;
+        const auto path = hostRoot.filePath("private-runtime-location");
+        QVERIFY(fakeAgent(path, {{"kind","question"},{"message","test"}}));
+        AgentEnv explicitRuntime(path);
+        Controller host(hostRoot.path());
+        host.start(); host.createProject("Shared", ""); host.invitePeople("127.0.0.1");
+        QCOMPARE(host.localAgentRuntime()["executable"].toString(), path);
+        auto connection = SharedProject::parseInvitation(host.invitationCode(), nullptr);
+        connection["name"] = "Guest";
+        {
+            SharedProject guest(guestRoot.path(), connection);
+            QVERIFY(guest.save()); guest.start();
+            QTRY_VERIFY(guest.connected());
+            connection = objectFile(guest.path() + "/connection.json");
+        }
+        Probe peer(connection);
+        QTRY_VERIFY(peer.has("project"));
+        for (const auto &packet : std::as_const(peer.messages)) {
+            if (packet["type"] != "project") continue;
+            QVERIFY(packet["agentAvailable"].toBool());
+            const auto wire = QJsonDocument(packet).toJson();
+            QVERIFY(!wire.contains("localAgentRuntime"));
+            QVERIFY(!wire.contains("agentExecutable"));
+            QVERIFY(!wire.contains(path.toUtf8()));
+        }
+    }
+
     void mixedAttachmentsTravelBothWays() {
         QTemporaryDir hostRoot, guestRoot;
         Controller host(hostRoot.path());
@@ -105,7 +173,7 @@ private slots:
         auto restoreClient=qScopeGuard([oldClient] { if (oldClient.isNull()) qunsetenv("CENTAUR_GTK_CLIENT"); else qputenv("CENTAUR_GTK_CLIENT",oldClient); });
         QTemporaryDir hostRoot,guestRoot;
         Workspace workspace(hostRoot.path()); QString error;
-        const auto id=workspace.createProject("Imported iOS source","Imported project",&error,"gtk4-v1",true);
+        const auto id=workspace.createProject("Imported iOS source","Imported project",&error,"gtk4-v1",Workspace::InitialSource::Import);
         QVERIFY2(!id.isEmpty(),qPrintable(error)); auto state=workspace.load(id);
         state["import"]=QJsonObject{{"status","awaitingAnswer"},{"previewReady",false},{"framework","iOS / Swift"}};
         state["importLocal"]=QJsonObject{{"source",QJsonObject{{"location","/private/host-source"}}},
@@ -133,6 +201,34 @@ private slots:
         QTRY_VERIFY(guest.projectId()!=id); QVERIFY(!guest.remoteProject());
         QCOMPARE(host.projects().size(),1); QCOMPARE(guest.projects().size(),2);
         QVERIFY(!QJsonDocument(QJsonObject::fromVariantMap(host.project())).toJson().contains(guestRoot.path().toUtf8()));
+    }
+    void emptyGtkProjectSharesConversationAndCanBeRetainedBeforeFirstBuild() {
+        const auto oldClient=qgetenv("CENTAUR_GTK_CLIENT");
+        qputenv("CENTAUR_GTK_CLIENT","1");
+        const auto restoreClient=qScopeGuard([oldClient] { if (oldClient.isNull()) qunsetenv("CENTAUR_GTK_CLIENT"); else qputenv("CENTAUR_GTK_CLIENT",oldClient); });
+        QTemporaryDir hostRoot,guestRoot;
+        Controller host(hostRoot.path()); host.start(); host.setAuthor("Host");
+        host.createGtkProject("Blank project","");
+        const auto id=host.projectId(); QVERIFY(!id.isEmpty());
+        host.invitePeople("127.0.0.1"); QVERIFY(!host.invitationCode().isEmpty());
+        Controller guest(guestRoot.path()); guest.start(); guest.joinProject(host.invitationCode(),"Guest");
+        QTRY_COMPARE(guest.projectId(),id);
+        QVERIFY(guest.project()["creationPending"].toBool());
+        QVERIFY(guest.project()["messages"].toList().isEmpty());
+        QVERIFY(guest.sendMessage("Keep these planning notes."));
+        QTRY_COMPARE(host.project()["messages"].toList().size(),1);
+        QTRY_COMPARE(guest.project()["messages"].toList().size(),1);
+        host.stopSharing();
+        QTRY_COMPARE(guest.endedShares().size(),1);
+        QVERIFY(guest.endedShares().first().toObject()["canKeep"].toBool());
+        guest.resolveEndedShare(id,true);
+        QTRY_VERIFY(!guest.projectId().isEmpty() && guest.projectId()!=id);
+        Workspace workspace(guestRoot.path()); const auto copy=guest.projectId();
+        const auto state=workspace.load(copy);
+        QVERIFY(state["creationPending"].toBool());
+        QCOMPARE(state["messages"].toArray().first().toObject()["text"].toString(),QString("Keep these planning notes."));
+        QVERIFY(!QFileInfo::exists(workspace.projectPath(copy)+"/App.gtk.json"));
+        QVERIFY(workspace.history(copy).isEmpty());
     }
     void sameChosenNamesRemainDistinctAndEditable() {
         QTemporaryDir hostRoot, guestRoot;
@@ -215,7 +311,7 @@ private slots:
         const QJsonObject patch{{"kind","patch"},{"message","Resize the editor"},{"conflict",QJsonValue::Null},
             {"baseSha256",QString::fromLatin1(QCryptographicHash::hash(workspace.source(id).toUtf8(),QCryptographicHash::Sha256).toHex())},
             {"windowSize",QJsonObject{{"width",600},{"height",842}}},{"edits",QJsonArray{}}};
-        QVERIFY(Workspace::writeFile(agent,"#!"+shell+"\nif [ ! -f .centaur/tried ]; then touch .centaur/tried; echo invalid; exit; fi\nsleep 1\ncat <<'REPLY'\n"
+        QVERIFY(Workspace::writeFile(agent,"#!"+shell + ompVersionCheck+"\nif [ ! -f .centaur/tried ]; then touch .centaur/tried; echo invalid; exit; fi\nsleep 1\ncat <<'REPLY'\n"
                                      +QJsonDocument(patch).toJson(QJsonDocument::Compact)+"\nREPLY\n"));
         QVERIFY(Workspace::writeFile(checker,"#!"+shell+"\nexit 0\n"));
         for (const auto &path:{agent,checker}) QVERIFY(QFile::setPermissions(path,QFile::ReadOwner|QFile::WriteOwner|QFile::ExeOwner));

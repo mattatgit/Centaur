@@ -26,15 +26,15 @@ Then [open Centaur GTK4](NIXOS_INSTALL.md#3-set-up-the-host-and-open-centaur).
 ## Connect a provider and choose a model
 
 1. On the host computer, open **Settings → LLM and Model** in Centaur.
-2. Click **Connect** next to your provider and follow the sign-in prompts. If your provider is already connected through OMP, use **Refresh** to load the connection.
+2. Click **Connect** next to your provider and follow the sign-in prompts. Settings loads your connection automatically. If you sign in separately through OMP, close and reopen Settings.
 3. Choose a model from that provider's menu. Centaur saves the selection in its settings and uses it for subsequent agent requests.
 
 Routine configuration happens in Centaur and, when prompted, on your provider's sign-in page. OMP manages provider credentials.
 
-To try the connection, open a project on the host and send a short question such as `@centaur What does this app do?`. Use the agent's configured name if you've renamed it.
+To try the connection, open a project on the host and send a short question such as `@centaur What does this app do?`.
 
 ## Troubleshooting
 
 - **OMP is unavailable.** Run `omp --version` as the same user who launches Centaur. If the command is missing, open a new terminal and check that OMP was installed in a folder on your command path (`PATH`). If Centaur was already running when you installed OMP, reopen it.
-- **Sign-in fails or no models appear.** Retry **Connect**, complete the provider's prompts and click **Refresh**. If Centaur says the connection is configured outside its sign-in flow, check the credentials in OMP's configured source, then refresh in Centaur.
+- **Sign-in fails or no models appear.** Try **Connect** again and complete the provider's prompts. If Centaur cannot read your connections, click **Retry**. After changing a connection in OMP, reopen Settings in Centaur.
 - **An agent request fails.** On the host, check the provider connection and selected model, then retry with a short question. If it still fails, record the error shown in chat, the provider/model and the output of `omp --version`. For a guest request, also check that the host is online.

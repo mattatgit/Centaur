@@ -15,7 +15,7 @@ def check_sharing(driver, folder, launch, click, message, bridge, env, host, hw,
     control=bridge(host_root,env)
     try:
         until(lambda:control.data.get('snapshotReady'),'Host fixture bridge did not connect')
-        control.send('create',name='Weekend Planner',description='A shared native app')
+        control.send('create',name='Weekend Planner',description='Make a shared native app',generate=True)
         project=until(lambda:control.data.get('project') if control.data.get('project',{}).get('name')=='Weekend Planner' else None,
                       'Could not create sharing fixture')
         pid=project['id']
@@ -56,7 +56,7 @@ def check_sharing(driver, folder, launch, click, message, bridge, env, host, hw,
             move_over(driver,window,target(state,'open-'+pid))
             target(state,'collaborators-'+pid)
             driver.screenshot(window,evidence/filename)
-            move_over(driver,window,target(state,'project-menu'))
+            move_over(driver,window,target(state,'create-main'))
             until(lambda:'collaborators-'+pid not in state()['targets'],'Avatars remained visible without hover')
 
         first_code=invite()
