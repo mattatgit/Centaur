@@ -213,7 +213,7 @@ class UpdateControls:
         if receipt.get('version','').removeprefix('Centaur GTK4 ')!=self.owner.version():
             self.show_failure('Could not confirm the running update. Check for updates again.')
             return
-        self.manifest=None; self.result='complete'
+        self.manifest=None; self.result='complete'; self.checked=True
         self.notice_until=time.monotonic()+8
         self.next_check=time.monotonic()+900
 
@@ -251,6 +251,9 @@ class UpdateControls:
                 self.starting=False; owner.root_overlay.get_child().set_sensitive(True)
         if not self.work: return
         value=read_json(self.work/'status.json'); phase=value.get('phase')
+        if phase=='complete' and self.starting:
+            self.operation='Finishing restart…'; self.render()
+            return
         self.progress(value)
         self.render()
         if self.process and phase=='ready' and not self.handed_off:

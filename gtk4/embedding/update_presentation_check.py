@@ -143,8 +143,15 @@ def check_update_presentation(driver,folder):
         sample('failed-install','recovered','The update could not start. The previous version was restored.')
         assert controls.button.get_label()=='Retry' and controls.version.get_text()=='V0.4 4451f19'
         controls.work=work
-        sample('270-2982-complete','complete',version='Centaur GTK4 '+owner.version())
-        assert controls.icon.state=='complete' and not controls.dot.get_visible() and not controls.button.get_sensitive()
+        # The signed receipt and the Host's snapshot releasing the startup gate
+        # arrive independently, especially on a slow restart.
+        controls.starting=True;controls.ready_written=True;controls.checked=False;owner.data={'updateHeld':True}
+        write_json(work/'status.json',dict(phase='complete',version='Centaur GTK4 '+owner.version()))
+        controls.tick()
+        assert controls.work==work and controls.icon.state=='progress','Completion expired behind the startup gate'
+        owner.data['updateHeld']=False
+        controls.tick();settle();photo('270-2982-complete')
+        assert controls.checked and controls.icon.state=='complete' and not controls.dot.get_visible() and not controls.button.get_sensitive()
         controls.notice_until=0;controls.tick();settle();photo('270-3463-installed-again')
         assert controls.icon.state=='idle' and controls.button.get_label()=='Check for updates'
         (folder/'geometry.json').write_text(json.dumps(dict(row=bounds(controls.row),chip=bounds(controls.chip),
