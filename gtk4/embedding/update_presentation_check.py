@@ -125,7 +125,7 @@ def check_update_presentation(driver,folder):
         hover(entry)
         sample('unmeasured','downloading','Reading the update file list from the signed cache…',downloadStage=True)
         assert controls.icon.fraction==0 and not controls.button.get_sensitive() and 'MB' not in controls.status.get_text()
-        amounts=[]
+        green_masks=[]
         for done,name in [(0,'ring-empty'),(4650000,'ring-quarter'),(13200000,'270-2976-downloading'),(18600000,'ring-full')]:
             sample(name,'downloading',downloadBytes=done,totalBytes=18600000)
             assert controls.icon.state=='progress' and abs(controls.icon.fraction-done/18600000)<.001
@@ -133,8 +133,11 @@ def check_update_presentation(driver,folder):
             with Image.open(folder/(name+'.png')) as im:
                 x,y,w,h=bounds(controls.icon)
                 pixels=im.convert('RGB').crop((x,y,x+w,y+h))
-                amounts.append(sum(1 for r,g,b in pixels.getdata() if g-r>55 and g-b>45))
+                green_masks.append({(i%w,i//w) for i,(r,g,b) in enumerate(pixels.getdata()) if g-r>55 and g-b>45})
+        amounts=list(map(len,green_masks))
         assert all(a<b for a,b in zip(amounts,amounts[1:])),amounts
+        first_quarter=green_masks[1]-green_masks[0]
+        assert first_quarter and all(x>=8 and y<8 for x,y in first_quarter),'First quarter must travel from top to right'
         for phase,caption in [('verifying','Verifying…'),('ready','Waiting to restart…'),('installing','Installing…')]:
             sample(phase,phase);assert controls.status.get_text()==caption and controls.icon.state!='complete'
         sample('failed-install','recovered','The update could not start. The previous version was restored.')

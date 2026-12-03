@@ -100,7 +100,18 @@ jobs:
           nix path-info --recursive ./result-gtk4 ./result-updater-previous | LC_ALL=C sort -u > "$RUNNER_TEMP/review-paths"
           LC_ALL=C comm -23 "$RUNNER_TEMP/review-paths" "$RUNNER_TEMP/published-paths" > "$review/paths.txt"
           nix-store --generate-binary-cache-key centaur-ci-review-1 "$RUNNER_TEMP/review.secret" "$review/review.pub"
-          nix copy --no-recursive --to "file://$review/cache?secret-key=$RUNNER_TEMP/review.secret&compression=zstd" --stdin < "$review/paths.txt"
+          cache="$RUNNER_TEMP/gtk4-review-cache"
+          nix copy --to "file://$cache?secret-key=$RUNNER_TEMP/review.secret&compression=zstd&compression-level=1" ./result-gtk4 ./result-updater-previous
+          mkdir -p "$review/cache/nar"
+          cp "$cache/nix-cache-info" "$review/cache/"
+          while IFS= read -r path; do
+            object=${path##*/}
+            info=${object%%-*}.narinfo
+            archive=$(sed -n 's/^URL: //p' "$cache/$info")
+            [[ $archive =~ ^nar/[[:alnum:]]+\.nar\.zst$ ]]
+            ln "$cache/$info" "$review/cache/$info"
+            cp -n "$cache/$archive" "$review/cache/$archive"
+          done < "$review/paths.txt"
           jq -n --arg revision "$GITHUB_SHA" --arg package "$(realpath result-gtk4)" --arg previous "$(realpath result-updater-previous)" \
             --arg base "$published" '{revision:$revision,package:$package,previousFixture:$previous,publishedBase:$base}' > "$review/build.json"
       - name: Save precompiled GTK4 binaries for Architecture review
