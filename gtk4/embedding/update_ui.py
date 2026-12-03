@@ -40,6 +40,7 @@ class UpdateControls:
         self.row=box(spacing=16,css='settings-update-row')
         self.icon=UpdateIcon(); self.row.append(self.icon)
         self.status=label('','settings-update-caption')
+        self.status.set_selectable(True)
         self.status.set_hexpand(True); self.status.set_ellipsize(Pango.EllipsizeMode.END)
         self.status.set_width_chars(1); self.row.append(self.status)
         self.button=Gtk.Button(css_classes=['settings-update-action'],valign=Gtk.Align.CENTER)
@@ -84,7 +85,7 @@ class UpdateControls:
             caption=compact_version(self.manifest['version'].removeprefix('Centaur GTK4 '))+' is available'
             tint=True
         self.icon.set_state(icon,self.fraction if busy else 0.)
-        self.status.set_text(caption)
+        if self.status.get_text()!=caption: self.status.set_text(caption)
         self.status.set_tooltip_text(caption if self.result in ('check-error','install-error') else None)
         (self.status.add_css_class if tint else self.status.remove_css_class)('available')
         self.dot.set_visible(available)

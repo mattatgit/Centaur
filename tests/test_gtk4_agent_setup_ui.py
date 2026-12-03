@@ -181,7 +181,8 @@ class SetupInterfaceTests(unittest.TestCase):
                 click('setup-option')
                 self.assertEqual(app.page,'settings')
                 self.assertIsNone(app.active_form)
-                self.assertTrue(app.updates.version.get_selectable())
+                self.assertTrue(app.updates.status.get_selectable())
+                self.assertIs(app.updates.chip.get_child(),app.updates.version)
                 app.navigate('projects')
                 link=app.empty_projects.status
                 self.assertEqual(link.get_text(),'Join a project or set up your agent to start')
