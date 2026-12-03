@@ -29,7 +29,7 @@ The source snapshot used for this review is `f2f72577b90edf23c8266b15a1a07905e01
 
 ## Installation and updates
 
-Start with the [root README](../README.md#install-on-nixos) for the NixOS preview.
+The supported GTK4 preview runs on ARM64 and x86-64 NixOS. Hosts can set up the agent inside Centaur. Guests join by invitation. [Quick start](../README.md#install-on-nixos)
 
 - [Install and update Centaur on NixOS](NIXOS_INSTALL.md)
 - [Set up the Centaur agent on NixOS](OMP_NIXOS_SETUP.md)

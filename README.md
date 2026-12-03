@@ -4,11 +4,11 @@ Centaur is a native, collaborative workspace for building GTK4 applications. Eac
 
 Create an application, import an existing GitHub repository or local folder, and invite others to build with you. Centaur's AI agent helps investigate projects and make changes through conversation.
 
-**Centaur is preview software.** The signed GTK4 release workflow targets ARM64 and x86-64 NixOS. Standalone app deployment, the design-system library and macOS releases are planned.
+**Centaur is preview software.** The signed GTK4 preview for ARM64 and x86-64 NixOS includes managed agent setup in `0.4.0-preview+4d824e6`. The design-system library and macOS releases are planned. [Release evidence](docs/CURRENT.md#managed-agent-release-on-3-december-2026)
 
 ## Install on NixOS
 
-Run these commands from a terminal in your graphical desktop, as your normal user. You'll need Nix with flakes, `curl`, `python3`, and `sudo` for the initial cache setup.
+Run these commands from a terminal in your graphical desktop, as your normal user. You'll need Nix, `curl` and access to `sudo` for the initial cache setup.
 
 No source checkout or Cachix account is required.
 
@@ -30,34 +30,21 @@ If the check rejects your system configuration, don't force it. You can instead 
 
 ### 2. Install Centaur
 
-Install the latest signed preview for your machine into the dedicated Nix profile. The command selects the ARM64 or x86-64 release and disables local compilation. [Install the current preview](docs/NIXOS_INSTALL.md#2-install-the-current-preview)
+Use the installation guide to download the signed preview to your regular Centaur profile. The same command works on both architectures. [Install the current preview](docs/NIXOS_INSTALL.md#2-install-the-current-preview)
 
-### 3. Set up the AI agent (host computer only)
-
-Centaur uses [oh-my-pi (OMP)](https://github.com/can1357/oh-my-pi) as its underlying AI runtime.
-
-Install OMP before launching Centaur on a computer that will host agent requests. For Nix 2.30 or newer:
-
-```sh
-nix --extra-experimental-features 'nix-command flakes' \
-  profile add github:can1357/oh-my-pi
-```
-
-For older Nix versions, use `profile install` instead of `profile add`. See the [OMP installation instructions](https://github.com/can1357/oh-my-pi#install) for other methods.
-
-Guest computers joining a shared Centaur project do not need their own OMP installation.
-
-### 4. Launch Centaur
+### 3. Launch Centaur
 
 ```sh
 "$HOME/.local/state/nix/profiles/centaur-gtk4/bin/centaur-gtk4"
 ```
 
-The first launch registers Centaur in your desktop application launcher.
+After the first launch, you can open **Centaur GTK4** from your desktop application menu. Projects normally live in `~/.local/share/Centaur/GTK4`.
 
-Once running, open **Settings → LLM and Model** to connect your preferred AI provider and select a model.
+### 4. Host or join a project
 
-Your projects are stored by default in `~/.local/share/Centaur/GTK4`.
+**To host**, choose **Set up agent** in Projects. In **Settings → LLM and Model**, click **Install** to download managed OMP 19.3.0. Connect your provider, select a model, then return to **Projects → Create**. If Centaur finds a compatible OMP installation, you can go straight to provider and model selection. [Host agent setup](docs/OMP_NIXOS_SETUP.md)
+
+**To join**, choose **Join a project** on the empty Projects screen or **Join project** in its dropdown. Paste your Host’s invitation and join. You can chat and ask the Host’s agent to build without installing OMP or connecting a provider on your computer.
 
 ## Getting started
 
@@ -69,7 +56,7 @@ To collaborate across computers, use **Invite** to generate a secure, single-use
 
 ## Updating Centaur
 
-Once installed, Centaur can update itself. Use **Update app** in Settings or the version control at the bottom of the chat panel.
+Open the regular installation and choose **Settings → App → Check for updates**. When an update is available, choose **Update app** and confirm the restart when you are ready. [Update instructions](docs/NIXOS_INSTALL.md#update-from-centaur)
 
 Updates download verified packages, restart Centaur and preserve your existing project data.
 

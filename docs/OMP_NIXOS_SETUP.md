@@ -1,40 +1,37 @@
 # Set up the Centaur agent on NixOS
 
-Centaur uses [oh-my-pi (OMP)](https://github.com/can1357/oh-my-pi) as its AI runtime. Install OMP on the computer that hosts agent requests. Guests using a host's agent can join and make requests without installing OMP on their own computers.
+A Host runs the agent that answers questions and builds apps for the project. A Guest can install Centaur, choose **Join project** and use the Host’s agent without a local OMP installation or provider account. [Install Centaur or join a project](NIXOS_INSTALL.md)
 
 ## Install OMP on the host
 
-Use the same NixOS user account that runs Centaur. If `omp --version` already works for that user, keep the existing OMP installation.
+1. Launch **Centaur GTK4** and choose **Set up agent** in Projects. Both the primary button and the menu item open **Settings → LLM and Model**.
+2. Click **Install** in the agent row. Centaur downloads and verifies the signed OMP 19.3.0 package for your computer. If Centaur already shows provider controls, go straight to connecting your provider.
+3. You can leave Settings during the download and return to see its progress. While **Cancel** is available, you can stop the download and use **Retry** later. Once installation finishes, the provider controls appear in the same section.
 
-For Nix 2.30 or newer, install OMP with:
-
-```sh
-nix --extra-experimental-features 'nix-command flakes' \
-  profile add github:can1357/oh-my-pi
-```
-
-For older Nix versions, use `profile install` in place of `profile add`. See the [OMP installation instructions](https://github.com/can1357/oh-my-pi#install) for other installation methods.
-
-Check that the executable is available.
-
-```sh
-omp --version
-```
-
-Then [open Centaur GTK4](NIXOS_INSTALL.md#3-set-up-the-host-and-open-centaur).
+The managed runtime uses a dedicated Nix profile. Its download requires the same cache trust as Centaur and has local compilation disabled. [Set up the signed cache](NIXOS_INSTALL.md#1-enable-the-signed-binary-cache)
 
 ## Connect a provider and choose a model
 
-1. On the host computer, open **Settings → LLM and Model** in Centaur.
-2. Click **Connect** next to your provider and follow the sign-in prompts. Settings loads your connection automatically. If you sign in separately through OMP, close and reopen Settings.
-3. Choose a model from that provider's menu. Centaur saves the selection in its settings and uses it for subsequent agent requests.
+1. In **Settings → LLM and Model**, click **Connect** beside your provider. Follow its sign-in instructions. For browser sign-in, return to Centaur when the provider confirms. If your provider asks you to paste a code, use **Enter code manually**.
+2. Choose an available model in the provider’s menu. The list depends on the account and provider.
+3. Return to **Projects → Create**. To check your setup, give the new project a name and ask it to build a small notes app.
 
-Routine configuration happens in Centaur and, when prompted, on your provider's sign-in page. OMP manages provider credentials.
-
-To try the connection, open a project on the host and send a short question such as `@centaur What does this app do?`.
+OMP manages the Host’s provider credentials. Guests send requests through the Host. If your provider requires setup outside Centaur, follow its supported OMP instructions, then reopen Settings to refresh the list.
 
 ## Troubleshooting
 
-- **OMP is unavailable.** Run `omp --version` as the same user who launches Centaur. If the command is missing, open a new terminal and check that OMP was installed in a folder on your command path (`PATH`). If Centaur was already running when you installed OMP, reopen it.
-- **Sign-in fails or no models appear.** Try **Connect** again and complete the provider's prompts. If Centaur cannot read your connections, click **Retry**. After changing a connection in OMP, reopen Settings in Centaur.
-- **An agent request fails.** On the host, check the provider connection and selected model, then retry with a short question. If it still fails, record the error shown in chat, the provider/model and the output of `omp --version`. For a guest request, also check that the host is online.
+- **The download stops.** Read the message in the agent row, address the stated issue, and choose **Retry**. For a trust error, check the Nix daemon’s Centaur cache setup. [Cache setup](NIXOS_INSTALL.md#1-enable-the-signed-binary-cache)
+- **No models appear.** Confirm that browser sign-in finished for the intended account, then reopen Settings. Choose **Retry** if Centaur reports a provider read error.
+- **A request fails.** Record the selected model, the outcome and timing shown in **Request details**, and whether you were the Host or Guest. A Guest also needs a connection to the Host.
+
+## Advanced use with an existing external OMP installation
+
+Centaur can reuse a compatible OMP already available to the desktop user. It checks an explicit `CENTAUR_AGENT` override first, then the desktop executable path and `~/.local/bin`, followed by its managed runtime. A broken explicit override needs to be corrected or removed.
+
+For an external OMP on your shell’s path, `omp --version` reports its version. For the managed installation, you can check the dedicated executable directly:
+
+```sh
+"${XDG_STATE_HOME:-$HOME/.local/state}/nix/profiles/centaur-omp/bin/omp" --version
+```
+
+The managed package reports `omp/19.3.0`. Existing OMP accounts and model configuration stay under their original user account. [Upstream OMP](https://github.com/can1357/oh-my-pi)

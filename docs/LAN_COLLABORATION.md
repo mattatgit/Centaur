@@ -1,5 +1,9 @@
 # Collaborate across computers and networks
 
+For the supported GTK4 release, the Host installs the agent from Settings and chooses a provider and model. Guests use **Projects → Join project** with a Host invitation. [GTK4 installation and collaboration](NIXOS_INSTALL.md#to-join-as-a-guest)
+
+## Historical Qt prototype
+
 Centaur 0.3 adds Iroh peer-to-peer connectivity alongside the existing LAN transport. Both computers need the current Centaur package; only the project host needs OMP installed and signed in. The package bundles the native networking helper, so participants do not need Rust, Cargo, a separate Iroh installation or a cloud account.
 
 ## Update and launch

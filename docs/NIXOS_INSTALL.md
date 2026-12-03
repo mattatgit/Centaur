@@ -2,7 +2,7 @@
 
 This guide covers the GTK4 preview on ARM64 (`aarch64-linux`) and x86-64 (`x86_64-linux`) NixOS. [Centaur README](../README.md#install-on-nixos)
 
-Run the commands as your normal user in a terminal on your graphical desktop. You need Nix with flakes, `curl` and `python3`. The one-time cache setup also needs `sudo`. The installer selects the matching release from `uname -m`.
+Run the commands as your normal user in a terminal on your graphical desktop. You need Nix and `curl`. The one-time cache setup also needs `sudo`. The same commands work on both supported architectures.
 
 ## 1. Enable the signed binary cache
 
@@ -28,7 +28,79 @@ If the helper stops for review, keep its output and stop at that step. If the ma
 
 ## 2. Install the current preview
 
-Run the whole block together. It selects a verified GTK4 preview for your architecture and installs its exact published revision into the dedicated `centaur-gtk4` profile. [ARM64 release](https://github.com/mattatgit/Centaur/releases/tag/gtk4-preview) · [x86-64 release](https://github.com/mattatgit/Centaur/releases/tag/gtk4-preview-x86_64-linux)
+This command installs the signed Main release `0.4.0-preview+4d824e6` into your regular GTK4 profile. Nix selects the precompiled package for your computer. If you already use Centaur GTK4, use **Settings → App** in your regular installation. [Updating an existing installation](#update-from-centaur)
+
+```sh
+mkdir -p "$HOME/.local/state/nix/profiles" &&
+  nix --extra-experimental-features 'nix-command flakes' build \
+    --no-link --profile "$HOME/.local/state/nix/profiles/centaur-gtk4" \
+    --max-jobs 0 --builders '' --option fallback false --option require-sigs true \
+    'github:mattatgit/Centaur/4d824e6669160315e53f52e01a9e95a07beaffcb#gtk4-preview'
+```
+
+A missing signed package stops the installation. [ARM64 update feed](https://github.com/mattatgit/Centaur/releases/tag/gtk4-preview) · [x86-64 update feed](https://github.com/mattatgit/Centaur/releases/tag/gtk4-preview-x86_64-linux)
+
+<a id="3-set-up-the-host-and-open-centaur"></a>
+
+## 3. Open Centaur
+
+Open the regular GTK4 installation from Console.
+
+```sh
+"$HOME/.local/state/nix/profiles/centaur-gtk4/bin/centaur-gtk4"
+```
+
+The first launch from this profile registers **Centaur GTK4** in your desktop's application menu. Use that shortcut for future launches. It follows the installed profile as Centaur updates.
+
+### To host
+
+1. From **Projects**, choose **Set up agent**. Centaur opens **Settings → LLM and Model**.
+2. Click **Install** to download the signed managed OMP 19.3.0 package. If provider controls are already available, continue to the next step.
+3. Click **Connect** for your preferred provider, complete the provider’s sign-in and choose a model.
+4. Return to **Projects → Create** to build your app. Use **Invite** in the project to bring in a Guest. [Host setup and troubleshooting](OMP_NIXOS_SETUP.md)
+
+### To join as a Guest
+
+1. In **Projects**, click **Join a project** or open the dropdown and choose **Join project**.
+2. Paste the invitation from your Host and confirm **Join project**. If Centaur opens **Settings → Profile** first, enter your username, then return to Projects and join.
+3. Send a chat message, or mention `@centaur` to request a build. The Host runs the agent. A Guest can join and build without a local runtime or provider account.
+
+Centaur keeps regular projects and conversations in `~/.local/share/Centaur/GTK4` by default. If you also tested a candidate, use your regular desktop shortcut for this release. The isolated candidate profile has its own projects and Settings.
+
+## Update from Centaur
+
+Open **Centaur GTK4** from your application menu, or run the following command from your usual desktop Console. It opens the regular profile with its registered project folder.
+
+```sh
+"$HOME/.local/state/nix/profiles/centaur-gtk4/bin/centaur-gtk4" --desktop-launch
+```
+
+- In **Settings → App**, click **Check for updates** or **Update app** if a newer release is already available.
+- In a project, use the green **Update available** icon at the bottom of the chat panel. The installed version appears at the right of the footer.
+
+In the restart prompt, choose **Yes, update** to download the signed package or **Not now** to defer. Centaur restarts when it can do so safely. Let active agent requests and project work finish if Centaur asks you to wait. Earlier GTK4 previews can start the download as soon as you click **Update app**.
+
+Updates use the same data folder and preserve projects, conversations and settings. OMP credentials stay with OMP. Your desktop shortcut continues to open the updated profile.
+
+After relaunch, the Settings version chip shows the running build. For this release it reads **V0.4 4d824e6**. This command shows the full installed version.
+
+```sh
+"$HOME/.local/state/nix/profiles/centaur-gtk4/bin/centaur-gtk4" --version
+```
+
+The full version is `Centaur GTK4 0.4.0-preview+4d824e6`. [Release verification](CURRENT.md#managed-agent-release-on-3-december-2026)
+
+## Troubleshooting
+
+- **Cache setup stops.** Keep the helper's full message for whoever manages the machine. It stops when it finds an unsupported or conflicting Nix daemon configuration.
+- **Release check or download fails.** Check that GitHub and Cachix are reachable, confirm step 1 succeeded, and retry. If Nix reports an untrusted cache or missing signature, keep that error and check the daemon's cache setup.
+- **The menu entry is missing or opens an older build.** Launch once using the profile command above, then look for **Centaur GTK4** in the application menu. If you use your own shortcut, point it to the profile command above.
+- **An update fails.** Read the message beside the update button. If the app closes, reopen it from the desktop menu or the profile command above. The updater attempts to restore the previous version if the new one cannot start.
+
+<details>
+<summary>Install from the latest public update feed</summary>
+
+For a first install that always follows the newest published preview, this alternative to step 2 requires `python3`. It checks the release metadata for your architecture and selects the published revision. For regular updates, use Settings → App.
 
 ```sh
 (
@@ -74,36 +146,4 @@ print(installable)
 )
 ```
 
-For this Centaur install, Nix requires valid signatures and disables local compilation, remote builders and fallback builds. If a required binary is unavailable, installation stops.
-
-## 3. Set up the host and open Centaur
-
-Before the first launch, install OMP on the computer that will host agent requests. Guests using a host's agent can go straight to launch. See [Set up the Centaur agent](OMP_NIXOS_SETUP.md#install-omp-on-the-host).
-
-```sh
-"$HOME/.local/state/nix/profiles/centaur-gtk4/bin/centaur-gtk4"
-```
-
-The first launch from this profile registers **Centaur GTK4** in your desktop's application menu. Use that shortcut for future launches. It follows the installed profile as Centaur updates.
-
-On the host, open **Settings → LLM and Model** to [connect a provider and choose a model](OMP_NIXOS_SETUP.md#connect-a-provider-and-choose-a-model). Centaur keeps its projects and conversations in `~/.local/share/Centaur/GTK4` by default.
-
-## Update from Centaur
-
-An older local x86-64 build needs a one-time install of a signed x86-64 preview before it can discover updates. Use [step 2](#2-install-the-current-preview) once the x86-64 release is available.
-
-- In **Settings → App**, click **Check for updates** or **Update app** if a newer release is already available.
-- In a project, use the green **Update available** icon at the bottom of the chat panel. The installed version appears at the right of the footer.
-
-In the restart prompt, choose **Yes, update** to download the signed package or **Not now** to defer. Centaur restarts when it can do so safely. Let active agent requests and project work finish if Centaur asks you to wait. Earlier GTK4 previews can start the download as soon as you click **Update app**.
-
-Updates use the same data folder and preserve projects, conversations and settings. OMP credentials stay with OMP. Your desktop shortcut continues to open the updated profile.
-
-The [release evidence](CURRENT.md) covers signed downloads into an empty test store, updater checks in disposable profiles and checks on an existing ARM64 NixOS VM. A complete first installation on a fresh NixOS machine is a separate hands-on check.
-
-## Troubleshooting
-
-- **Cache setup stops.** Keep the helper's full message for whoever manages the machine. It stops when it finds an unsupported or conflicting Nix daemon configuration.
-- **Release check or download fails.** Check that GitHub and Cachix are reachable, confirm step 1 succeeded, and retry. If Nix reports an untrusted cache or missing signature, keep that error and check the daemon's cache setup.
-- **The menu entry is missing or opens an older build.** Launch once using the profile command above, then look for **Centaur GTK4** in the application menu. If you use your own shortcut, point it to the profile command above.
-- **An update fails.** Read the message beside the update button. If the app closes, reopen it from the desktop menu or the profile command above. The updater attempts to restore the previous version if the new one cannot start.
+</details>

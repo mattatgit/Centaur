@@ -1,5 +1,9 @@
 # Precompiled Centaur for NixOS
 
+For the supported GTK4 release, use the [NixOS installation guide](NIXOS_INSTALL.md). It covers both ARM64 and x86-64, first-time Host setup, Guest joining and Settings → App updates.
+
+## Historical Qt prototype distribution
+
 Centaur's distribution workflow builds the current native package on native **aarch64-linux** GitHub runners only. As of 2 November 2026, the active test machine is the Mac mini’s UTM NixOS VM; Intel/Air builds are paused. Existing x86_64 flake outputs and older cached packages remain, but new commits do not publish Intel binaries. Confirm the remote client’s architecture before extending the matrix. The package includes **centaur**, **centaur-host**, **centaur-preview** and the native **centaur-network** Iroh helper, bundled fonts, Qt/Wayland and every other runtime dependency in its Nix closure. No separate Rust, Cargo or Iroh installation is needed on downloading machines.
 
 The public cache is **`mattatgit-centaur`**. Its verified public URL/key are available in [the ready-to-use NixOS configuration](../packaging/centaur-cache.nix). The first publication still requires a successful Publish job: a green build with skipped Publish jobs does not mean the package has been uploaded.
@@ -26,7 +30,7 @@ Artifacts contain no credentials. They expire after 30 days; the binaries themse
 
 ## Install or update on NixOS
 
-Use [the step-by-step installation guide](NIXOS_INSTALL.md). It covers the Air's missing NixOS source configuration, checks each machine independently, enables permanent daemon trust without a system rebuild, and installs the download-only update helper. Future updates use `~/.local/bin/centaur-update`; it keeps the existing data directory and OMP executable.
+Use [the Qt prototype installation guide](https://github.com/mattatgit/Centaur/blob/3d24d11e959c1c6ec8c16df5b1c3e4bd7183e450/docs/NIXOS_INSTALL.md). It covers the Air's missing NixOS source configuration, checks each machine independently, enables permanent daemon trust without a system rebuild, and installs the download-only update helper. Future updates use `~/.local/bin/centaur-update`; it keeps the existing data directory and OMP executable.
 
 The helper manages the existing dedicated profile at `~/.local/state/nix/profiles/centaur` with Nix's atomic single-package profile switch. This also supports installations originally pinned to an older immutable commit. After migration, use the helper rather than `nix profile upgrade`. Download failures leave the old host running; a realised candidate is selected before the host stops and the exact package is activated offline. Standard signature verification stays enabled, with local and remote builders disabled.
 
