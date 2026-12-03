@@ -38,7 +38,7 @@ if (( ${#missing[@]} )); then ln -s -t "$study/system-bin" -- "${missing[@]}"; f
 desktop=(env -i HOME="$study/home" XDG_CONFIG_HOME="$study/config" XDG_DATA_HOME="$study/data"
   XDG_STATE_HOME="$study/state" XDG_CACHE_HOME="$study/cache" PATH="$study/system-bin"
   XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}"
-  XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-GNOME}" XDG_DATA_DIRS=/run/current-system/sw/share
+  XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-GNOME}" XDG_DATA_DIRS="${XDG_DATA_DIRS:-/run/current-system/sw/share}"
   WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-}" DISPLAY="${DISPLAY:-}" XAUTHORITY="${XAUTHORITY:-}"
   LANG="${LANG:-C.UTF-8}" GSK_RENDERER=cairo CENTAUR_PORT=0)
 
@@ -46,10 +46,10 @@ desktop=(env -i HOME="$study/home" XDG_CONFIG_HOME="$study/config" XDG_DATA_HOME
 # cache setup. Verify the public signer explicitly and let the daemon enforce trust.
 "${desktop[@]}" "${nx[@]}" store verify --store "$cache" --no-contents --sigs-needed 1 \
   --option trusted-public-keys "$key" "$root"
-closure=$("${desktop[@]}" "${nx[@]}" path-info --store "$cache" --recursive "$root")
-[[ $closure != *'-omp-19.3.0'* ]] || fail 'The candidate unexpectedly includes OMP in its closure.'
 echo 'Fetching the precompiled Centaur candidate…'
 "${desktop[@]}" "${nx[@]}" copy --from "$cache" "$root"
+closure=$("${desktop[@]}" "${nx[@]}" path-info --offline --recursive "$root")
+[[ $closure != *'-omp-19.3.0'* ]] || fail 'The candidate unexpectedly includes OMP in its closure.'
 # Local builds of an input-addressed package can share a store path while differing in content.
 remote_hash=$("${desktop[@]}" nix-store "${options[@]}" --store "$cache" --query --hash "$root")
 local_hash=$("${desktop[@]}" nix-store "${options[@]}" --query --hash "$root")

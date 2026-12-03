@@ -145,6 +145,10 @@ def main():
         os.environ.clear()
         os.environ.update(HOME=str(home), PATH=path, XDG_STATE_HOME=str(home / 'state'))
         if args.public_package:
+            candidate_paths = subprocess.check_output(
+                [*install.NIX, 'path-info', '--offline', '--recursive', str(args.public_package.resolve())],
+                text=True).splitlines()
+            assert all(p.root not in candidate_paths for p in install.PACKAGES.values()), 'Centaur must not pull in OMP'
             check_public(install, work)
             return
         cache = args.cache.resolve(strict=True)
