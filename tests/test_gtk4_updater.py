@@ -75,9 +75,9 @@ class UpdaterTests(unittest.TestCase):
     def test_discovery_only_newer_successfully_published_gtk_binary(self):
         value=manifest()
         with patch.object(updater,'update_system',return_value='aarch64-linux'):
-            self.assertEqual(updater.check_update('aaaaaaa',100,lambda:value),value)
-            self.assertIsNone(updater.check_update('bbbbbbb',100,lambda:value))
-            self.assertIsNone(updater.check_update('aaaaaaa',200,lambda:value))
+            self.assertEqual(updater.check_update('0.4.0-preview+aaaaaaa',100,lambda:value),value)
+            self.assertIsNone(updater.check_update('0.4.0-preview+bbbbbbb',100,lambda:value))
+            self.assertIsNone(updater.check_update('0.4.0-preview+aaaaaaa',200,lambda:value))
         for key,bad in [('system','x86_64-linux'),('branch','codex/native-prototype'),('packageAttribute','default'),
                         ('cacheUrl','https://other.example'),('publicSigningKeys',['attacker:key']),
                         ('verifiedSignedClosureDownload',False),('updateProtocol',2),('storePath','/tmp/evil'),
@@ -97,14 +97,36 @@ class UpdaterTests(unittest.TestCase):
                 value = dict(manifest(),system=machine+'-linux')
                 release = {'tag_name':tag,'draft':False,'prerelease':True,'body':json.dumps(value)}
                 urlopen.return_value = io.BytesIO(json.dumps(release).encode())
-                self.assertEqual(updater.check_update('aaaaaaa',100),value)
+                self.assertEqual(updater.check_update('0.4.0-preview+aaaaaaa',100),value)
                 self.assertEqual(urlopen.call_args.args[0].full_url,updater.RELEASE_API+tag)
                 with self.assertRaises(updater.UpdateError):
-                    updater.check_update('aaaaaaa',100,lambda:dict(value,system=other))
+                    updater.check_update('0.4.0-preview+aaaaaaa',100,lambda:dict(value,system=other))
                 release['tag_name'] = updater.RELEASE_TAGS[other]
                 urlopen.return_value = io.BytesIO(json.dumps(release).encode())
                 with self.assertRaises(updater.UpdateError):
-                    updater.check_update('aaaaaaa',100)
+                    updater.check_update('0.4.0-preview+aaaaaaa',100)
+
+    def test_published_releases_compare_numeric_versions_and_ignore_build_metadata(self):
+        for running,offered,expected in [
+            ('0.4.0-preview','0.4.1',True),('0.4.1','0.4.1',False),
+            ('0.4.9','0.4.10',True),('0.4.10','0.4.9',False),
+            ('0.4.1','0.4.0-preview',False),('0.4.9','0.5.0',True)
+        ]:
+            value=dict(manifest(),version=f'Centaur GTK4 {offered}+bbbbbbb')
+            with self.subTest(running=running,offered=offered),patch.object(updater,'update_system',return_value='aarch64-linux'):
+                self.assertEqual(updater.check_update(running+'+aaaaaaa',100,lambda:value),value if expected else None)
+
+    def test_publisher_requires_new_release_number_for_distinct_source(self):
+        previous=dict(manifest(),version='Centaur GTK4 0.4.9+bbbbbbb')
+        def read_existing(*args):
+            return {'id':42,'body':json.dumps(previous)}
+        for version in ('0.4.8','0.4.9'):
+            next_build=dict(previous,version='Centaur GTK4 '+version+'+aaaaaaa',sourceRevision='a'*40,sourceTimestamp=201)
+            with self.subTest(version=version),self.assertRaises(ValueError):
+                publisher.prepare_publication(next_build,read_existing)
+        newer=dict(previous,version='Centaur GTK4 0.4.10+aaaaaaa',sourceRevision='a'*40,sourceTimestamp=201)
+        self.assertEqual(publisher.prepare_publication(newer,read_existing)[0],'PATCH')
+        self.assertEqual(publisher.prepare_publication(previous,read_existing)[0],'PATCH')
 
     def test_detached_updater_accepts_both_linux_architectures(self):
         with patch.object(updater.platform,'system',return_value='Linux'), \
@@ -274,20 +296,20 @@ class UpdaterTests(unittest.TestCase):
         def request(method,path,body=None):
             calls.append((method,path,body))
             return {'id':42,'body':json.dumps(dict(value,sourceTimestamp=100))} if method=='GET' else {'html_url':'ok'}
-        publisher.publish(value,request)
+        request(*publisher.prepare_publication(value,request))
         self.assertEqual([c[0] for c in calls],['GET','PATCH'])
         self.assertEqual(json.loads(calls[-1][2]['body']),value)
-        with self.assertRaises(ValueError): publisher.publish(dict(value,verifiedSignedClosureDownload=False),request)
-        with self.assertRaises(ValueError): publisher.publish(dict(value,sourceTimestamp=50),request)
+        with self.assertRaises(ValueError): publisher.prepare_publication(dict(value,verifiedSignedClosureDownload=False),request)
+        with self.assertRaises(ValueError): publisher.prepare_publication(dict(value,sourceTimestamp=50),request)
 
     def test_publication_creates_a_separate_x86_release_without_touching_the_arm_feed(self):
         value = dict(manifest(),system='x86_64-linux')
         calls = []
         def request(method,path,body=None):
             calls.append((method,path,body))
-            if method == 'GET': raise urllib.error.HTTPError(path,404,'Missing',None,None)
+            if method == 'GET': raise urllib.error.HTTPError(path,404,'Missing',None,io.BytesIO())
             return {'html_url':'ok'}
-        publisher.publish(value,request)
+        request(*publisher.prepare_publication(value,request))
         self.assertEqual([call[:2] for call in calls],[
             ('GET','/repos/mattatgit/Centaur/releases/tags/gtk4-preview-x86_64-linux'),
             ('POST','/repos/mattatgit/Centaur/releases'),

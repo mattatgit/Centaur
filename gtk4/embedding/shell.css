@@ -89,8 +89,8 @@ separator { min-height: 1px; min-width: 1px; background: #f3f3f3; }
 .chat-card { padding: 16px 24px 16px 16px; border-radius: 12px; background: #fafafa; }
 .chat-card.own-message { background: #eef8fe; }
 .version { font-family: Inter; font-size: 10px; }
-.sidebar-version { min-height: 24px; padding: 0 6px; border-radius: 4px; background: transparent; }
-.sidebar-version:hover, .sidebar-version:focus-visible { background: #ebebeb; }
+.sidebar-version { min-height: 24px; padding: 0 6px; border-radius: 4px; background: #ebebeb; }
+.sidebar-version:hover, .sidebar-version:focus-visible { background: #cdd1cd; }
 .sidebar-version-text { min-width: 91px; font-family: Inter; font-size: 12px; font-weight: 500; color: #171717; }
 .update-dot { min-width: 8px; min-height: 8px; background: #17b239; border-radius: 100%; }
 .settings-update-row { background: #f8f8f8; border-radius: 12px; min-height: 48px; padding: 0 8px 0 16px; }

@@ -19,6 +19,7 @@ import urllib.error
 import urllib.request
 import uuid
 from cache_transfer import measured_cache, RelayUnavailable
+from app_version import release_order
 from download_progress import DownloadProgress, download_plan, path_info, progress_message
 
 CACHE = 'https://mattatgit-centaur.cachix.org'
@@ -84,6 +85,7 @@ def update_system():
 def validate_manifest(value, system):
     try:
         revision=value['sourceRevision']; store=value['storePath']
+        release_order(value['version'])
         if not re.fullmatch('[a-f0-9]{40}',revision): raise ValueError()
         if not re.fullmatch(r'/nix/store/[0-9a-df-np-sv-z]{32}-centaur-gtk4-preview-[A-Za-z0-9.+_-]+',store): raise ValueError()
         if (value['schemaVersion']!=1 or value['updateProtocol']!=1 or
@@ -100,7 +102,7 @@ def validate_manifest(value, system):
     return value
 
 
-def check_update(current_id,source_timestamp,fetch=None):
+def check_update(current_version,source_timestamp,fetch=None):
     system = update_system()
     if system is None:
         raise UpdateError('Updates are available for ARM64 and x86-64 NixOS.')
@@ -121,8 +123,13 @@ def check_update(current_id,source_timestamp,fetch=None):
                 raise UpdateError('Could not check for updates. Try again later.') from None
             except (OSError,ValueError): raise UpdateError('Could not check for updates. Try again later.') from None
     manifest=validate_manifest(fetch(), system)
-    if manifest['sourceRevision'].startswith(current_id) or manifest['sourceTimestamp']<=source_timestamp: return None
-    return manifest
+    if manifest['sourceRevision'].startswith(current_version.rsplit('+',1)[-1]):
+        return None
+    offered=release_order(manifest['version'])
+    running=release_order(current_version)
+    if offered==running and '-preview+' in current_version:
+        return manifest if manifest['sourceTimestamp']>source_timestamp else None
+    return manifest if offered>running else None
 
 
 def process_identity(pid):

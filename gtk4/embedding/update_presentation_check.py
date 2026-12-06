@@ -58,6 +58,10 @@ def check_update_presentation(driver,folder):
     def click(widget):
         x,y,w,h=bounds(widget);driver.click(handle,x+w//2,y+h//2);settle()
     def photo(name):driver.screenshot(handle,folder/(name+'.png'))
+    def chip_background(name,expected):
+        x,y,w,h=bounds(controls.chip)
+        with Image.open(folder/(name+'.png')) as im:
+            assert im.convert('RGB').getpixel((x+4,y+h//2))==expected, name
     def hover(widget):
         x,y,w,h=bounds(widget); x+=w//2; y+=h//2
         if driver.wayland:
@@ -81,15 +85,16 @@ def check_update_presentation(driver,folder):
         assert bounds(controls.row)[2:]==[504,48],bounds(controls.row)
         assert bounds(controls.chip)[3]==24 and bounds(controls.icon)[2:]==[16,16]
         assert bounds(controls.button)[2:]==[114,32] and not controls.dot.get_visible()
-        assert controls.status.get_text()=='V0.4 4451f19 is installed'
-        photo('272-5616-installed');hover(controls.button);photo('272-5635-check-hover')
+        assert controls.status.get_text()=='V0.4.0 is installed'
+        photo('272-5616-installed');chip_background('272-5616-installed',(235,235,235))
+        hover(controls.button);photo('272-5635-check-hover')
         with patch('update_ui.check_update',return_value=None) as discover:
             click(controls.button);wait(lambda:not controls.checking,'Manual check did not finish')
             assert controls.status.get_text()=='No update is available' and discover.call_count==1
         photo('272-5746-no-update')
         controls.notice_until=0;controls.tick();hover(entry)
         assert controls.status.get_text().endswith('is installed')
-        manifest={'version':'Centaur GTK4 0.4.1-preview+abcdef0','sourceRevision':'a'*40}
+        manifest={'version':'Centaur GTK4 0.4.1+abcdef0','sourceRevision':'a'*40}
         entry.grab_focus();settle();focus=window.get_focus()
         def discover(*_): gate.wait(8);return manifest
         with patch('update_ui.check_update',side_effect=discover) as check:
@@ -99,10 +104,11 @@ def check_update_presentation(driver,folder):
             assert check.call_count==1
         assert window.get_focus()==focus and controls.icon.state=='available'
         wait(lambda:controls.dot.get_visible() and bounds(controls.dot)[2:]==[8,8], 'Availability badge did not allocate at 8px')
-        photo('270-2970-available');hover(controls.status)
-        assert controls.status.get_text()=='V0.4.1 abcdef0 is available'
+        photo('270-2970-available');chip_background('270-2970-available',(235,235,235));hover(controls.status)
+        assert controls.status.get_text()=='V0.4.1 is available'
         photo('272-5647-row-hover');hover(controls.button);photo('270-3061-button-hover')
-        hover(controls.chip);photo('sidebar-version-hover');click(controls.chip)
+        hover(controls.chip);settle(.3);photo('sidebar-version-hover')
+        chip_background('sidebar-version-hover',(205,209,205));click(controls.chip)
         assert visits==['App'] and controls.dot.get_visible()
         assert controls.status.get_text().endswith('is installed')
         with patch('update_ui.check_update',side_effect=OSError('Could not check for updates.')):
@@ -141,7 +147,7 @@ def check_update_presentation(driver,folder):
         for phase,caption in [('verifying','Verifying…'),('ready','Waiting to restart…'),('installing','Installing…')]:
             sample(phase,phase);assert controls.status.get_text()==caption and controls.icon.state!='complete'
         sample('failed-install','recovered','The update could not start. The previous version was restored.')
-        assert controls.button.get_label()=='Retry' and controls.version.get_text()=='V0.4 4451f19'
+        assert controls.button.get_label()=='Retry' and controls.version.get_text()=='V0.4.0'
         controls.work=work
         # The signed receipt and the Host's snapshot releasing the startup gate
         # arrive independently, especially on a slow restart.

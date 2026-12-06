@@ -1,5 +1,7 @@
 { pkgs, buildId, services ? null, sourceTimestamp ? 0, updaterFixture ? false }:
 let
+  releaseVersion = if updaterFixture then "0.4.0" else
+    pkgs.lib.removeSuffix "\n" (builtins.readFile ../gtk4/embedding/release-version);
   importSandbox = if pkgs.stdenv.hostPlatform.system == "aarch64-linux"
     then import ./import-sandbox.nix { inherit pkgs; }
     else null;
@@ -32,7 +34,7 @@ let
   });
 in pkgs.stdenvNoCC.mkDerivation {
   pname = if services == null then "centaur-gtk4-embedding-test" else "centaur-gtk4-preview";
-  version = if services == null then "0.1.0" else "0.4.0-preview";
+  version = if services == null then "0.1.0" else releaseVersion;
   src = ../gtk4/embedding;
   nativeBuildInputs = [ pkgs.wrapGAppsHook4 pkgs.gobject-introspection pkgs.librsvg pkgs.desktop-file-utils ];
   buildInputs = [ pkgs.gtk4 pkgs.librsvg casilda ];
@@ -41,6 +43,7 @@ in pkgs.stdenvNoCC.mkDerivation {
     runHook preInstall
     mkdir -p "$out/bin" "$out/share/centaur-gtk4-test"
     cp *.py *.css "$out/share/centaur-gtk4-test/"
+    echo ${pkgs.lib.escapeShellArg releaseVersion} > "$out/share/centaur-gtk4-test/release-version"
     substituteInPlace "$out/share/centaur-gtk4-test/agent_install.py" \
       --replace-fail "OPENSSL = 'openssl'" "OPENSSL = '${pkgs.openssl}/bin/openssl'"
     cp ${../templates/App.gtk.json} "$out/share/centaur-gtk4-test/sample-app.gtk.json"

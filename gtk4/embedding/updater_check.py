@@ -17,7 +17,7 @@ from test_driver import Driver
 from updater import Runtime, CACHE, KEY, NIX_FLAGS, RELEASE_TAGS, update_system, validate_manifest
 from download_progress import DownloadProgress, download_plan, path_info
 from PIL import Image
-from build_display import compact_version
+from app_version import release_label
 from progress_check import check_progress
 from omp_test_fixture import CONFIGURED_SETTINGS
 
@@ -171,8 +171,8 @@ def main():
         driver.screenshot(window,folder/'sidebar-update-available.png')
         click('version-chip');until(lambda:state()['page']=='settings','Version chip did not open Settings')
         assert state()['updater']['badge'] and state()['updater']['iconState']=='available'
-        running=compact_version(state()['updater']['version'])
-        offered=compact_version(manifest['version'].removeprefix('Centaur GTK4 '))
+        running=release_label(state()['updater']['version'])
+        offered=release_label(manifest['version'])
         assert state()['updater']['versionChip']==running and running!=offered
         assert state()['updater']['status']==running+' is installed'
         assert target(state,'update-art')[2:]==[16,16]
@@ -224,7 +224,7 @@ def main():
         new_window=driver.find_window('org.centaur.Gtk4',new_pid)
         window=new_window
         driver.track_native(new_window,state); driver.screenshot(new_window,folder/'updated-app.png')
-        assert state()['updater']['versionChip']==compact_version(state()['updater']['version'])
+        assert state()['updater']['versionChip']==release_label(state()['updater']['version'])
         assert not state()['updater']['badge']
         click('nav-projects');click('version-chip')
         until(lambda:state()['page']=='settings','Could not see the installed build after restart')

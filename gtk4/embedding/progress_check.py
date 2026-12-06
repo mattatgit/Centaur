@@ -80,7 +80,7 @@ def check_progress(driver,folder,path,info,local_source=None):
     Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(),provider,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
     root=margins(box(True,24),24); section=box(True,16); section.append(label('App','section-title')); root.append(section)
     window.set_child(root)
-    owner=SimpleNamespace(update_session=None,version=lambda:'0.4.0-preview+progress',targets={},
+    owner=SimpleNamespace(update_session=None,version=lambda:'0.4.0-preview+dev',targets={},
                           closing=False,window=window)
     controls=UpdateControls(owner,section); controls.work=folder; controls.next_check=float('inf')
     window.present(); context=GLib.MainContext.default()

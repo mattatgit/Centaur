@@ -10,7 +10,7 @@ from ui import ASSETS,box,button,label,accessible,picture
 from v2_ui import UpdateIcon
 from updater import check_update,installation_busy,process_identity,read_json,state_path,write_json
 from download_progress import status_message
-from build_display import compact_version
+from app_version import release_label
 
 
 class UpdateControls:
@@ -27,7 +27,7 @@ class UpdateControls:
         self.starting=bool(os.environ.get('CENTAUR_UPDATE_STARTING'))
         self.resume=read_json(owner.update_session/'resume.json') if owner.update_session else {}
         self.restore_page_pending=bool(owner.update_session)
-        self.running=compact_version(owner.version())
+        self.running=release_label(owner.version())
         self.version=label(self.running,'sidebar-version-text')
         self.version.set_xalign(.5); self.version.set_justify(Gtk.Justification.CENTER)
         self.chip=Gtk.Button(css_classes=['sidebar-version'])
@@ -57,10 +57,6 @@ class UpdateControls:
             self.operation=read_json(self.work/'status.json').get('message','Starting the updated app…')
         self.render()
 
-    def compact_chip(self,compact):
-        text=self.running.replace(' ','\n',1) if compact else self.running
-        if self.version.get_text()!=text: self.version.set_text(text)
-
     def row_hover(self,inside):
         self.hovered=inside; self.render()
 
@@ -82,7 +78,7 @@ class UpdateControls:
         elif self.result=='current':
             caption='No update is available'
         elif available and self.hovered:
-            caption=compact_version(self.manifest['version'].removeprefix('Centaur GTK4 '))+' is available'
+            caption=release_label(self.manifest['version'])+' is available'
             tint=True
         self.icon.set_state(icon,self.fraction if busy else 0.)
         if self.status.get_text()!=caption: self.status.set_text(caption)
@@ -94,7 +90,7 @@ class UpdateControls:
             self.button.set_label(action)
             self.button.set_size_request(114 if action=='Check for updates' else 56,32)
         self.button.set_sensitive(not (self.checking or busy or self.result=='complete'))
-        if available: accessible(self.button,action,compact_version(self.manifest['version'].removeprefix('Centaur GTK4 '))+' is available')
+        if available: accessible(self.button,action,release_label(self.manifest['version'])+' is available')
         else: accessible(self.button,action,'')
 
     def check(self,manual=False):
@@ -107,7 +103,7 @@ class UpdateControls:
         self.render()
         def worker():
             try:
-                manifest=check_update(os.environ.get('CENTAUR_GTK4_BUILD_ID','dev'),int(os.environ.get('CENTAUR_GTK4_SOURCE_TIME','0')))
+                manifest=check_update(self.owner.version(),int(os.environ.get('CENTAUR_GTK4_SOURCE_TIME','0')))
                 GLib.idle_add(self.checked_result,manifest,None,manual)
             except Exception as error: GLib.idle_add(self.checked_result,None,str(error),manual)
         threading.Thread(target=worker,daemon=True).start()

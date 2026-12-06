@@ -36,6 +36,7 @@ from desktop import APP_ID, launch_settings, register as register_desktop
 from import_ui import show_import
 from agent_activity import caption as activity_caption, details_text as activity_details
 from build_display import project_build_mentions
+from app_version import running_build
 from workspace_motion import ModeSwitch, Motion, MotionLayer, fill_rounded, reduced_motion, smoothstep
 from ui import (ASSETS, SIDEBAR, COMPACT_SIDEBAR, HEADER, CHAT_WIDTH, CHAT_MIN,
                 CHAT_MAX, Svg, original, picture, close_art, send_art, ProjectGrid, Composer, Stepper, Switch, WidthLimit, Modal, ZoomMenu,
@@ -460,7 +461,7 @@ class Centaur(Gtk.Application):
         self.scrollbar_timeout=GLib.timeout_add(900,hide)
 
     @staticmethod
-    def version(): return '0.4.0-preview+'+os.environ.get('CENTAUR_GTK4_BUILD_ID','dev')
+    def version(): return running_build()
 
     def open_repo(self):
         if self.data.get('sourcePath'): Gio.AppInfo.launch_default_for_uri(Path(self.data['sourcePath']).parent.as_uri(),None)
@@ -1802,7 +1803,6 @@ class Centaur(Gtk.Application):
         self.name_button.set_visible(not compact)
         self.profile_bar.set_orientation(Gtk.Orientation.VERTICAL if compact else Gtk.Orientation.HORIZONTAL)
         self.profile_bar.set_spacing(2 if compact else 10)
-        self.updates.compact_chip(compact)
         inset=24 if self.stack.get_width()<720 else 40
         margins(self.cards,inset)
         self.sharing_notices.set_margin_start(inset); self.sharing_notices.set_margin_end(inset)
@@ -2026,7 +2026,7 @@ def main():
     parser.add_argument('--report-dir',type=Path)
     parser.add_argument('--update-session',type=Path)
     parser.add_argument('--stop-host',action='store_true')
-    parser.add_argument('--version',action='version',version='Centaur GTK4 0.4.0-preview+'+os.environ.get('CENTAUR_GTK4_BUILD_ID','dev'))
+    parser.add_argument('--version',action='version',version='Centaur GTK4 '+running_build())
     args=parser.parse_args()
     desktop_root=launch_settings() if args.desktop_launch else None
     os.environ['PATH']=str(Path.home()/'.local/bin')+os.pathsep+os.environ.get('PATH','')

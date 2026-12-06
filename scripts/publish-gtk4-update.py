@@ -11,6 +11,9 @@ import sys
 import urllib.error
 import urllib.request
 
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'gtk4/embedding'))
+from app_version import release_order
+
 REPO='mattatgit/Centaur'
 RELEASE_TAGS = {'aarch64-linux': 'gtk4-preview', 'x86_64-linux': 'gtk4-preview-x86_64-linux'}
 # Protocol 1 clients pin this historical label as their GTK update stream.
@@ -26,7 +29,7 @@ def release_tag(manifest):
     return tag
 
 
-def publish(manifest,request):
+def prepare_publication(manifest,request):
     tag = release_tag(manifest)
     path='/repos/'+REPO+'/releases'
     try: previous=request('GET',path+'/tags/'+tag)
@@ -38,13 +41,16 @@ def publish(manifest,request):
     if manifest['system'] == 'x86_64-linux': title += ' (x86-64)'
     payload={'name':title,'body':json.dumps(manifest,indent=2),
              'draft':False,'prerelease':True}
+    order=release_order(manifest['version'])
     if previous:
-        try: old=json.loads(previous.get('body','{}'))
-        except ValueError: old={}
+        old=json.loads(previous['body'])
         if old.get('sourceTimestamp',0)>manifest['sourceTimestamp']:
             raise ValueError('Refusing to replace a newer published update with an older run.')
-        return request('PATCH',path+'/'+str(previous['id']),payload)
-    return request('POST',path,dict(payload,tag_name=tag,target_commitish=manifest['sourceRevision']))
+        old_order=release_order(old['version'])
+        if order<old_order or (order==old_order and old['sourceRevision']!=manifest['sourceRevision']):
+            raise ValueError('A different published build requires a higher release version.')
+        return 'PATCH',path+'/'+str(previous['id']),payload
+    return 'POST',path,dict(payload,tag_name=tag,target_commitish=manifest['sourceRevision'])
 
 
 def main():
@@ -56,6 +62,8 @@ def main():
         raise SystemExit('Supply one verified manifest for each GTK4 architecture.')
     if any(manifest['sourceRevision']!=os.environ.get('GITHUB_SHA') for manifest in manifests):
         raise SystemExit('Source revision mismatch.')
+    if len({manifest['version'] for manifest in manifests})!=1:
+        raise SystemExit('The two binaries must report the same release version.')
     token=os.environ['GH_TOKEN']
     def request(method,path,value=None):
         req=urllib.request.Request('https://api.github.com'+path,method=method,
@@ -64,8 +72,9 @@ def main():
                      'Content-Type':'application/json','X-GitHub-Api-Version':'2022-11-28',
                      'User-Agent':'Centaur-GTK4-Publisher'})
         with urllib.request.urlopen(req,timeout=30) as response: return json.load(response)
-    for manifest in manifests:
-        result=publish(manifest,request)
+    updates=[prepare_publication(manifest,request) for manifest in manifests]
+    for manifest,update in zip(manifests,updates):
+        result=request(*update)
         print('Published GTK4 update '+manifest['sourceRevision'][:7]+' at '+result['html_url'])
 
 
