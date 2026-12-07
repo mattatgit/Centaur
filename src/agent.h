@@ -36,7 +36,6 @@ public:
     static QJsonObject parseReply(const QByteArray &text, QString *error, EditIssue *issue = nullptr, QJsonValue *conflict = nullptr);
     QJsonValue reportedConflict() const { return m_reportedConflict; }
     EditIssue validationIssue() const { return m_issue; }
-    static QJsonObject prepareContext(QJsonObject state);
     static QJsonObject resolvePatch(const QJsonObject &patch, const QString &source, QString *error, EditIssue *issue = nullptr);
     QJsonObject diagnostics() const;
 signals:

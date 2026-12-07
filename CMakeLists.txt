@@ -42,6 +42,7 @@ add_library(centaur_core STATIC
     src/session_import.cpp
     src/collaboration.cpp src/collaboration.h
     src/irohbridge.cpp src/irohbridge.h
+    src/agentprompt.cpp src/agentprompt.h
     src/agent.cpp src/agent.h
     src/controller.cpp src/controller.h
     src/svgicon.cpp src/svgicon.h
@@ -53,6 +54,9 @@ target_compile_options(centaur_core PRIVATE -Wall -Wextra -Wpedantic)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT CENTAUR_SERVICE_ONLY)
     target_compile_definitions(centaur_core PUBLIC CENTAUR_WAYLAND=1)
 endif()
+qt_add_resources(centaur_core agent_prompts PREFIX "/centaur/prompts" BASE prompts FILES
+    prompts/gtk4-v1.md prompts/qml-v1.md
+    prompts/tasks/create.md prompts/tasks/edit.md prompts/tasks/correction.md prompts/tasks/import.md)
 qt_add_resources(centaur_core starter PREFIX "/" FILES templates/App.qml templates/App.gtk.json)
 file(GLOB DIALOGUE_ASSETS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" CONFIGURE_DEPENDS assets/dialogue/*.svg assets/dialogue/*.png)
 qt_add_resources(centaur_core dialogue_assets PREFIX "/" FILES ${DIALOGUE_ASSETS})
@@ -92,6 +96,11 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT CENTAUR_SERVICE_ONLY)
 endif()
 if(BUILD_TESTING)
     find_package(Qt6 REQUIRED COMPONENTS Test)
+    qt_add_executable(centaur-prompt-tests tests/tst_prompt.cpp)
+    target_link_libraries(centaur-prompt-tests PRIVATE centaur_core Qt6::Test)
+    qt_add_resources(centaur-prompt-tests prompt_fixtures PREFIX "/fixtures" BASE tests/fixtures/prompts FILES
+        tests/fixtures/prompts/editor.json tests/fixtures/prompts/requests.json tests/fixtures/prompts/digests.json)
+    add_test(NAME prompts COMMAND centaur-prompt-tests)
     qt_add_executable(centaur-tests tests/tst_core.cpp)
     target_link_libraries(centaur-tests PRIVATE centaur_core Qt6::Test)
     qt_add_executable(centaur-network-tests tests/tst_network.cpp)

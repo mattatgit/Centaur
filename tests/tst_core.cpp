@@ -2,6 +2,7 @@
 #include "workspace.h"
 #include "session.h"
 #include "agent.h"
+#include "agentprompt.h"
 #include "attachments.h"
 #include <QLocalServer>
 #include <QBuffer>
@@ -935,7 +936,7 @@ private slots:
             {"importDiagnostics",QJsonObject{{"results",QJsonArray{historical,current}},{"capabilities",QJsonObject{{"terminal",false}}}}},
             {"messages",QJsonArray{QJsonObject{{"author","Matt"},{"text","Hold the PTT button"},{"agentDiagnostics",QJsonObject{{"elapsedMs",180000}}}}}},
             {"decisions",QJsonArray{"Keep the existing app"}}};
-        const auto compact=Agent::prepareContext(state);
+        const auto compact=AgentPrompt::prepareContext(state);
         QVERIFY(!compact["sourceInspection"].toObject().contains("files"));
         QCOMPARE(compact["sourceInspection"].toObject()["paths"],state["sourceInspection"].toObject()["paths"]);
         QCOMPARE(compact["importDiagnostics"].toObject()["results"].toArray(),QJsonArray{current});
@@ -946,7 +947,7 @@ private slots:
         QVERIFY(state["messages"].toArray()[0].toObject().contains("agentDiagnostics"));
         QVERIFY(QJsonDocument(compact).toJson().size()<QJsonDocument(state).toJson().size()/20);
         auto pending=state; pending["import"]=QJsonObject{{"previewReady",false}};
-        QCOMPARE(Agent::prepareContext(pending),pending);
+        QCOMPARE(AgentPrompt::prepareContext(pending),pending);
     }
     void dimensionAndAnchorFailuresHavePreciseSafeCategories() {
         QFile f(":/templates/App.gtk.json"); QVERIFY(f.open(QIODevice::ReadOnly));

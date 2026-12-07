@@ -1,0 +1,11 @@
+{
+  "format": "gtk4-v1",
+  "width": 600,
+  "height": 842,
+  "designSystem": "centaur-basic-v1",
+  "files": {
+    "app.py": "import gi\ngi.require_version('Gtk', '4.0')\nfrom gi.repository import Gtk\n\ndef create_window(builder):\n    editor = builder.get_object('editor')\n    editor.set_wrap_mode(Gtk.WrapMode.NONE)\n    return builder.get_object('window')\n",
+    "app.ui": "<interface><object class=\"GtkWindow\" id=\"window\"><child><object class=\"GtkTextView\" id=\"editor\"/></child></object></interface>\n",
+    "style.css": "textview { font-family: Inter; font-size: 14px; }\n"
+  }
+}

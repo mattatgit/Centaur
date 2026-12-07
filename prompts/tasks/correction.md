@@ -1,0 +1,1 @@
+CORRECTION: Fulfil the same request against the supplied current source. Follow editCorrection, including its 1-based operation when present. Return only a focused patch, or a question if a design decision is genuinely required. Preserve activeDirections and conflict voting. No restore, whole-app proposal, tools, or file paths.

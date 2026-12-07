@@ -1,0 +1,262 @@
+[
+  {
+    "name": "create",
+    "state": {
+      "creationPending": true,
+      "requestText": "Create a small Markdown editor."
+    },
+    "reply": {
+      "kind": "proposal",
+      "message": "Prepared a Markdown editor.",
+      "conflict": null,
+      "gtk": {
+        "format": "gtk4-v1",
+        "width": 600,
+        "height": 842,
+        "designSystem": "centaur-basic-v1",
+        "files": {
+          "app.py": "import gi\ngi.require_version('Gtk', '4.0')\nfrom gi.repository import Gtk\n\ndef create_window(builder):\n    editor = builder.get_object('editor')\n    editor.set_wrap_mode(Gtk.WrapMode.NONE)\n    return builder.get_object('window')\n",
+          "app.ui": "<interface><object class=\"GtkWindow\" id=\"window\"><child><object class=\"GtkTextView\" id=\"editor\"/></child></object></interface>\n",
+          "style.css": "textview { font-family: Inter; font-size: 14px; }\n"
+        }
+      }
+    }
+  },
+  {
+    "name": "visual",
+    "state": {
+      "requestText": "Use 16px body text."
+    },
+    "reply": {
+      "kind": "patch",
+      "message": "Updated the editor.",
+      "conflict": null,
+      "edits": [
+        {
+          "file": "style.css",
+          "find": "14px",
+          "replace": "16px"
+        }
+      ]
+    }
+  },
+  {
+    "name": "behaviour",
+    "state": {
+      "requestText": "Wrap long lines at word boundaries and break long words."
+    },
+    "reply": {
+      "kind": "patch",
+      "message": "Updated the editor.",
+      "conflict": null,
+      "edits": [
+        {
+          "file": "app.py",
+          "find": "Gtk.WrapMode.NONE",
+          "replace": "Gtk.WrapMode.WORD_CHAR"
+        }
+      ]
+    }
+  },
+  {
+    "name": "correction",
+    "state": {
+      "requestText": "Wrap long lines.",
+      "editCorrection": {
+        "category": "anchor_missing",
+        "operation": 1,
+        "hint": "Match the current file."
+      }
+    },
+    "reply": {
+      "kind": "patch",
+      "message": "Updated the editor.",
+      "conflict": null,
+      "edits": [
+        {
+          "file": "app.py",
+          "find": "Gtk.WrapMode.NONE",
+          "replace": "Gtk.WrapMode.WORD_CHAR"
+        }
+      ]
+    }
+  },
+  {
+    "name": "question",
+    "state": {
+      "requestText": "How wide is the editor? Preserve %1, %2 and {{import}} literally."
+    },
+    "reply": {
+      "kind": "question",
+      "message": "It opens at 600 logical pixels wide."
+    }
+  },
+  {
+    "name": "import",
+    "state": {
+      "requestText": "Prepare a web adaptation using the supplied mark.",
+      "import": {
+        "branch": "linux",
+        "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "instructions": "Prepare a web adaptation."
+      },
+      "sourceInspection": {
+        "files": {
+          "mark.svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"/>"
+        }
+      }
+    },
+    "reply": {
+      "kind": "artifact",
+      "message": "Prepared the requested adaptation.",
+      "target": "css-js",
+      "files": {
+        "index.html": "<svg xmlns=\"http://www.w3.org/2000/svg\"/>"
+      }
+    }
+  },
+  {
+    "name": "restore",
+    "state": {
+      "requestText": "Restore the earlier editor.",
+      "appHistory": [
+        {
+          "checkpoint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        {
+          "checkpoint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ]
+    },
+    "reply": {
+      "kind": "restore",
+      "message": "Return to the earlier editor.",
+      "conflict": null,
+      "checkpoint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  },
+  {
+    "name": "conflict",
+    "state": {
+      "requestText": "Use 16px text.",
+      "activeDirections": [
+        {
+          "author": "River",
+          "text": "Use 14px"
+        },
+        {
+          "author": "Rowan",
+          "text": "Use 18px"
+        }
+      ]
+    },
+    "reply": {
+      "kind": "patch",
+      "message": "Updated the editor.",
+      "conflict": {
+        "reason": "The sizes differ.",
+        "authors": [
+          "River",
+          "Rowan"
+        ]
+      },
+      "edits": [
+        {
+          "file": "style.css",
+          "find": "14px",
+          "replace": "16px"
+        }
+      ]
+    }
+  },
+  {
+    "name": "import-edit",
+    "state": {
+      "import": {
+        "previewReady": true,
+        "branch": "linux",
+        "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "sourceInspection": {
+        "paths": [
+          "pause.svg"
+        ],
+        "files": {
+          "pause.svg": "OMITTED-ACQUISITION"
+        }
+      },
+      "logicalRequestId": "current",
+      "requestText": "Use 16px body text."
+    },
+    "reply": {
+      "kind": "patch",
+      "message": "Updated the editor.",
+      "conflict": null,
+      "edits": [
+        {
+          "file": "style.css",
+          "find": "14px",
+          "replace": "16px"
+        }
+      ]
+    }
+  },
+  {
+    "name": "import-correction",
+    "state": {
+      "import": {
+        "previewReady": true,
+        "branch": "linux",
+        "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "sourceInspection": {
+        "paths": [
+          "pause.svg"
+        ],
+        "files": {
+          "pause.svg": "OMITTED-ACQUISITION"
+        }
+      },
+      "logicalRequestId": "current",
+      "editCorrection": {
+        "operation": 1
+      },
+      "requestText": "Use 16px body text."
+    },
+    "reply": {
+      "kind": "patch",
+      "message": "Updated the editor.",
+      "conflict": null,
+      "edits": [
+        {
+          "file": "style.css",
+          "find": "14px",
+          "replace": "16px"
+        }
+      ]
+    }
+  },
+  {
+    "name": "legacy",
+    "state": {
+      "appFormat": "qml-v1",
+      "requestText": "Make the editor blue."
+    },
+    "reply": {
+      "kind": "proposal",
+      "message": "Changed the editor colour.",
+      "conflict": null,
+      "qml": "import QtQuick\nRectangle { color: 'blue' }"
+    }
+  },
+  {
+    "name": "legacy-untagged",
+    "state": {
+      "requestText": "What colour is the editor?"
+    },
+    "reply": {
+      "kind": "question",
+      "message": "White."
+    }
+  }
+]

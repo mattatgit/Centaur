@@ -48,7 +48,7 @@
             let relative = pkgs.lib.removePrefix (toString self + "/") path;
             in path == toString self || relative == "CMakeLists.txt"
               || builtins.any (directory: relative == directory || pkgs.lib.hasPrefix (directory + "/") relative)
-                [ "src" "templates" "assets" "tests" ];
+                [ "src" "templates" "assets" "tests" "prompts" ];
         } else self;
         nativeBuildInputs = with pkgs; [ cmake ninja qt6.wrapQtAppsHook ];
         buildInputs = libs;
