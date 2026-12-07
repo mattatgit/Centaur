@@ -24,10 +24,11 @@ QByteArray AgentPrompt::assemble(const QJsonObject &state, const QString &source
     const auto section = [error](const QString &name) {
         return readSection(":/centaur/prompts/" + name + ".md", error);
     };
-    const auto format =
-        state.contains("appFormat") ? state.value("appFormat").toString() : QStringLiteral("qml-v1");
+    const auto format = state.value("appFormat");
+    // Legacy projects can persist an absent format as JSON null during a shared edit.
     const bool gtk = format == "gtk4-v1";
-    if (!gtk && format != "qml-v1") {
+    const bool legacy = format.isUndefined() || format.isNull() || format == "" || format == "qml-v1";
+    if (!gtk && !legacy) {
         *error = "Could not prepare the request. This application format is unsupported.";
         return {};
     }
@@ -55,7 +56,7 @@ QByteArray AgentPrompt::assemble(const QJsonObject &state, const QString &source
                          QString::fromLatin1(
                              QCryptographicHash::hash(sourceBytes, QCryptographicHash::Sha256).toHex()));
             sections.append(edit);
-        } else if (!pendingImport) {
+        } else if (!pendingImport && state["creationPending"].toBool()) {
             sections.append(section("tasks/create"));
         }
     }

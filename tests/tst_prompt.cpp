@@ -101,10 +101,17 @@ class PromptTests : public QObject {
         QVERIFY(text.contains("# Edit the current GTK4 bundle"));
         QVERIFY(!text.contains("source_facts()"));
         QVERIFY(!text.contains("\"kind\":\"restore\""));
+        // A previously saved app with unreadable source can still discuss history or restore.
+        text = instructions({{"appFormat", "gtk4-v1"}}, "damaged JSON");
+        QVERIFY(!text.contains("# Prepare a complete app"));
+        QVERIFY(text.contains("\"kind\":\"restore\""));
         state = QJsonObject{{"appFormat", "qml-v1"}};
         text = instructions(state, "import QtQuick");
         QVERIFY(text.contains("Generate Qt"));
         QVERIFY(!text.contains("gtk4-v1"));
+        for (const QJsonValue tag : {QJsonValue(QJsonValue::Null), QJsonValue("")}) {
+            QCOMPARE(instructions({{"appFormat", tag}}, "import QtQuick"), text);
+        }
         QVERIFY(error.isEmpty());
     }
 
