@@ -62,6 +62,27 @@ Medians on ARM64 macOS. Each cell shows V0.4.1 → Phase 1. The five transport r
 
 Per revision, 18 of 18 workflows reached the expected outcome. Fifteen created or edited the app and three questions preserved its exact source. Each of the three injected bad anchors was rejected and recovered with one correction. All other cases completed on the first attempt. Timing differences at this scale do not establish an end-to-end speed gain.
 
+## Linux verification
+
+Both architectures passed the packaged prompt, core, LAN and Iroh suites and the native Wayland integration with two collaborating profiles. Each fast Python suite discovered 137 cases and skipped six environment-dependent cases. Three Figma reader tests passed per architecture. The review branch skipped the production publication job. [ARM64 job](https://github.com/mattatgit/Centaur/actions/runs/47728051558/job/146330883932) · [x86-64 job](https://github.com/mattatgit/Centaur/actions/runs/47728051558/job/146330884282)
+
+Tested candidate `4437bdb8f2bdfd960d7dc2f0e2cb71167b0d6add`. Each architecture completed all 18 baseline and all 18 candidate workflows. This includes 15 saved changes and three informational answers per architecture and revision. Each deliberately invalid anchor needed exactly one correction. The production GTK validator constructed the generated windows on an isolated Wayland display. The Host read the embedded prompts from disposable project directories.
+
+Median time from chat submission to verified completion, in milliseconds. Each cell shows V0.4.1 → Phase 1.
+
+| Workflow | ARM64 | x86-64 |
+| --- | ---: | ---: |
+| First creation | 277 → 278 | 236 → 223 |
+| Typography edit | 282 → 285 | 241 → 261 |
+| Line-wrapping edit | 279 → 278 | 218 → 213 |
+| Rejected edit and correction | 360 → 360 | 280 → 280 |
+| Question | 86 → 87 | 68 → 67 |
+| Imported preview and artwork | 282 → 286 | 224 → 230 |
+
+Example prompt sizes on Linux were 10,387 → 8,687 bytes for a small visual edit and 10,629 → 8,252 bytes for the corrective attempt in the line-wrapping task. In the six candidate workloads, median Host time to a ready prompt was 0–1 ms at the instrument’s millisecond resolution. Full trial records include first simulated activity, request sizes, correction counts, validation and saving. [Linux measurements](evidence/agent-prompt-phase1/linux-trials.json)
+
+The native tests use GitHub ARM64 and x86-64 Linux runners with the Nix packages. They did not use the owner’s VM, Framework, live Inkpad project or a provider account. The timings support a Phase 2 comparison with these fixtures. They do not predict model-generated edit success or interactive response speed.
+
 ## Workflow coverage
 
 GTK4 integration runs on the review branch and watches prompts, retained C++, networking, packaging and tests. It builds and exercises the packaged product on both Linux architectures. The historical native workflow still uses its prototype push branch and now includes prompt-only pull requests. Release jobs keep their existing publication conditions.
