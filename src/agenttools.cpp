@@ -220,7 +220,7 @@ QJsonObject AgentTools::checked(int code) {
     }
     m_checked = -1;
     static const QStringList categories{"python_syntax", "xml_syntax",  "bundle_contract",
-                                        "gtk_css",       "gtk_builder", "window_construction"};
+                                        "gtk_css",       "gtk_builder", "permission_denied"};
     return response(id, {{"error", code >= 21 && code <= 26 ? categories[code - 21] : "checker_unavailable"},
                          {"valid", false},
                          {"draft", m_version}});

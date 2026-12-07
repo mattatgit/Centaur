@@ -12,6 +12,31 @@ from gi.repository import Gio, GLib, Gtk
 from bundle import load_bundle, construct, StyleError, BuilderError
 
 
+def check(source):
+    # The coordinator receives fixed categories without raw exceptions or source text.
+    try:
+        bundle = load_bundle(source)
+    except PermissionError:
+        return 26
+    except ET.ParseError:
+        return 22
+    except SyntaxError:
+        return 21
+    except ValueError:
+        return 23
+    Gtk.init()
+    try:
+        window = construct(bundle)
+    except PermissionError:
+        return 26
+    except StyleError:
+        return 24
+    except BuilderError:
+        return 25
+    window.destroy()
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--check', action='store_true')
@@ -20,28 +45,7 @@ def main():
     parser.add_argument('--height', type=int)
     args = parser.parse_args()
     if args.check:
-        # The coordinator receives fixed categories without raw exceptions or source text.
-        try:
-            bundle = load_bundle(args.source)
-        except PermissionError:
-            return 26
-        except SyntaxError:
-            return 21
-        except ET.ParseError:
-            return 22
-        except ValueError:
-            return 23
-        Gtk.init()
-        try:
-            window = construct(bundle)
-        except PermissionError:
-            return 26
-        except StyleError:
-            return 24
-        except BuilderError:
-            return 25
-        window.destroy()
-        return 0
+        return check(args.source)
     bundle = load_bundle(args.source)
     app = Gtk.Application(application_id='org.centaur.GeneratedApp', flags=Gio.ApplicationFlags.NON_UNIQUE)
     def activate(application):

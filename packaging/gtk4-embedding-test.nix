@@ -6,6 +6,18 @@ let
     then import ./import-sandbox.nix { inherit pkgs; }
     else null;
   standalone = import ./standalone-runtime.nix { inherit pkgs; };
+  draftRuntime = import ./standalone-runtime.nix {
+    inherit pkgs;
+    worker = pkgs.writeText "centaur-validate-draft.py" ''
+      import sys
+      from pathlib import Path
+      if sys.argv[1:2] != ["validate"]:
+          sys.exit(1)
+      sys.path.insert(0, '${../gtk4/embedding}')
+      from runner import check
+      sys.exit(check(Path("/app/App.gtk.json")))
+    '';
+  };
   draftChecker = pkgs.writeTextFile {
     name = "centaur-private-draft-check";
     executable = true;
@@ -17,7 +29,7 @@ let
       sys.path.insert(0, '${../gtk4/embedding}')
       from deploy_install import NativeCheckError, validate
       config = {'systemdRun': '${pkgs.systemd}/bin/systemd-run', 'systemctl': '${pkgs.systemd}/bin/systemctl',
-                'xvfb': '${pkgs.xvfb-run}/bin/xvfb-run', 'runtime': '${standalone}',
+                'xvfb': '${pkgs.xvfb-run}/bin/xvfb-run', 'runtime': '${draftRuntime}',
                 'validationPath': '${pkgs.lib.makeBinPath [ pkgs.coreutils pkgs.xauth pkgs.xorg-server pkgs.util-linux ]}'}
       try:
           validate(config, 'org.centaur.App' + uuid.uuid4().hex, Path(sys.argv[1]).resolve(strict=True),

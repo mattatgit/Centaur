@@ -169,13 +169,37 @@ def main():
         )
     args.omp = package.root + "/bin/omp"
     args.editor = ROOT / "tests/fixtures/prompts/editor.json"
-    with subprocess.Popen(
-        [args.checker, args.editor], stdin=subprocess.PIPE
-    ) as preflight:
-        if preflight.wait(timeout=40) != 0:
-            sys.exit(
-                "The private GTK validation check failed before any model requests were submitted."
-            )
+    print(
+        "Checking reads, cancellation and two corrections with the local test provider.",
+        flush=True,
+    )
+    environment = {
+        k: os.environ[k]
+        for k in ("PATH", "LANG", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS")
+        if k in os.environ
+    }
+    with tempfile.TemporaryDirectory() as empty:
+        probe = subprocess.run(
+            [
+                sys.executable,
+                "-I",
+                HERE.with_name("check.py"),
+                "--omp",
+                args.omp,
+                "--bin-dir",
+                args.candidate / "bin",
+                "--checker",
+                args.checker,
+            ],
+            env=dict(environment, HOME=empty, CENTAUR_PORT="0"),
+            check=False,
+            cwd=empty,
+            timeout=300,
+        )
+    if probe.returncode:
+        sys.exit(
+            "The local tool check failed before the live comparison. Please share the final output."
+        )
     editor = json.loads(args.editor.read_bytes())
     rows = {
         r["name"]: r

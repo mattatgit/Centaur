@@ -1,5 +1,5 @@
 # Only reviewed, public runner inputs enter the Nix store. Private releases stay in XDG data.
-{ pkgs, bundle ? ../gtk4/embedding/bundle.py }:
+{ pkgs, bundle ? ../gtk4/embedding/bundle.py, worker ? ../gtk4/standalone/window.py }:
 let
   python = pkgs.python3.withPackages (p: [ p.pygobject3 p.pycairo ]);
   fonts = pkgs.runCommandNoCC "standalone-inter-fonts" {} ''
@@ -19,7 +19,7 @@ in pkgs.stdenvNoCC.mkDerivation {
     substitute ${../gtk4/standalone/file_portal.py} "$out/libexec/file_portal.py" \
       --replace-fail '@dbus@' '${pkgs.dbus}/bin/dbus-daemon'
     cp ${../gtk4/standalone/documents.py} "$out/libexec/documents.py"
-    cp ${../gtk4/standalone/window.py} "$out/libexec/window.py"
+    cp ${worker} "$out/libexec/window.py"
     cp ${../gtk4/standalone/launch.py} "$out/bin/standalone-launch"
     substituteInPlace "$out/bin/standalone-launch" \
       --replace-fail '@python@' '${python}/bin/python3' \
