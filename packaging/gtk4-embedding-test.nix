@@ -18,6 +18,25 @@ let
       sys.exit(check(Path("/app/App.gtk.json")))
     '';
   };
+  privateRuntime = runtime: let
+    closure = pkgs.closureInfo { rootPaths = [ runtime ]; };
+  in pkgs.writeShellScriptBin "standalone-launch" ''
+    exec ${pkgs.python3}/bin/python3 -I ${../gtk4/embedding/private_runtime.py} \
+      ${pkgs.bubblewrap}/bin/bwrap ${runtime}/libexec/worker ${closure}/store-paths "$@"
+  '';
+  renderRuntime = privateRuntime (import ./standalone-runtime.nix {
+    inherit pkgs;
+    worker = ../scripts/controlled-tools/render_worker.py;
+  });
+  precisionProbe = pkgs.writeShellScriptBin "centaur-fixture-render" ''
+    export XDG_RUNTIME_DIR=/run/user/$(${pkgs.coreutils}/bin/id -u)
+    export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+    exec ${pkgs.systemd}/bin/systemd-run --user --scope --collect --quiet \
+      -p MemoryMax=768M -p TasksMax=96 -p CPUQuota=100% -p RuntimeMaxSec=20s \
+      ${pkgs.python3.withPackages (p: [ p.pillow p.python-xlib ])}/bin/python3 -I ${../scripts/controlled-tools/render_probe.py} \
+      --modules ${../gtk4/embedding} --runtime ${renderRuntime} --xvfb ${pkgs.xorg-server}/bin/Xvfb \
+      --xdotool ${pkgs.xdotool}/bin/xdotool "$@"
+  '';
   draftChecker = pkgs.writeTextFile {
     name = "centaur-private-draft-check";
     executable = true;
@@ -29,7 +48,8 @@ let
       sys.path.insert(0, '${../gtk4/embedding}')
       from deploy_install import NativeCheckError, validate
       config = {'systemdRun': '${pkgs.systemd}/bin/systemd-run', 'systemctl': '${pkgs.systemd}/bin/systemctl',
-                'xvfb': '${pkgs.xvfb-run}/bin/xvfb-run', 'runtime': '${draftRuntime}',
+                'privateDisplay': ['${pkgs.python3}/bin/python3', '-I', '${../gtk4/embedding/private_display.py}',
+                                   '${pkgs.xorg-server}/bin/Xvfb'], 'runtime': '${privateRuntime draftRuntime}',
                 'validationPath': '${pkgs.lib.makeBinPath [ pkgs.coreutils pkgs.xauth pkgs.xorg-server pkgs.util-linux ]}'}
       try:
           validate(config, 'org.centaur.App' + uuid.uuid4().hex, Path(sys.argv[1]).resolve(strict=True),
@@ -200,7 +220,14 @@ PY
     gappsWrapperArgs+=(--set CENTAUR_GTK4_CASILDA_VERSION ${casilda.version})
   '';
   passthru = {
-    inherit python services importSandbox standalone draftChecker;
+    inherit python services importSandbox standalone draftChecker precisionProbe;
+    refinementCheck = pkgs.writeShellScriptBin "centaur-refinement-check" ''
+      export PATH="${pkgs.lib.makeBinPath [ pkgs.coreutils pkgs.xauth pkgs.xorg-server pkgs.util-linux ]}:$PATH"
+      exec ${pkgs.python3}/bin/python3 -I ${../scripts/controlled-tools/refinement_checks.py} \
+        --source ${../.} --systemd ${pkgs.systemd}/bin/systemd-run --systemctl ${pkgs.systemd}/bin/systemctl \
+        --runtime ${privateRuntime draftRuntime} --xvfb ${pkgs.xorg-server}/bin/Xvfb \
+        --old-display ${pkgs.xvfb-run}/bin/xvfb-run --sentinel ${pkgs.writeText "centaur-unrelated-test-sentinel" "synthetic"} "$@"
+    '';
     dbusConfig = "${pkgs.dbus}/share/dbus-1/session.conf";
     dbusForTests = pkgs.dbus;
     waylandTestSeat = import ./gtk4-test-seat.nix { inherit pkgs; };

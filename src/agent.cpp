@@ -77,6 +77,7 @@ Agent::Agent(QObject *parent, int deadlineMs, QString designSocket) : QObject(pa
             QString error;
             const auto reply = m_tools ? m_tools->finish(m_replyOutput) :
                 parseReply(m_structuredOutput ? m_replyOutput : m_textOutput, &error, &m_issue, &m_reportedConflict);
+            if (m_tools && reply.contains("conflict")) m_reportedConflict=reply["conflict"];
             m_timings["replyParsed"]=m_clock.elapsed();
             if (m_tools && reply.isEmpty()) {
                 m_issue={}; failRun("tool_response_invalid","The controlled request did not finish with a valid answer or checked submission."); return;
@@ -616,7 +617,9 @@ void Agent::startPrepared(const QString &projectPath,const QJsonObject &state,co
     const auto mode=qEnvironmentVariable("CENTAUR_AGENT_TOOLS");
     m_checkerPath=qEnvironmentVariable("CENTAUR_AGENT_DRAFT_CHECKER");
     const QFileInfo checker(m_checkerPath);
-    const bool editable=mode=="draft" && checker.isAbsolute() && checker.isFile() && checker.isExecutable();
+    const bool hybrid=mode=="hybrid";
+    const bool autoCheck=hybrid || mode=="iterative";
+    const bool editable=(mode=="draft" || autoCheck) && checker.isAbsolute() && checker.isFile() && checker.isExecutable();
     qint64 imageBytes=0;
     for (const auto &image:images) imageBytes+=QFileInfo(image).size();
     const bool controlled = (mode=="read-only" || editable) && toolBaseCurrent && admitToolPrompt &&
@@ -629,19 +632,12 @@ void Agent::startPrepared(const QString &projectPath,const QJsonObject &state,co
         if (bundle["format"]!="gtk4-v1" || bundle["files"].toObject().size()!=3) {
             failRun("tool_invalid_base","The current application revision could not be read."); return;
         }
-        m_tools=std::make_unique<AgentTools>(m_runId,state,bundle,editable);
-        QJsonObject context;
-        for (const auto key:{"name","revision","messages","requestText","requestAuthor","activeDirections",
-                             "requestComment","decisions","canvasAttached","visualReferences","referenceNote"})
-            if (state.contains(key)) context[key]=state[key];
-        for (const auto key:{"format","width","height","designSystem"}) context[key]=bundle[key];
-        if (editable) {
-            promptBytes=AgentPrompt::readSection(":/centaur/prompts/tasks/controlled-tools.md",&error).toUtf8()+"\n\n"+
-                AgentPrompt::readSection(":/centaur/prompts/design-guidance.md",&error).toUtf8()+"\nPROJECT AND CONVERSATION:\n"+
-                QJsonDocument(context).toJson(QJsonDocument::Compact);
-        } else promptBytes=AgentPrompt::readSection(":/centaur/prompts/common.md",&error).toUtf8()+
-            "\nThis is a read-only review. Use read_app_files for application contents. Return only a JSON question with kind and message.\n"+
-            QJsonDocument(context).toJson(QJsonDocument::Compact);
+        const bool inlineBundle=hybrid && AgentPrompt::canInlineBundle(source);
+        m_tools=std::make_unique<AgentTools>(m_runId,state,bundle,editable,autoCheck,inlineBundle);
+        const auto contract=hybrid ? AgentPrompt::Contract::Hybrid :
+            autoCheck ? AgentPrompt::Contract::Iterative :
+            editable ? AgentPrompt::Contract::Draft : AgentPrompt::Contract::ReadOnly;
+        promptBytes=AgentPrompt::assemble(state,source,&error,contract);
     } else promptBytes=AgentPrompt::assemble(state,source,&error);
     if (!error.isEmpty()) {
         failRun("agent_request_prepare", error);

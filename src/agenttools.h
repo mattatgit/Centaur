@@ -6,7 +6,8 @@
 // One snapshot and one pipe per Host request. No tool resolves a path on disk.
 class AgentTools {
   public:
-    AgentTools(QString run, const QJsonObject &state, const QJsonObject &bundle, bool editable = false);
+    AgentTools(QString run, const QJsonObject &state, const QJsonObject &bundle, bool editable = false,
+               bool autoCheck = false, bool directPatch = false);
     QJsonArray definitions() const;
     QJsonObject dispatch(const QJsonObject &frame, const QString &activeRun);
     bool editable() const { return m_editable; }
@@ -31,7 +32,7 @@ class AgentTools {
     QJsonObject edit(const QJsonObject &args);
     QJsonObject submit(const QJsonObject &args);
     QJsonObject response(const QString &id, const QJsonObject &data);
-    bool m_editable;
+    bool m_editable, m_autoCheck, m_directPatch;
     QJsonObject m_bundle, m_submission;
     QJsonArray m_history;
     int m_version = 0, m_checked = -1, m_checks = 0, m_edits = 0;

@@ -13,8 +13,10 @@ bool integer(const QJsonValue &value) {
 }
 } // namespace
 
-AgentTools::AgentTools(QString run, const QJsonObject &state, const QJsonObject &bundle, bool editable)
-    : m_run(std::move(run)), m_revision(state["revision"].toInt()), m_editable(editable), m_bundle(bundle) {
+AgentTools::AgentTools(QString run, const QJsonObject &state, const QJsonObject &bundle, bool editable,
+                       bool autoCheck, bool directPatch)
+    : m_run(std::move(run)), m_revision(state["revision"].toInt()), m_editable(editable),
+      m_autoCheck(autoCheck), m_directPatch(directPatch), m_bundle(bundle) {
     for (const auto &item : state["appHistory"].toArray()) {
         if (m_history.size() == 12)
             break;
@@ -70,7 +72,9 @@ QJsonArray AgentTools::definitions() const {
                {"reason", "authors"});
     add("app_history", "List up to twelve accepted checkpoints.", schema({}, {}));
     add("edit_app",
-        "Edit the private draft by unique exact replacements or windowSize. Supply the current draft number.",
+        m_autoCheck ? "Apply exact edits to this draft and return its native check result."
+                    : "Edit the private draft by unique exact replacements or windowSize. Supply the current "
+                      "draft number.",
         schema({{"draft", version}, {"edits", edits}, {"windowSize", size}}, {"draft", "edits"}));
     add("check_app", "Validate the exact private draft before submission.",
         schema({{"draft", version}}, {"draft"}));
@@ -154,11 +158,23 @@ QJsonObject AgentTools::dispatch(const QJsonObject &frame, const QString &active
         return response(id, a.isEmpty() ? QJsonObject{{"history", m_history}} : failure("invalid_arguments"));
     if (a["draft"].toInteger(-1) != m_version)
         return response(id, failure("stale_draft"));
-    if (name == "edit_app")
-        return response(id, edit(a));
+    if (name == "edit_app") {
+        if (m_autoCheck && m_checks >= 3)
+            return response(id, failure("check_limit"));
+        const auto changed = edit(a);
+        if (!m_autoCheck || changed.contains("error"))
+            return response(id, changed);
+        ++m_checks;
+        m_checkId = id;
+        caption = "validating";
+        return {};
+    }
     if (name == "submit_change")
         return response(id, submit(a));
-    if (name == "check_app" && a.size() == 1 && m_version > 0 && ++m_checks <= 3) {
+    if (m_autoCheck && name == "check_app" && a.size() == 1 && m_version > 0 && m_version == m_checked)
+        return response(id, {{"valid", true}, {"draft", m_version}});
+    if (name == "check_app" && a.size() == 1 && m_version > 0 && m_checks < 3) {
+        ++m_checks;
         m_checkId = id;
         caption = "validating";
         return {};
@@ -247,6 +263,10 @@ QJsonObject AgentTools::finish(const QByteArray &answer) const {
     const auto envelope = QJsonDocument::fromJson(answer).object();
     if (!m_submission.isEmpty())
         return envelope == QJsonObject{{"kind", "submitted"}} ? m_submission : QJsonObject{};
+    if (m_directPatch && m_editable && !m_edits && envelope["kind"] == "patch") {
+        QString error;
+        return Agent::parseReply(answer, &error);
+    }
     if (envelope["kind"] != "question" && !(m_editable && envelope["kind"] == "restore"))
         return {};
     if (envelope["kind"] == "restore") {

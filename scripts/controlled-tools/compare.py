@@ -82,6 +82,8 @@ def configure_validator(args, package_bin, work, mode, inject):
         CENTAUR_AGENT_TOOLS="draft" if mode == "candidate" else "",
         CENTAUR_AGENT_DRAFT_CHECKER=str(args.runner),
     )
+    if mode == "candidate" and getattr(args, "refinement", None):
+        os.environ["CENTAUR_AGENT_TOOLS"] = "hybrid"
     if inject:
         os.environ["BENCH_REJECT_FIRST"] = str(work / "rejected")
     else:
@@ -168,7 +170,13 @@ class Model(BaseHTTPRequestHandler):
         if state.marker in content:
             state.requests += 1
             state.http_bytes += size
-            if names:
+            state.schema_bytes += (
+                len(json.dumps(body.get("tools", []), separators=(",", ":")).encode())
+                if names
+                else 0
+            )
+            direct = state.refinement == "small" and state.case == "visual"
+            if names and not direct:
                 assert set(names) == {
                     "read_app_files",
                     "app_history",
@@ -177,7 +185,20 @@ class Model(BaseHTTPRequestHandler):
                     "submit_change",
                 }
                 done = [m for m in messages if m["role"] == "tool"]
-                if done and state.case == "correction" and len(done) == 3:
+                if (
+                    state.refinement
+                    and done
+                    and state.plan[len(done) - 1][0] == "edit_app"
+                ):
+                    assert (
+                        "gtk_css" if state.case == "correction" else "valid"
+                    ) in str(done[-1]["content"])
+                if (
+                    not state.refinement
+                    and done
+                    and state.case == "correction"
+                    and len(done) == 3
+                ):
                     category = (
                         "gtk_css" if state.verify_live_validator else "xml_syntax"
                     )
@@ -213,7 +234,11 @@ class Model(BaseHTTPRequestHandler):
                     match = re.search(r"baseSha256[^a-f0-9]{1,12}([a-f0-9]{64})", flat)
                     assert match, "Missing legacy base identity"
                     reply["baseSha256"] = match[1]
-                    if state.case == "correction" and "editCorrection" not in flat:
+                    if (
+                        not state.refinement
+                        and state.case == "correction"
+                        and "editCorrection" not in flat
+                    ):
                         reply["edits"] = [state.broken]
                 delta = {"content": json.dumps(reply)}
         elif names:
@@ -310,6 +335,7 @@ def main():
     parser.add_argument("--checker", type=Path, required=True)
     parser.add_argument("--omp", required=True)
     parser.add_argument("--trials", type=int, choices=range(1, 4), default=3)
+    parser.add_argument("--refinement", choices=("small", "large"))
     parser.add_argument("--verify-live-validator", action="store_true")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
@@ -326,6 +352,16 @@ def main():
         ThreadingHTTPServer(("127.0.0.1", 0), Model) as server,
     ):
         root = Path(temp)
+        if args.refinement:
+            cases = ("visual", "correction")
+            if args.refinement == "large":
+                editor = runpy.run_path(str(HERE.with_name("editor_fixture.py")))[
+                    "larger_editor"
+                ](editor)
+                args.editor = root / "larger-editor.json"
+                args.editor.write_text(json.dumps(editor))
+                assert args.editor.stat().st_size > 8192
+        server.refinement = args.refinement
         private = root / "agent"
         private.mkdir(mode=0o700)
         config = {
@@ -379,9 +415,9 @@ def main():
                             )
                             work = root / f"{trial}-{name}-{mode}"
                             work.mkdir()
-                            if args.verify_live_validator:
+                            if args.verify_live_validator or args.refinement:
                                 configure_validator(
-                                    args, args.bin_dir, work, mode, True
+                                    args, args.bin_dir, work, mode, name == "correction"
                                 )
                             observer = work / "observer"
                             observer.write_text(
@@ -394,10 +430,32 @@ def main():
                             server.row = rows[name]
                             server.marker = "Centaur comparative trial 42b6"
                             server.requests = 0
-                            server.http_bytes = 0
+                            server.http_bytes = server.schema_bytes = 0
                             fixture, server.plan, server.broken = scenario(
                                 name, rows[name], editor, server.marker
                             )
+                            if args.refinement:
+                                patch = rows[name]["reply"]["edits"]
+                                server.plan = (
+                                    []
+                                    if args.refinement == "small"
+                                    else [("read_app_files", {"file": "style.css"})]
+                                )
+                                server.plan.append(
+                                    ("edit_app", {"draft": 0, "edits": patch})
+                                )
+                                if name == "correction":
+                                    server.plan.append(("check_app", {"draft": 1}))
+                                server.plan.append(
+                                    (
+                                        "submit_change",
+                                        {
+                                            "draft": 1,
+                                            "message": fixture["message"],
+                                            "conflict": None,
+                                        },
+                                    )
+                                )
                             result = SAMPLE(
                                 args, work, name, fixture, replay_direct=False
                             )
@@ -408,7 +466,9 @@ def main():
                                 .splitlines()
                             ]
                             rpc = any(r["rpc"] for r in runtime)
-                            if args.verify_live_validator:
+                            if args.verify_live_validator or (
+                                args.refinement and name == "correction"
+                            ):
                                 assert (work / "rejected").is_file(), (
                                     "The Host did not run the injected validator"
                                 )
@@ -425,6 +485,9 @@ def main():
                                 "processes": len(runtime),
                                 "providerExchanges": server.requests,
                                 "providerRequestBytes": server.http_bytes,
+                                "toolSchemaBytesCompact": server.schema_bytes,
+                                "fixture": args.refinement or "original",
+                                "bundleBytes": args.editor.stat().st_size,
                                 "firstMeaningfulMs": first_meaningful(result["phases"]),
                                 "initialRequestBytes": result["requestBytes"]
                                 if rpc

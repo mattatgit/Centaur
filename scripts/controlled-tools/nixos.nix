@@ -14,6 +14,10 @@ let
     python3 ${centaur}/scripts/controlled-tools/compare.py --verify-live-validator --baseline ${baseline}/bin \
       --candidate ${candidate}/bin --omp ${omp}/bin/omp --checker ${checker}/bin/centaur-check-draft \
       --out /tmp/validator-preflight.jsonl
+    mkdir /tmp/refinement
+    bash ${centaur}/scripts/controlled-tools/refinement_suite.sh ${candidate.python}/bin/python3 ${centaur}/scripts/controlled-tools \
+      ${candidate}/bin ${omp}/bin/omp ${checker}/bin/centaur-check-draft ${baseline}/bin \
+      ${candidate.refinementCheck}/bin/centaur-refinement-check ${candidate.precisionProbe}/bin/centaur-fixture-render /tmp/refinement
     xvfb-run -a python3 ${centaur}/scripts/controlled-tools/compare.py --baseline ${baseline}/bin \
       --candidate ${candidate}/bin --omp ${omp}/bin/omp --checker ${checker}/bin/centaur-check-draft \
       --out /tmp/comparison.jsonl
@@ -46,6 +50,8 @@ in (pkgs.testers.runNixOSTest {
         ))
     if machine.execute("test -f /tmp/comparison.jsonl")[0] == 0:
         machine.copy_from_machine("/tmp/comparison.jsonl")
+    if machine.execute("test -d /tmp/refinement")[0] == 0:
+        machine.copy_from_machine("/tmp/refinement")
     assert status == 0, "The native tool gate or comparison failed"
   '';
 }).driver

@@ -6,6 +6,9 @@
 
 namespace AgentPrompt {
 QJsonObject prepareContext(QJsonObject state);
-QByteArray assemble(const QJsonObject &state, const QString &source, QString *error);
+inline bool canInlineBundle(const QString &source) { return source.toUtf8().size() <= 8192; }
+enum class Contract { Direct, ReadOnly, Draft, Iterative, Hybrid };
+QByteArray assemble(const QJsonObject &state, const QString &source, QString *error,
+                    Contract contract = Contract::Direct);
 QString readSection(const QString &resource, QString *error);
 } // namespace AgentPrompt

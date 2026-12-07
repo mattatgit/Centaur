@@ -115,6 +115,30 @@ class PromptTests : public QObject {
         QVERIFY(error.isEmpty());
     }
 
+    void controlledContractsShareGuidanceAndBoundUpfrontSource() {
+        QString error;
+        const auto source = QString::fromUtf8(readFile(":/fixtures/editor.json"));
+        const QJsonObject state{{"appFormat", "gtk4-v1"}};
+        for (auto contract : {AgentPrompt::Contract::Direct, AgentPrompt::Contract::Hybrid,
+                              AgentPrompt::Contract::Draft, AgentPrompt::Contract::ReadOnly}) {
+            const auto text = AgentPrompt::assemble(state, source, &error, contract);
+            QVERIFY(error.isEmpty());
+            for (auto resource : {"common", "gtk4-v1", "design-guidance"}) {
+                const auto shared =
+                    AgentPrompt::readSection(QString(":/centaur/prompts/%1.md").arg(resource), &error);
+                QCOMPARE(text.count(shared.toUtf8()), 1);
+            }
+            const bool direct =
+                contract == AgentPrompt::Contract::Hybrid || contract == AgentPrompt::Contract::Direct;
+            QCOMPARE(text.contains("CURRENT GTK4 BUNDLE:"), direct);
+            QCOMPARE(text.contains(digest(source.toUtf8())), direct);
+        }
+        const auto large = source + QString(8200, ' ');
+        const auto text = AgentPrompt::assemble(state, large, &error, AgentPrompt::Contract::Hybrid);
+        QVERIFY(!text.contains("CURRENT GTK4 BUNDLE:"));
+        QVERIFY(!text.contains("# Edit the current GTK4 bundle"));
+    }
+
     void invalidResourcesFailPreparation() {
         for (const QString &name :
              {":/missing.md", ":/fixtures/invalid.bin", ":/fixtures/empty.md", "relative/project.md"}) {

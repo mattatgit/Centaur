@@ -61,7 +61,8 @@ def validate(config, identity, source, cancelled=None, *, inspect_documents=Fals
     unit = 'centaur-deploy-' + uuid.uuid4().hex + '.scope'
     command = [config.get('systemdRun', '/run/current-system/sw/bin/systemd-run'), '--user', '--scope', '--collect', '--quiet', '--unit', unit,
                '-p', 'MemoryMax=768M', '-p', 'TasksMax=96', '-p', 'CPUQuota=100%', '-p', 'RuntimeMaxSec=30s',
-               config['xvfb'], '-a', '-s', '-screen 0 800x600x24 -nolisten tcp',
+               *(config['privateDisplay'] if 'privateDisplay' in config else
+                 [config['xvfb'], '-a', '-s', '-screen 0 800x600x24 -nolisten tcp']),
                config['runtime'] + '/bin/standalone-launch', 'inspect' if inspect_documents else 'validate', identity, str(source)]
     with tempfile.TemporaryDirectory() as temp:
         run = f'/run/user/{os.getuid()}'

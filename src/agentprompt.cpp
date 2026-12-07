@@ -19,7 +19,8 @@ QString AgentPrompt::readSection(const QString &resource, QString *error) {
     return {};
 }
 
-QByteArray AgentPrompt::assemble(const QJsonObject &state, const QString &source, QString *error) {
+QByteArray AgentPrompt::assemble(const QJsonObject &state, const QString &source, QString *error,
+                                 Contract contract) {
     error->clear();
     const auto section = [error](const QString &name) {
         return readSection(":/centaur/prompts/" + name + ".md", error);
@@ -38,11 +39,33 @@ QByteArray AgentPrompt::assemble(const QJsonObject &state, const QString &source
     QStringList sections{section("common"), section(gtk ? "gtk4-v1" : "qml-v1")};
     if (gtk)
         sections.append(section("design-guidance"));
-    if (!correction)
+    const auto sourceBytes = source.toUtf8();
+    const bool controlled = contract != Contract::Direct;
+    const bool inlineBundle =
+        (contract == Contract::Hybrid || contract == Contract::Iterative) && canInlineBundle(source);
+    if (controlled) {
+        if (!gtk) {
+            *error = "The controlled request requires a GTK4 application.";
+            return {};
+        }
+        if (contract == Contract::ReadOnly) {
+            sections.append(
+                "Only read_app_files is available. Return a JSON question with kind and message.");
+        } else {
+            sections.append(section("tasks/controlled-tools"));
+            if (contract == Contract::Hybrid || contract == Contract::Iterative)
+                sections.append(
+                    "edit_app automatically validates the resulting draft and returns valid or an error with "
+                    "its draft number. Correct a rejected draft using its actual current contents.");
+            else
+                sections.append(
+                    "After editing, use check_app to validate the exact draft before submitting.");
+        }
+    }
+    if (!controlled && !correction)
         sections.append(section("tasks/discussion-and-history"));
 
-    const auto sourceBytes = source.toUtf8();
-    if (gtk) {
+    if (gtk && (!controlled || (contract == Contract::Hybrid && inlineBundle))) {
         if (correction || (!pendingImport && !state["creationPending"].toBool() &&
                            !QJsonDocument::fromJson(sourceBytes).object().isEmpty())) {
             auto edit = section("tasks/edit");
@@ -55,14 +78,18 @@ QByteArray AgentPrompt::assemble(const QJsonObject &state, const QString &source
             edit.replace(marker,
                          QString::fromLatin1(
                              QCryptographicHash::hash(sourceBytes, QCryptographicHash::Sha256).toHex()));
+            if (inlineBundle)
+                sections.append(
+                    "For a precise edit to the supplied bundle, you may return a direct patch immediately. "
+                    "Once you attempt a private edit you must use checked submission.");
             sections.append(edit);
         } else if (!pendingImport && state["creationPending"].toBool()) {
             sections.append(section("tasks/create"));
         }
     }
-    if (correction) {
+    if (!controlled && correction) {
         sections.append(section("tasks/correction"));
-    } else if (!imported.isEmpty()) {
+    } else if (!controlled && !imported.isEmpty()) {
         sections.append(section("tasks/import"));
     }
     if (!error->isEmpty())
@@ -71,7 +98,22 @@ QByteArray AgentPrompt::assemble(const QJsonObject &state, const QString &source
     // All resource selection and interpolation finish before any request data is appended.
     QByteArray bytes = sections.join("\n\n").toUtf8();
     bytes += "\n\nPROJECT AND CONVERSATION:\n";
-    bytes += QJsonDocument(prepareContext(state)).toJson(QJsonDocument::Compact);
+    if (controlled) {
+        QJsonObject context;
+        for (const auto *key : {"name", "revision", "messages", "requestText", "requestAuthor",
+                                "activeDirections", "requestComment", "decisions", "canvasAttached",
+                                "visualReferences", "referenceNote", "annotations"})
+            if (state.contains(key))
+                context[key] = state[key];
+        const auto bundle = QJsonDocument::fromJson(sourceBytes).object();
+        for (const auto *key : {"format", "width", "height", "designSystem"})
+            context[key] = bundle[key];
+        bytes += QJsonDocument(context).toJson(QJsonDocument::Compact);
+        if (!inlineBundle)
+            return bytes;
+    } else {
+        bytes += QJsonDocument(prepareContext(state)).toJson(QJsonDocument::Compact);
+    }
     bytes += gtk ? "\n\nCURRENT GTK4 BUNDLE:\n" : "\n\nCURRENT App.qml:\n";
     bytes += sourceBytes;
     bytes += '\n';

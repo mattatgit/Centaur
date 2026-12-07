@@ -169,6 +169,40 @@ class ToolTests : public QObject {
         QCOMPARE(result["conflict"], finish["conflict"]);
         QCOMPARE(bundle["width"].toInt(), 600);
     }
+    void hybridDirectSubmissionRequiresAnUntouchedDraft() {
+        const QJsonObject bundle{
+            {"format", "gtk4-v1"},
+            {"width", 600},
+            {"height", 842},
+            {"designSystem", "test"},
+            {"files", QJsonObject{{"app.ui", "u"}, {"app.py", "p"}, {"style.css", "s"}}}};
+        AgentTools draft("r", {{"revision", 2}}, bundle, true, true, true);
+        draft.prompted = true;
+        draft.settled = true;
+        const QJsonObject patch{{"kind", "patch"},
+                                {"message", "Resize"},
+                                {"baseSha256", QString(64, 'a')},
+                                {"conflict", QJsonValue::Null},
+                                {"edits", QJsonArray{}},
+                                {"windowSize", QJsonObject{{"width", 612}}}};
+        const auto direct = QJsonDocument(patch).toJson();
+        QCOMPARE(draft.finish(direct), patch);
+        draft.settled = false;
+        QVERIFY(draft.finish(direct).isEmpty());
+        auto f =
+            call("1", {{"draft", 0}, {"edits", QJsonArray{}}, {"windowSize", QJsonObject{{"width", 612}}}});
+        f["toolName"] = "edit_app";
+        QVERIFY(draft.dispatch(f, "r").isEmpty());
+        QVERIFY(draft.checking());
+        QVERIFY(data(draft.checked(0))["valid"].toBool());
+        auto check = call("2", {{"draft", 1}});
+        check["toolName"] = "check_app";
+        QVERIFY(data(draft.dispatch(check, "r"))["valid"].toBool());
+        QCOMPARE(draft.metrics()["checks"].toInt(), 1);
+        draft.settled = true;
+        QVERIFY(draft.finish(direct).isEmpty());
+    }
+
     void boundedResultsAndCalls() {
         const auto file = QString("ok\n").repeated(200);
         AgentTools session("id", {{"revision", 1}}, {{"files", QJsonObject{{"app.py", file}}}});
