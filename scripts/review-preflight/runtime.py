@@ -15,6 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 NAME = "read_app_files"
 FILE = "style.css"
+PROMPT = "Read the stylesheet, then confirm. Fixture request 3acf."
 TOOL = {
     "name": NAME, "label": "Read application file", "description": "Read the test bundle's stylesheet.",
     "loadMode": "essential",
@@ -34,13 +35,20 @@ class Model(BaseHTTPRequestHandler):
             return
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         names = [t["function"]["name"] for t in body.get("tools", [])]
-        state.offers.append(names)
+        messages = body["messages"]
+        is_request = PROMPT in json.dumps(messages)
+        if is_request:
+            state.offers.append(names)
+        else:
+            state.other.append(names)
         turn = len(state.offers)
-        if names != [NAME] or turn > 2:
+        if (is_request and (names != [NAME] or turn > 2)) or (not is_request and names):
             self.send_error(400)
             return
-        messages = body["messages"]
-        if turn == 1:
+        if not is_request:
+            delta = {"content": "Available."}
+            reason = "stop"
+        elif turn == 1:
             if state.css in json.dumps(messages, ensure_ascii=False) or "font-size: 14px" in str(messages):
                 self.send_error(400)
                 return
@@ -102,7 +110,7 @@ def probe(exe, work, server):
             if kind == "response" and event.get("id") == "register":
                 assert event.get("success") and event["data"]["toolNames"] == [NAME]
                 registered = True
-                send({"id": "turn", "type": "prompt", "message": "Read the stylesheet, then confirm."})
+                send({"id": "turn", "type": "prompt", "message": PROMPT})
             elif kind == "host_tool_call":
                 assert registered and not called and event.get("toolName") == NAME
                 assert event.get("arguments") == {"file": FILE}
@@ -116,10 +124,12 @@ def probe(exe, work, server):
             elif kind == "agent_end":
                 break
         result = {"version": "19.3.0", "processes": 1, "registrationAcknowledged": registered,
-                  "advertisedToModel": server.offers, "hostToolCalled": called,
+                  "advertisedToModel": server.offers, "otherCalls": len(server.other),
+                  "otherCallsWithTools": sum(bool(tools) for tools in server.other), "hostToolCalled": called,
                   "resultReturnedToModel": server.received, "finalAnswer": answered}
         print(json.dumps(result), flush=True)
-        return registered and called and server.received and answered and server.offers == [[NAME], [NAME]]
+        return (registered and called and server.received and answered and not any(server.other)
+                and server.offers == [[NAME], [NAME]])
     finally:
         if proc.poll() is None:
             os.killpg(proc.pid, signal.SIGKILL)
@@ -132,6 +142,7 @@ if __name__ == "__main__":
     initial = hashlib.sha256(fixture.read_bytes()).digest()
     with tempfile.TemporaryDirectory() as work, ThreadingHTTPServer(("127.0.0.1", 0), Model) as server:
         server.offers = []
+        server.other = []
         server.received = False
         server.css = json.loads(fixture.read_bytes())["files"][FILE]
         threading.Thread(target=server.serve_forever, daemon=True).start()
