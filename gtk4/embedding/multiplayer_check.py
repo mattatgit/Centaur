@@ -221,9 +221,17 @@ def check_multiplayer(driver, folder, launch, click, message, bridge, env, host,
         until(lambda:control.data.get('snapshotReady'),'Host bridge unavailable')
         reply.write_text(json.dumps(dict(kind='proposal',message='Create the test board',conflict=None,gtk=starter)))
         control.send('create',name='Multiplayer Verification',description='Make a disposable collaboration app',generate=True)
-        pid=until(lambda:control.data.get('project',{}).get('id') if control.data.get('project',{}).get('name')=='Multiplayer Verification' else None,
-                  'Could not create multiplayer project')
-        projects(host,hw); click(host,hw,'open-'+pid); until(lambda:opened(host),'Host native app unavailable')
+        def generated_board():
+            project=control.data.get('project',{})
+            if project.get('name')=='Multiplayer Verification' and project.get('decisions') and not control.data.get('busy'):
+                return project
+        board=until(generated_board,'The multiplayer fixture did not finish creating its app')
+        pid=board['id']
+        projects(host,hw)
+        # Creating the first app changes the project list and replaces its tile.
+        until(lambda:any(p['id']==pid and p['revision']==board['revision'] for p in host()['projects']),
+              'The generated multiplayer revision did not reach the Host project list')
+        click(host,hw,'open-'+pid); until(lambda:opened(host),'Host native app unavailable')
         message(host,hw,'Project note from before sharing')
         click(guest,gw,'nav-settings'); click(guest,gw,'settings-name')
         driver.key('ctrl+a'); driver.type('Framework')

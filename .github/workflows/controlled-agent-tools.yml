@@ -2,6 +2,7 @@ name: Controlled agent tool gates
 on:
   push:
     branches: [codex/controlled-agent-tools-phase2]
+    paths-ignore: ['docs/**']
 permissions:
   contents: read
 jobs:
@@ -12,7 +13,7 @@ jobs:
         include:
           - runner: ubuntu-24.04
             system: x86_64-linux
-          - runner: ubuntu-24.04-arm
+          - runner: ubuntu-22.04-arm
             system: aarch64-linux
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
@@ -29,7 +30,7 @@ jobs:
         env:
           SYSTEM: ${{ matrix.system }}
         run: |
-          python3 - <<'PY'
+          nix shell --inputs-from . nixpkgs#python3 -c python3 - <<'PY'
           import os, sys, subprocess, hashlib
           from pathlib import Path
           sys.path.insert(0, 'gtk4/embedding')
@@ -47,7 +48,7 @@ jobs:
         run: |
           nix build -L .#gtk4-preview -o candidate
           nix build -L .#gtk4-preview.draftChecker -o checker
-      - name: Boot NixOS and compare six workflows against the signed V0.4.2 Host
+      - name: Retrieve the signed V0.4.2 comparison Host
         env:
           SYSTEM: ${{ matrix.system }}
         run: |
@@ -58,7 +59,10 @@ jobs:
           esac
           nix copy --from https://mattatgit-centaur.cachix.org --option require-sigs true --max-jobs 0 --builders '' "$baseline"
           nix store verify --sigs-needed 1 --option trusted-public-keys mattatgit-centaur.cachix.org-1:ouvsfGud6lFrvNNxpE1S5yGkNFm9J2WKtnIm38OSQ58= "$baseline"
-          export BASELINE="$baseline"
+          echo "BASELINE=$baseline" >> "$GITHUB_ENV"
+      - name: Compare six workflows in hardware-accelerated x86-64 NixOS
+        if: matrix.system == 'x86_64-linux'
+        run: |
           nix build --impure --expr 'import ./scripts/controlled-tools/nixos.nix {
             centaur = builtins.getFlake ("git+file://" + builtins.toString ./.);
             system = builtins.currentSystem;
@@ -69,6 +73,23 @@ jobs:
           driver=$(realpath driver)
           cd "$RUNNER_TEMP/vm"
           "$driver/bin/nixos-test-driver" -o "$RUNNER_TEMP/measured"
+      - name: Exercise the packaged Host and checker on native ARM64 with a loopback provider
+        if: matrix.system == 'aarch64-linux'
+        run: |
+          # ARM hosted runners lack nested KVM. Run the same unprivileged gate
+          # on the native CPU. The ARM NixOS acceptance run uses UTM.
+          python=$(nix build --no-link --print-out-paths .#gtk4-preview.python)
+          xvfb=$(nix build --no-link --print-out-paths --inputs-from . nixpkgs#xvfb-run)
+          sudo systemctl start "user@$(id -u).service"
+          mkdir "$RUNNER_TEMP/measured"
+          sudo unshare --net -- bash -ec '
+            ip link set lo up
+            user=$1 python=$2 scripts=$3 candidate=$4 omp=$5 checker=$6 xvfb=$7 baseline=$8 out=$9
+            runuser -u "$user" -- "$python" -I "$scripts/check.py" --bin-dir "$candidate" --omp "$omp" --checker "$checker"
+            exec runuser -u "$user" -- "$xvfb" -a "$python" -I "$scripts/compare.py" \
+              --candidate "$candidate" --omp "$omp" --checker "$checker" --baseline "$baseline" --out "$out"
+          ' sh "$(id -un)" "$python/bin/python3" "$PWD/scripts/controlled-tools" "$PWD/candidate/bin" \
+            "$OMP" "$PWD/checker/bin/centaur-check-draft" "$xvfb/bin/xvfb-run" "$BASELINE/bin" "$RUNNER_TEMP/measured/comparison.jsonl"
       - name: Save measured results
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
