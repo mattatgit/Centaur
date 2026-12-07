@@ -4,15 +4,89 @@ import argparse
 import json
 import os
 import socket
+import subprocess
 import sys
 import tempfile
 import time
 from pathlib import Path
 
 
+def check_cancel(args, config, root, bundle, identity, validate):
+    # Record just the name of the real user scope created by this invocation.
+    launcher = root / "record-unit"
+    unit_file = root / "unit"
+    launcher.write_text(
+        f"#!{sys.executable} -I\nimport os, sys\nfrom pathlib import Path\n"
+        f"Path({str(unit_file)!r}).write_text(sys.argv[sys.argv.index('--unit')+1])\n"
+        f"os.execv({args.systemd!r}, [{args.systemd!r}, *sys.argv[1:]])\n"
+    )
+    launcher.chmod(0o700)
+    env = dict(
+        os.environ,
+        XDG_RUNTIME_DIR=f"/run/user/{os.getuid()}",
+        DBUS_SESSION_BUS_ADDRESS=f"unix:path=/run/user/{os.getuid()}/bus",
+    )
+    group = None
+    pids = set()
+
+    def ready():
+        nonlocal group
+        if not unit_file.is_file():
+            return False
+        if group is None:
+            value = subprocess.run(
+                [
+                    args.systemctl,
+                    "--user",
+                    "show",
+                    unit_file.read_text(),
+                    "-p",
+                    "ControlGroup",
+                    "--value",
+                ],
+                check=False,
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            path = value.stdout.strip()
+            if not path.startswith("/") or ".." in Path(path).parts:
+                return False
+            group = Path("/sys/fs/cgroup") / path.lstrip("/")
+        try:
+            members = (group / "cgroup.procs").read_text().split()
+            names = [(Path("/proc") / pid / "cmdline").read_bytes() for pid in members]
+        except FileNotFoundError:
+            return False
+        if not any(b"/libexec/window.py" in name for name in names):
+            return False
+        pids.update(members)
+        return True
+
+    started = time.monotonic()
+    try:
+        validate(
+            dict(config, systemdRun=str(launcher)), identity, bundle, cancelled=ready
+        )
+    except InterruptedError:
+        elapsed = round(1000 * (time.monotonic() - started))
+    else:
+        raise AssertionError("The real worker never reached the cancellation point")
+    deadline = time.monotonic() + 2
+    while group.exists() and time.monotonic() < deadline:
+        time.sleep(0.03)
+    assert not group.exists() and pids
+    return {
+        "startToCleanupMs": elapsed,
+        "scopeRemoved": True,
+        "observedMembers": len(pids),
+    }
+
+
 def run(args, root):
     sys.path.insert(0, str(args.source / "gtk4/embedding"))
     from deploy_install import validate
+    from private_display import private_display
 
     editor = json.loads(
         (args.source / "tests/fixtures/prompts/editor.json").read_text()
@@ -79,8 +153,32 @@ def run(args, root):
         assert args.sentinel.is_file()
         validate(config, identity, bundle)
         validate(config, identity, bundle)
+    with private_display(args.xvfb) as first, private_display(args.xvfb) as second:
+        assert first["DISPLAY"] != second["DISPLAY"]
+        for env, allowed in (
+            (first, True),
+            (second, True),
+            (dict(first, XAUTHORITY=second["XAUTHORITY"]), False),
+        ):
+            access = subprocess.run(
+                [args.xdotool, "getdisplaygeometry"],
+                check=False,
+                env=env,
+                timeout=3,
+                capture_output=True,
+            )
+            assert (access.returncode == 0) == allowed, (
+                "Private display authentication mismatch"
+            )
+    editor["files"]["app.py"] = editor["files"]["app.py"].replace(
+        "    editor =", "    import time\n    time.sleep(8)\n    editor ="
+    )
+    bundle.write_text(json.dumps(editor))
+    cancellation = check_cancel(args, config, root, bundle, identity, validate)
     return {
         "validationMs": timings,
+        "separateAuthenticatedDisplays": True,
+        "cancellation": cancellation,
         "containment": [
             "host-file",
             "unrelated-store-object",
@@ -100,7 +198,7 @@ def run(args, root):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    for key in ("xvfb", "systemctl", "systemd", "runtime", "old-display"):
+    for key in ("xvfb", "systemctl", "systemd", "runtime", "old-display", "xdotool"):
         p.add_argument("--" + key, required=True)
     for key in ("source", "sentinel", "out"):
         p.add_argument("--" + key, type=Path, required=True)

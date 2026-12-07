@@ -97,12 +97,15 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--candidate", required=True, type=Path)
     p.add_argument("--checker", required=True, type=Path)
+    p.add_argument("--refinement-probe", type=Path)
     p.add_argument("--results", action="store_true")
     args = p.parse_args()
     if os.uname().machine != "x86_64" or not Path("/etc/NIXOS").exists():
         sys.exit("Run the live comparison on the physical NixOS Framework.")
     os.umask(0o077)
     receipt, args.model = settings()
+    if args.refinement_probe:
+        receipt = receipt.with_name("controlled-tools-refinement-live")
     receipt.mkdir(mode=0o700, parents=True, exist_ok=True)
     if args.results:
         for path in sorted(receipt.glob("*-*.json")):
@@ -199,11 +202,57 @@ def main():
                 timeout=300,
                 check=True,
             )
+        if args.refinement_probe and probe.returncode == 0:
+            for size in ("small", "large"):
+                subprocess.run(
+                    [
+                        sys.executable,
+                        "-I",
+                        HERE.with_name("compare.py"),
+                        "--refinement",
+                        size,
+                        "--trials",
+                        "1",
+                        "--baseline",
+                        Path(BASELINE) / "bin",
+                        "--candidate",
+                        args.candidate / "bin",
+                        "--omp",
+                        args.omp,
+                        "--checker",
+                        args.checker,
+                        "--out",
+                        Path(empty) / (size + "-preflight.jsonl"),
+                    ],
+                    env=local_env,
+                    cwd=empty,
+                    timeout=300,
+                    check=True,
+                )
+            small = json.loads(args.editor.read_bytes())
+            expected = json.loads(args.editor.read_bytes())
+            expected["files"]["style.css"] = expected["files"]["style.css"].replace(
+                "14px", "16px"
+            )
+            result = runpy.run_path(str(HERE.with_name("precision.py")))["compare"](
+                args.refinement_probe,
+                Path(empty) / "render-preflight",
+                small,
+                expected,
+                expected,
+            )
+            if (
+                result["rendered"] != "matched"
+                or not result["fontChangeVisibleInControl"]
+            ):
+                sys.exit(
+                    "The private render control failed before using the configured model."
+                )
     if probe.returncode:
         sys.exit(
             "The local tool check failed before the live comparison. Please share the final output."
         )
-    editor = json.loads(args.editor.read_bytes())
+    small_editor = json.loads(args.editor.read_bytes())
     rows = {
         r["name"]: r
         for r in json.loads((args.editor.parent / "requests.json").read_bytes())
@@ -222,13 +271,27 @@ def main():
             folder = root / suffix
             folder.mkdir()
             os.environ[name] = str(folder)
-        for index, name in enumerate(CASES):
+        sizes = ("small", "large") if args.refinement_probe else ()
+        cases = (
+            [(size, "correction") for size in sizes]
+            if sizes
+            else [(None, name) for name in CASES]
+        )
+        for index, (size, name) in enumerate(cases):
+            editor = small_editor
+            if size == "large":
+                editor = runpy.run_path(str(HERE.with_name("editor_fixture.py")))[
+                    "larger_editor"
+                ](small_editor)
+            if size:
+                args.editor = root / (size + ".json")
+                args.editor.write_text(json.dumps(editor))
             for mode in (
                 ("baseline", "candidate")
                 if index % 2 == 0
                 else ("candidate", "baseline")
             ):
-                key = name + "-" + mode
+                key = (size or name) + "-" + mode
                 # Reserve the submission before it starts. Restarting can only run previously unattempted cases.
                 try:
                     (receipt / (key + ".started")).touch(exist_ok=False)
@@ -245,6 +308,8 @@ def main():
                 harness["configure_validator"](
                     args, package / "bin", work, mode, name == "correction"
                 )
+                if size and mode == "candidate":
+                    os.environ["CENTAUR_AGENT_TOOLS"] = "iterative"
                 fixture, _, _ = harness["scenario"](name, rows[name], editor, "")
                 detail = {
                     "case": name,
@@ -254,6 +319,8 @@ def main():
                     "system": "x86_64-linux",
                 }
                 fixture.update(text=PROMPTS[name], assess=assessment(name, detail))
+                if size:
+                    detail.update(fixture=size, bundleBytes=args.editor.stat().st_size)
                 print("Running", key, flush=True)
                 try:
                     result = harness["SAMPLE"](
@@ -300,6 +367,49 @@ def main():
                         ),
                         providerUsage=[r["providerTokens"] for r in runtime],
                     )
+                    if size:
+                        # Take screenshots after the request clock has stopped. Only a
+                        # disposable fixture crosses the private render boundary.
+                        accepted_files = list(
+                            (work / name / "data/projects").glob("*/App.gtk.json")
+                        )
+                        if len(accepted_files) != 1:
+                            raise RuntimeError(
+                                "Unable to identify the disposable source"
+                            )
+                        accepted = json.loads(accepted_files[0].read_bytes())
+                        expected = fixture["expected"]
+                        detail["providerExchangesObserved"] = sum(
+                            len(r["providerTokens"] or []) for r in runtime
+                        )
+                        detail["precision"] = runpy.run_path(
+                            str(HERE.with_name("precision.py"))
+                        )["compare"](
+                            args.refinement_probe,
+                            receipt / ("frames-" + key),
+                            editor,
+                            expected,
+                            accepted,
+                            retain_sources=True,
+                        )
+                        precision = detail["precision"]
+                        scoped = (
+                            precision["changedFiles"] == ["style.css"]
+                            and not precision["metadataChanged"]
+                            and precision["cssAgainstRequestedResult"].get(
+                                "orderedDeclarationsMatch"
+                            )
+                            is True
+                        )
+                        detail["verified"] = bool(
+                            scoped
+                            and precision["rendered"] == "matched"
+                            and precision["fontChangeVisibleInControl"]
+                            and precision["typingChangedCanvas"]
+                            and detail["revision"] == 2
+                            and detail["expectedPath"]
+                            and detail["rejectionInjected"]
+                        )
                 except (
                     OSError,
                     ValueError,

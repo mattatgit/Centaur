@@ -13,10 +13,13 @@ bool integer(const QJsonValue &value) {
 }
 } // namespace
 
-AgentTools::AgentTools(QString run, const QJsonObject &state, const QJsonObject &bundle, bool editable,
-                       bool autoCheck, bool directPatch)
-    : m_run(std::move(run)), m_revision(state["revision"].toInt()), m_editable(editable),
-      m_autoCheck(autoCheck), m_directPatch(directPatch), m_bundle(bundle) {
+AgentTools::AgentTools(QString run, const QJsonObject &state, const QJsonObject &bundle,
+                       AgentPrompt::Contract contract)
+    : m_run(std::move(run)), m_revision(state["revision"].toInt()),
+      m_editable(contract == AgentPrompt::Contract::Draft || contract == AgentPrompt::Contract::Iterative ||
+                 contract == AgentPrompt::Contract::Hybrid),
+      m_autoCheck(contract == AgentPrompt::Contract::Iterative || contract == AgentPrompt::Contract::Hybrid),
+      m_directPatch(contract == AgentPrompt::Contract::Hybrid), m_bundle(bundle) {
     for (const auto &item : state["appHistory"].toArray()) {
         if (m_history.size() == 12)
             break;

@@ -175,7 +175,10 @@ class Model(BaseHTTPRequestHandler):
                 if names
                 else 0
             )
-            direct = state.refinement == "small" and state.case == "visual"
+            direct = state.refinement == "small" and state.case in (
+                "visual",
+                "question",
+            )
             if names and not direct:
                 assert set(names) == {
                     "read_app_files",
@@ -219,8 +222,27 @@ class Model(BaseHTTPRequestHandler):
                             }
                         ]
                     }
+                    if state.batched_reads and not done:
+                        second, arguments = plan[1]
+                        delta["tool_calls"].append(
+                            {
+                                "index": 1,
+                                "type": "function",
+                                "id": "call1",
+                                "function": {
+                                    "name": second,
+                                    "arguments": json.dumps(arguments),
+                                },
+                            }
+                        )
                     reason = "tool_calls"
                 elif state.case == "question":
+                    if state.refinement == "large":
+                        assert (
+                            len(done) == 2
+                            and "font-size" in str(done)
+                            and "create_window" in str(done)
+                        )
                     delta = {"content": json.dumps(state.row["reply"])}
                 else:
                     delta = {"content": '{"kind":"submitted"}'}
@@ -353,7 +375,7 @@ def main():
     ):
         root = Path(temp)
         if args.refinement:
-            cases = ("visual", "correction")
+            cases = ("visual", "correction", "question")
             if args.refinement == "large":
                 editor = runpy.run_path(str(HERE.with_name("editor_fixture.py")))[
                     "larger_editor"
@@ -434,7 +456,44 @@ def main():
                             fixture, server.plan, server.broken = scenario(
                                 name, rows[name], editor, server.marker
                             )
-                            if args.refinement:
+                            server.batched_reads = (
+                                args.refinement == "large"
+                                and name == "question"
+                                and trial > 0
+                            )
+                            if args.refinement == "large" and name == "question":
+                                fixture["text"] = (
+                                    "Which body font size and window factory are defined? "
+                                    + server.marker
+                                )
+                                fixture["message"] = (
+                                    "The body is 14px and create_window builds the window."
+                                )
+                                server.row = {
+                                    "reply": {
+                                        "kind": "question",
+                                        "message": fixture["message"],
+                                    }
+                                }
+                                server.plan = [
+                                    (
+                                        "read_app_files",
+                                        {
+                                            "file": "style.css",
+                                            "startLine": 1,
+                                            "endLine": 3,
+                                        },
+                                    ),
+                                    (
+                                        "read_app_files",
+                                        {
+                                            "file": "app.py",
+                                            "startLine": 1,
+                                            "endLine": 15,
+                                        },
+                                    ),
+                                ]
+                            elif args.refinement and name != "question":
                                 patch = rows[name]["reply"]["edits"]
                                 server.plan = (
                                     []
@@ -487,6 +546,7 @@ def main():
                                 "providerRequestBytes": server.http_bytes,
                                 "toolSchemaBytesCompact": server.schema_bytes,
                                 "fixture": args.refinement or "original",
+                                "batchedReads": bool(server.batched_reads and rpc),
                                 "bundleBytes": args.editor.stat().st_size,
                                 "firstMeaningfulMs": first_meaningful(result["phases"]),
                                 "initialRequestBytes": result["requestBytes"]

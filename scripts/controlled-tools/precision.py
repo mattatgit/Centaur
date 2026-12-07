@@ -2,11 +2,61 @@
 
 import json
 import subprocess
+from collections import Counter
 
 from PIL import Image, ImageChops
 
 
-def compare(probe, directory, before, expected, accepted):
+def css_scope(reference, actual):
+    import tinycss2
+
+    def rules(css):
+        result = []
+        for rule in tinycss2.parse_stylesheet(
+            css, skip_comments=True, skip_whitespace=True
+        ):
+            if rule.type != "qualified-rule":
+                return None
+            declarations = []
+            for item in tinycss2.parse_declaration_list(
+                rule.content, skip_comments=True, skip_whitespace=True
+            ):
+                if item.type != "declaration":
+                    return None
+                declarations.append(
+                    (
+                        item.lower_name,
+                        tinycss2.serialize(item.value).strip(),
+                        item.important,
+                    )
+                )
+            result.append(
+                (tinycss2.serialize(rule.prelude).strip(), tuple(declarations))
+            )
+        return result
+
+    old, new = rules(reference), rules(actual)
+    if old is None or new is None:
+        return {"comparable": False}
+
+    def properties(parsed):
+        return Counter(
+            (selector, prop, value, important)
+            for selector, declarations in parsed
+            for prop, value, important in declarations
+        )
+
+    a, b = properties(old), properties(new)
+    fields = sorted({key[1] for key in (a - b) + (b - a)})
+    return {
+        "comparable": True,
+        "orderedDeclarationsMatch": old == new,
+        "selectorsMatch": [r[0] for r in old] == [r[0] for r in new],
+        "differentPropertyNames": fields,
+    }
+
+
+def compare(probe, directory, before, expected, accepted, *, retain_sources=False):
     directory.mkdir(mode=0o700, parents=True, exist_ok=False)
     bundles = {"original": before, "expected": expected, "accepted": accepted}
     changed_files = sorted(
@@ -23,6 +73,9 @@ def compare(probe, directory, before, expected, accepted):
         "changedFiles": changed_files,
         "metadataChanged": metadata,
         "exactSource": expected == accepted,
+        "cssAgainstRequestedResult": css_scope(
+            expected["files"]["style.css"], accepted["files"].get("style.css", "")
+        ),
     }
     if accepted.get("format") != "gtk4-v1" or set(accepted.get("files", {})) != set(
         before["files"]
@@ -39,8 +92,16 @@ def compare(probe, directory, before, expected, accepted):
                 check=True,
                 timeout=24,
             )
+        except (OSError, subprocess.SubprocessError) as error:
+            return dict(
+                result,
+                rendered="unverified",
+                failedFrame=name,
+                failure=type(error).__name__,
+            )
         finally:
-            source.unlink(missing_ok=True)
+            if not retain_sources:
+                source.unlink(missing_ok=True)
     deltas = {}
     for state in ("initial", "typed"):
         with Image.open(directory / "expected" / (state + ".png")) as target:

@@ -122,7 +122,7 @@ class ToolTests : public QObject {
                                  {"width", 600},
                                  {"height", 842},
                                  {"designSystem", "centaur-basic-v1"}};
-        AgentTools draft("run", {{"revision", 5}}, bundle, true);
+        AgentTools draft("run", {{"revision", 5}}, bundle, AgentPrompt::Contract::Draft);
         draft.prompted = true;
         int seq = 0;
         auto invoke = [&](QString name, QJsonObject args) {
@@ -176,7 +176,7 @@ class ToolTests : public QObject {
             {"height", 842},
             {"designSystem", "test"},
             {"files", QJsonObject{{"app.ui", "u"}, {"app.py", "p"}, {"style.css", "s"}}}};
-        AgentTools draft("r", {{"revision", 2}}, bundle, true, true, true);
+        AgentTools draft("r", {{"revision", 2}}, bundle, AgentPrompt::Contract::Hybrid);
         draft.prompted = true;
         draft.settled = true;
         const QJsonObject patch{{"kind", "patch"},

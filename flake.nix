@@ -123,6 +123,14 @@
             exec ${candidate.python}/bin/python3 -I ${self}/scripts/controlled-tools/live.py \
               --candidate "${candidate}" --checker "${candidate.draftChecker}/bin/centaur-check-draft" "$@"
           '';
+          controlled-tools-refinement = let
+            candidate = self.packages.${system}.gtk4-preview;
+          in pkgs.writeShellScriptBin "controlled-tools-refinement" ''
+            export PATH="${pkgs.git}/bin:$PATH"
+            exec ${candidate.refinementPython}/bin/python3 -I ${self}/scripts/controlled-tools/live.py \
+              --candidate "${candidate}" --checker "${candidate.draftChecker}/bin/centaur-check-draft" \
+              --refinement-probe "${candidate.precisionProbe}/bin/centaur-fixture-render" "$@"
+          '';
           composer-peer-check = pkgs.writeShellScriptBin "composer-peer-check" ''
             exec ${self.packages.${system}.gtk4-preview}/bin/centaur-gtk4-integration-check --composer-peer "$@"
           '';

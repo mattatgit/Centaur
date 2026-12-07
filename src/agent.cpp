@@ -633,10 +633,10 @@ void Agent::startPrepared(const QString &projectPath,const QJsonObject &state,co
             failRun("tool_invalid_base","The current application revision could not be read."); return;
         }
         const bool inlineBundle=hybrid && AgentPrompt::canInlineBundle(source);
-        m_tools=std::make_unique<AgentTools>(m_runId,state,bundle,editable,autoCheck,inlineBundle);
-        const auto contract=hybrid ? AgentPrompt::Contract::Hybrid :
+        const auto contract=inlineBundle ? AgentPrompt::Contract::Hybrid :
             autoCheck ? AgentPrompt::Contract::Iterative :
             editable ? AgentPrompt::Contract::Draft : AgentPrompt::Contract::ReadOnly;
+        m_tools=std::make_unique<AgentTools>(m_runId,state,bundle,contract);
         promptBytes=AgentPrompt::assemble(state,source,&error,contract);
     } else promptBytes=AgentPrompt::assemble(state,source,&error);
     if (!error.isEmpty()) {

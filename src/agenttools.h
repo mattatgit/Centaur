@@ -1,4 +1,5 @@
 #pragma once
+#include "agentprompt.h"
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QSet>
@@ -6,8 +7,8 @@
 // One snapshot and one pipe per Host request. No tool resolves a path on disk.
 class AgentTools {
   public:
-    AgentTools(QString run, const QJsonObject &state, const QJsonObject &bundle, bool editable = false,
-               bool autoCheck = false, bool directPatch = false);
+    AgentTools(QString run, const QJsonObject &state, const QJsonObject &bundle,
+               AgentPrompt::Contract contract = AgentPrompt::Contract::ReadOnly);
     QJsonArray definitions() const;
     QJsonObject dispatch(const QJsonObject &frame, const QString &activeRun);
     bool editable() const { return m_editable; }

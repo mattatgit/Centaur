@@ -78,7 +78,7 @@ jobs:
         run: |
           # ARM hosted runners lack nested KVM. Run the same unprivileged gate
           # on the native CPU. The ARM NixOS acceptance run uses UTM.
-          python=$(nix build --no-link --print-out-paths .#gtk4-preview.python)
+          python=$(nix build --no-link --print-out-paths .#gtk4-preview.refinementPython)
           xvfb=$(nix build --no-link --print-out-paths --inputs-from . nixpkgs#xvfb-run)
           checks=$(nix build --no-link --print-out-paths .#gtk4-preview.refinementCheck)
           render=$(nix build --no-link --print-out-paths .#gtk4-preview.precisionProbe)
