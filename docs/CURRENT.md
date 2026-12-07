@@ -1,5 +1,16 @@
 # Current state
 
+## V0.4.2 Agent prompt and structure cleanup
+
+On 7 December 2026, Centaur published the accepted Phase 1 prompt changes for ARM64 and x86-64 NixOS. The sidebar shows **V0.4.2** and the diagnostic version is `Centaur GTK4 0.4.2+09b62fb`. The owner tested creation, a visual refinement, a functional change and an informational question on the physical Framework. The question preserved the editor at revision 4. [Published source](https://github.com/mattatgit/Centaur/commit/09b62fbe1a6d4e7543d7fa10265efcc8c75bc3ba) · [Phase 1 changes and measurements](AGENT_PROMPTS.md) · [Installation guide](NIXOS_INSTALL.md#update-from-centaur)
+
+| Architecture | Signed paths verified in an empty store | Production feed | CI package manifest |
+| --- | ---: | --- | --- |
+| ARM64 | 641 | [ARM64 feed](https://github.com/mattatgit/Centaur/releases/tag/gtk4-preview) | [ARM64 manifest](https://github.com/mattatgit/Centaur/actions/runs/47745422746/artifacts/16027339682) |
+| x86-64 | 610 | [x86-64 feed](https://github.com/mattatgit/Centaur/releases/tag/gtk4-preview-x86_64-linux) | [x86-64 manifest](https://github.com/mattatgit/Centaur/actions/runs/47745422746/artifacts/16027349393) |
+
+Both native jobs passed the desktop and collaboration tests, signed package retrieval, the Settings update and same-session GNOME relaunch. Each public feed matched its CI manifest and independently verified Cachix package. The V0.4.1 updater recognized V0.4.2 on both architectures, and the V0.4.2 updater recognized its own build as current. [Release checks](https://github.com/mattatgit/Centaur/actions/runs/47745422746)
+
 ## V0.4.1 App updater and sidebar version chip
 
 **V0.4.1 is published for ARM64 and x86-64 NixOS.** Both public feeds advertise source `257d73e3fa4a2ba2f8def883ff42dd4ac6cd07e4`. Its only change since the final updater correction is the README banner asset. The App section shows **V0.4.1** and the command-line version is `Centaur GTK4 0.4.1+257d73e`. [Published source](https://github.com/mattatgit/Centaur/commit/257d73e3fa4a2ba2f8def883ff42dd4ac6cd07e4) · [Signed release checks](https://github.com/mattatgit/Centaur/actions/runs/47723874386) · [Installation guide](NIXOS_INSTALL.md#update-from-centaur)

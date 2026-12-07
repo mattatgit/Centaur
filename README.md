@@ -6,7 +6,7 @@ Centaur is a native, collaborative workspace for building GTK4 applications. Eac
 
 Create an application, import an existing GitHub repository or local folder, and invite others to build with you. Centaur's AI agent helps investigate projects and make changes through conversation.
 
-**Centaur is preview software.** The signed GTK4 preview for ARM64 and x86-64 NixOS is **V0.4.1**. It includes managed agent setup and an updater in Settings. The design-system library and macOS releases are planned. [Release evidence](docs/CURRENT.md#v041-app-updater-and-sidebar-version-chip)
+**Centaur is preview software.** The signed GTK4 preview for ARM64 and x86-64 NixOS is **V0.4.2**. It includes managed agent setup and an updater in Settings. The design-system library and macOS releases are planned. [Release evidence](docs/CURRENT.md#v042-agent-prompt-and-structure-cleanup)
 
 ## Install on NixOS
 
