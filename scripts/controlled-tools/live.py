@@ -7,7 +7,6 @@ import os
 import queue
 import re
 import runpy
-import shlex
 import subprocess
 import sys
 import tempfile
@@ -50,26 +49,6 @@ def settings():
             "A selected provider and model are required in the regular Centaur Settings."
         )
     return state / "centaur-acceptance/controlled-tools-phase2-live", model
-
-
-def native_check():
-    # Use the same contained GTK worker on both sides of this comparison.
-    marker = os.environ.get("BENCH_REJECT_FIRST")
-    if marker:
-        try:
-            Path(marker).touch(exist_ok=False)
-        except FileExistsError:
-            pass
-        else:
-            return 24
-    checker = os.environ["BENCH_NATIVE_CHECKER"]
-    os.execv(checker, [checker, sys.argv[-1]])
-
-
-def script(path, args):
-    path.write_text("#!/bin/sh\nexec " + shlex.join(args) + ' "$@"\n')
-    path.chmod(0o700)
-    return path
 
 
 def assessment(name, details):
@@ -179,6 +158,7 @@ def main():
         if k in os.environ
     }
     with tempfile.TemporaryDirectory() as empty:
+        local_env = dict(environment, HOME=empty, CENTAUR_PORT="0")
         probe = subprocess.run(
             [
                 sys.executable,
@@ -191,11 +171,34 @@ def main():
                 "--checker",
                 args.checker,
             ],
-            env=dict(environment, HOME=empty, CENTAUR_PORT="0"),
+            env=local_env,
             check=False,
             cwd=empty,
             timeout=300,
         )
+        if probe.returncode == 0:
+            subprocess.run(
+                [
+                    sys.executable,
+                    "-I",
+                    HERE.with_name("compare.py"),
+                    "--verify-live-validator",
+                    "--baseline",
+                    Path(BASELINE) / "bin",
+                    "--candidate",
+                    args.candidate / "bin",
+                    "--omp",
+                    args.omp,
+                    "--checker",
+                    args.checker,
+                    "--out",
+                    Path(empty) / "preflight.jsonl",
+                ],
+                env=local_env,
+                cwd=empty,
+                timeout=300,
+                check=True,
+            )
     if probe.returncode:
         sys.exit(
             "The local tool check failed before the live comparison. Please share the final output."
@@ -210,7 +213,6 @@ def main():
     ).strip()
     os.environ.update({"BENCH_OWNER_" + name: os.environ.get(name, "") for name in XDG})
     os.environ.update(
-        BENCH_NATIVE_CHECKER=str(args.checker),
         QT_QPA_PLATFORM="offscreen",
         CENTAUR_PORT="0",
     )
@@ -235,24 +237,14 @@ def main():
                     continue
                 work = root / key
                 work.mkdir()
-                script(
+                harness["script"](
                     work / "observer",
                     [sys.executable, str(HERE.with_name("compare.py")), "--observe"],
                 )
-                args.runner = script(
-                    work / "native-check", [sys.executable, str(HERE), "--native-check"]
+                package = args.candidate if mode == "candidate" else Path(BASELINE)
+                harness["configure_validator"](
+                    args, package / "bin", work, mode, name == "correction"
                 )
-                os.environ.update(
-                    CENTAUR_AGENT_TOOLS="draft" if mode == "candidate" else "",
-                    CENTAUR_AGENT_DRAFT_CHECKER=str(args.runner),
-                )
-                if name == "correction":
-                    os.environ["BENCH_REJECT_FIRST"] = str(work / "rejected")
-                else:
-                    os.environ.pop("BENCH_REJECT_FIRST", None)
-                args.bin_dir = (
-                    args.candidate if mode == "candidate" else Path(BASELINE)
-                ) / "bin"
                 fixture, _, _ = harness["scenario"](name, rows[name], editor, "")
                 detail = {
                     "case": name,
@@ -284,7 +276,9 @@ def main():
                         "import-edit",
                     )
                     detail.update(
-                        verified=result["verified"],
+                        verified=result["verified"]
+                        and (name != "correction" or (work / "rejected").exists()),
+                        precisionPassed=result["verified"],
                         expectedPath=(rpc == expected_rpc and bool(runtime)),
                         processes=len(
                             (work / name / "invocations").read_text().splitlines()
@@ -327,6 +321,4 @@ def main():
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["--native-check"]:
-        sys.exit(native_check())
     main()

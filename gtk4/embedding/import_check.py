@@ -98,7 +98,12 @@ def check_imports(driver,folder,state,window,click,message,root,bundle,reply_fil
     assert actual==expected,(actual,expected)
     viewer.delete()
     click(state,window,'open-'+imported_id)
-    until(lambda:state()['project'].get('import',{}).get('status')=='readyToRun','Import state was lost on navigation')
+    def import_workspace_ready():
+        current=state()
+        return (current['page']=='workspace' and not current['motion']['workspaceRunning']
+                and current['project'].get('id')==imported_id
+                and current['project'].get('import',{}).get('status')=='readyToRun')
+    until(import_workspace_ready,'Imported workspace did not finish opening')
     click(state,window,'import-run')
     until(lambda:(state().get('child') or {}).get('ready'),'Explicit imported GTK preview did not start')
     assert marker.exists() and state()['project']['import']['previewReady']

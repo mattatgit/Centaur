@@ -42,6 +42,52 @@ def first_meaningful(phases):
     )
 
 
+def native_check():
+    # Use the same contained GTK worker on both sides of this comparison.
+    marker = os.environ.get("BENCH_REJECT_FIRST")
+    if marker:
+        try:
+            Path(marker).touch(exist_ok=False)
+        except FileExistsError:
+            pass
+        else:
+            return 24
+    checker = os.environ["BENCH_NATIVE_CHECKER"]
+    os.execv(checker, [checker, sys.argv[-1]])
+
+
+def script(path, args):
+    path.write_text("#!/bin/sh\nexec " + shlex.join(args) + ' "$@"\n')
+    path.chmod(0o700)
+    return path
+
+
+def configure_validator(args, package_bin, work, mode, inject):
+    # The desktop package wrapper sets its production GTK runner. Launch its
+    # exact underlying service binaries so this disposable Host gets the checker.
+    bridge = (package_bin / ".centaur-gtk4-bridge-wrapped").resolve(strict=True)
+    host = (package_bin / ".centaur-host-wrapped").resolve(strict=True)
+    if (
+        host.parent != bridge.parent
+        or bridge.name != "centaur-gtk4-bridge"
+        or host.name != "centaur-host"
+    ):
+        raise RuntimeError("Could not identify the packaged Centaur services")
+    args.bin_dir = bridge.parent
+    args.runner = script(
+        work / "native-check", [sys.executable, str(HERE), "--native-check"]
+    )
+    os.environ.update(
+        BENCH_NATIVE_CHECKER=str(args.checker),
+        CENTAUR_AGENT_TOOLS="draft" if mode == "candidate" else "",
+        CENTAUR_AGENT_DRAFT_CHECKER=str(args.runner),
+    )
+    if inject:
+        os.environ["BENCH_REJECT_FIRST"] = str(work / "rejected")
+    else:
+        os.environ.pop("BENCH_REJECT_FIRST", None)
+
+
 def observe(argv):
     omp = os.environ["BENCH_OMP"]
     # Only the runtime gets its ordinary profile back during a live trial.
@@ -132,7 +178,10 @@ class Model(BaseHTTPRequestHandler):
                 }
                 done = [m for m in messages if m["role"] == "tool"]
                 if done and state.case == "correction" and len(done) == 3:
-                    assert "xml_syntax" in str(done[-1]["content"])
+                    category = (
+                        "gtk_css" if state.verify_live_validator else "xml_syntax"
+                    )
+                    assert category in str(done[-1]["content"])
                 plan = state.plan
                 if len(done) < len(plan):
                     name, args = plan[len(done)]
@@ -261,6 +310,7 @@ def main():
     parser.add_argument("--checker", type=Path, required=True)
     parser.add_argument("--omp", required=True)
     parser.add_argument("--trials", type=int, choices=range(1, 4), default=3)
+    parser.add_argument("--verify-live-validator", action="store_true")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     args.omp = str(Path(args.omp).resolve())
@@ -268,6 +318,9 @@ def main():
     args.editor = FIXTURES / "editor.json"
     editor = json.loads(args.editor.read_bytes())
     rows = {r["name"]: r for r in json.loads((FIXTURES / "requests.json").read_bytes())}
+    # This preflight uses only the synthetic provider. It exercises precisely
+    # the same validator selection and single rejection as the live comparison.
+    cases = ("correction",) if args.verify_live_validator else CASES
     with (
         tempfile.TemporaryDirectory() as temp,
         ThreadingHTTPServer(("127.0.0.1", 0), Model) as server,
@@ -309,10 +362,11 @@ def main():
             CENTAUR_AGENT_DRAFT_CHECKER=str(args.checker.resolve()),
         )
         threading.Thread(target=server.serve_forever, daemon=True).start()
+        server.verify_live_validator = args.verify_live_validator
         try:
             with args.out.open("w") as output:
-                for trial in range(args.trials):
-                    for name in CASES:
+                for trial in range(1 if args.verify_live_validator else args.trials):
+                    for name in cases:
                         for mode in (
                             ("baseline", "candidate")
                             if trial % 2 == 0
@@ -325,6 +379,10 @@ def main():
                             )
                             work = root / f"{trial}-{name}-{mode}"
                             work.mkdir()
+                            if args.verify_live_validator:
+                                configure_validator(
+                                    args, args.bin_dir, work, mode, True
+                                )
                             observer = work / "observer"
                             observer.write_text(
                                 "#!/bin/sh\nexec "
@@ -350,6 +408,13 @@ def main():
                                 .splitlines()
                             ]
                             rpc = any(r["rpc"] for r in runtime)
+                            if args.verify_live_validator:
+                                assert (work / "rejected").is_file(), (
+                                    "The Host did not run the injected validator"
+                                )
+                                assert len(runtime) == (1 if rpc else 2), (
+                                    "The expected recovery path did not run"
+                                )
                             report = {
                                 "system": os.uname().machine,
                                 "case": name,
@@ -398,6 +463,8 @@ def main():
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--native-check"]:
+        sys.exit(native_check())
     if sys.argv[1:2] == ["--observe"]:
         sys.exit(observe(sys.argv[2:]))
     main()

@@ -86,6 +86,8 @@ jobs:
             ip link set lo up
             user=$1 python=$2 scripts=$3 candidate=$4 omp=$5 checker=$6 xvfb=$7 baseline=$8 out=$9
             runuser -u "$user" -- "$python" -I "$scripts/check.py" --bin-dir "$candidate" --omp "$omp" --checker "$checker"
+            runuser -u "$user" -- "$python" -I "$scripts/compare.py" --verify-live-validator \
+              --candidate "$candidate" --omp "$omp" --checker "$checker" --baseline "$baseline" --out "$(dirname "$out")/validator-preflight.jsonl"
             exec runuser -u "$user" -- "$xvfb" -a "$python" -I "$scripts/compare.py" \
               --candidate "$candidate" --omp "$omp" --checker "$checker" --baseline "$baseline" --out "$out"
           ' sh "$(id -un)" "$python/bin/python3" "$PWD/scripts/controlled-tools" "$PWD/candidate/bin" \

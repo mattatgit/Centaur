@@ -11,6 +11,9 @@ let
     cd /tmp
     python3 ${centaur}/scripts/controlled-tools/check.py --bin-dir ${candidate}/bin \
       --omp ${omp}/bin/omp --checker ${checker}/bin/centaur-check-draft
+    python3 ${centaur}/scripts/controlled-tools/compare.py --verify-live-validator --baseline ${baseline}/bin \
+      --candidate ${candidate}/bin --omp ${omp}/bin/omp --checker ${checker}/bin/centaur-check-draft \
+      --out /tmp/validator-preflight.jsonl
     xvfb-run -a python3 ${centaur}/scripts/controlled-tools/compare.py --baseline ${baseline}/bin \
       --candidate ${candidate}/bin --omp ${omp}/bin/omp --checker ${checker}/bin/centaur-check-draft \
       --out /tmp/comparison.jsonl
