@@ -6,7 +6,7 @@ Centaur is a native, collaborative workspace for building GTK4 applications. Eac
 
 Create an application, import an existing GitHub repository or local folder, and invite others to build with you. Centaur's AI agent helps investigate projects and make changes through conversation.
 
-**Centaur is preview software.** The signed GTK4 preview for ARM64 and x86-64 NixOS includes managed agent setup in `0.4.0-preview+4d824e6`. The design-system library and macOS releases are planned. [Release evidence](docs/CURRENT.md#managed-agent-release-on-3-december-2026)
+**Centaur is preview software.** The signed GTK4 preview for ARM64 and x86-64 NixOS is **V0.4.1**. It includes managed agent setup and an updater in Settings. The design-system library and macOS releases are planned. [Release evidence](docs/CURRENT.md#v041-app-updater-and-sidebar-version-chip)
 
 ## Install on NixOS
 
@@ -58,7 +58,7 @@ To collaborate across computers, use **Invite** to generate a secure, single-use
 
 ## Updating Centaur
 
-Open the regular installation and choose **Settings → App → Check for updates**. When an update is available, choose **Update app** and confirm the restart when you are ready. [Update instructions](docs/NIXOS_INSTALL.md#update-from-centaur)
+Click the version chip below your name to open **Settings → App**. A green dot means an update is available. Choose **Update** and confirm when you are ready to restart. On an earlier version, open **Settings → App → Update app**. [Update instructions](docs/NIXOS_INSTALL.md#update-from-centaur)
 
 Updates download verified packages, restart Centaur and preserve your existing project data.
 

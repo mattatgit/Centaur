@@ -1,53 +1,30 @@
 # GTK4 in-app updates
 
-The GTK4 preview has a small **App** section at the top of Settings. It shows
-the running version and short commit, an **Update app** button, and inline
-availability/progress/error text. Opening Settings checks once; clicking the
-button checks again if necessary and installs an available update. There is no
-unattended installation or separate update-management screen.
+In V0.4.1, the sidebar shows the running release number below the user's name.
+Click it to open **Settings → App**. A green dot means a verified compatible
+update is available. Centaur checks shortly after launch and then every 15 minutes.
+Opening Settings or choosing **Not now** keeps the offer available.
 
-The workspace also exposes the same updater in the chat footer. Its left-aligned
-version button replaces the former author/keyboard-hint text. Hovering or
-keyboard-focusing it shows **Update app** without changing its width. An 8px
-round badge uses the agent avatar's `#ccff00` when a verified newer publication
-is available. Clicking runs the same check/download/idle-gated restart as Settings;
-both actions are disabled during a check or update. Status and download MB appear
-to the right, right-aligned and wrapping when necessary. Errors remain visible
-there instead of requiring a switch to Settings. Routine availability/up-to-date
-text stays out of the footer unless the user asks to check.
-
-Availability is checked in the background shortly after launch and then every
-15 minutes, as well as through the existing Settings action. These checks never
-install automatically. A footer-initiated update restores the workspace and chat
-drafts; an update from Settings restores Settings. Older resume records retain
-their existing Settings fallback. The button is 24px high with the existing
-small Inter version style; its circular badge is 8×8px.
-
-While downloading, the existing inline status shows live compressed payload
-bytes, for example **Downloaded 123.4 of 468.5 MB** (decimal MB, one decimal
-place). Nix's remote path metadata supplies compressed sizes; an offline local
-query excludes already installed objects. Only HTTP NAR transfer activities
-count towards the counter, not metadata requests or uncompressed store writes.
-Parallel transfers and retries are combined per NAR URL without double-counting.
-Progress is written at most five times per second and the Settings view reads
-it through the existing transaction status. If size metadata is unavailable,
-the transferred MB still update without an invented total. Once copying ends,
-the status changes to **Download complete. Verifying the update…** before the
-existing signature/content checks and safe restart. Verification never counts
-as additional downloaded bytes.
+The App row shows the installed release. Hovering over an available update
+reveals the offered release. Choose **Update** to review the restart prompt.
+Settings shows measured download quantities in decimal MB and a ring that fills
+clockwise from the top. When totals are unavailable, it shows the current
+operation. Verification and installation have their own captions. Once the
+restarted window is ready and the installer confirms success, the row shows a
+checkmark and the new version, then returns to the installed-version caption.
+The workspace footer space is available to the conversation and composer.
 
 When Nix can identify the complete set of missing paths, the local download
-helper requests just those files. Settings and the chat footer report the file
+helper requests just those files. Settings reports the file
 checks before archive bytes arrive. If the helper encounters a connection
 failure or receives no archive bytes for 45 seconds, the updater makes one
 direct attempt against the same Cachix feed within the original ten-minute
 transfer limit. Both routes require the pinned signature verification for
 the full package before activation.
 
-The helper belongs to the version that starts an update. Consequently the
-download that first installs this counter still uses the previous version's
-status; subsequent downloads use the live counter. This does not change the
-update feed/protocol, profile activation, signature checks or recovery path.
+The version that starts an update owns the download UI and detached helper.
+Someone upgrading from the previous preview sees its progress controls until
+restart. The new window uses the V0.4.1 completion and sidebar presentation.
 
 Existing builds without architecture-specific updater support need a one-time
 install of the matching signed preview. Launch through the dedicated GTK
@@ -96,7 +73,7 @@ tag from the running machine and requires the manifest to name that architecture
 | `aarch64-linux` | `gtk4-preview` |
 | `x86_64-linux` | `gtk4-preview-x86_64-linux` |
 
-The two jobs can publish independently. Existing ARM64 installations continue
+The feed advertisement waits for both architecture jobs to pass. Existing ARM64 installations continue
 to use the original tag and protocol. The packaged import-diagnostic sandbox
 is available on ARM64 NixOS. On x86-64, fixed sandbox diagnostics report
 unavailable and ordinary read-only source inspection remains available.
@@ -104,8 +81,11 @@ unavailable and ordinary read-only source inspection remains available.
 The body names an immutable store path and source revision. The moving branch
 tip is never evaluated by the updater. An unpublished, failed, stale, wrong
 architecture, wrong package or unsupported-protocol build is not offered.
-Source timestamps prevent an older published build being offered as an upgrade;
-identical revisions are reported as up to date.
+Centaur compares the numeric major, minor and patch components of published
+versions. Older protocol-1 clients can still use the source timestamp and build
+identifier. For the next maintenance release, increment the patch in
+`gtk4/embedding/release-version`. Both signed binaries must report the same
+version, and publication refuses a different commit at an already used number.
 
 CI needs its existing Cachix secret and the workflow's standard `GITHUB_TOKEN`
 with `contents: write` for prerelease metadata. No client token or new user

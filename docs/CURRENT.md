@@ -1,5 +1,22 @@
 # Current state
 
+## V0.4.1 App updater and sidebar version chip
+
+**V0.4.1 is published for ARM64 and x86-64 NixOS.** Both public feeds advertise source `257d73e3fa4a2ba2f8def883ff42dd4ac6cd07e4`. Its only change since the final updater correction is the README banner asset. The App section shows **V0.4.1** and the command-line version is `Centaur GTK4 0.4.1+257d73e`. [Published source](https://github.com/mattatgit/Centaur/commit/257d73e3fa4a2ba2f8def883ff42dd4ac6cd07e4) · [Signed release checks](https://github.com/mattatgit/Centaur/actions/runs/47723874386) · [Installation guide](NIXOS_INSTALL.md#update-from-centaur)
+
+| Package | Signed paths verified in an empty store | Distribution record | Native update and restart |
+| --- | ---: | --- | --- |
+| ARM64 | 641 | [Manifest](https://github.com/mattatgit/Centaur/actions/runs/47723874386/artifacts/16019352778) | [Evidence](https://github.com/mattatgit/Centaur/actions/runs/47723874386/artifacts/16018897967) |
+| x86-64 | 610 | [Manifest](https://github.com/mattatgit/Centaur/actions/runs/47723874386/artifacts/16019531538) | [Evidence](https://github.com/mattatgit/Centaur/actions/runs/47723874386/artifacts/16019184715) |
+
+Both builds passed the native desktop and two-profile collaboration suites, signed installation, restart and same-session GNOME relaunch. Build independently verified both public package contents and signatures, compared each feed with its CI manifest, and checked the pinned first-install package path. The previous production updater at `4d824e6` recognizes V0.4.1 on both architectures. The released updater recognizes its own build as current. [ARM64 feed](https://github.com/mattatgit/Centaur/releases/tag/gtk4-preview) · [x86-64 feed](https://github.com/mattatgit/Centaur/releases/tag/gtk4-preview-x86_64-linux)
+
+On 7 December 2026 the owner approved the updater on the ARM64 NixOS VM and physical x86-64 Framework, with two final corrections. The sidebar chip now has a persistent grey background (`#EBEBEB`) that darkens on hover (`#CDD1CD`). The chip, Settings and updater captions use **V0.4.1**. Command-line diagnostics and the signed release manifests identify the underlying build. [Owner-reviewed source](https://github.com/mattatgit/Centaur/commit/26b86e34f2a75c4594c91e2a15e42d2fd1348753)
+
+The owner checked launch, navigation from the chip, manual update checks, no-update feedback, dot persistence, hover states, restart confirmation and **Not now** on both machines. Live owner inspection of the MB counter, clockwise ring, completion checkmark, updated version, cleared dot and return to the installed row is deferred. The editor footer removal also awaits independent owner inspection.
+
+The first Main release run caught an error message that created a native tooltip when background discovery failed. Centaur now keeps the message inline and exposes it to assistive technology through the Retry button. Updated native checks exercise both network and installation errors. [Initial release run](https://github.com/mattatgit/Centaur/actions/runs/47720617759) · [Corrected source](https://github.com/mattatgit/Centaur/commit/250e5773e6be70d75d7e80f946317cec34dd9e91) · [Regression run](https://github.com/mattatgit/Centaur/actions/runs/47721632526)
+
 ## Managed agent release on 3 December 2026
 
 The owner accepted `0.4.0-preview+c53ba42` on the physical x86-64 Framework and the ARM64 NixOS VM. The Main integration preserves the candidate's application code and original branch history. Its signed GTK4 release is **`0.4.0-preview+4d824e6`**. [Accepted source](https://github.com/mattatgit/Centaur/commit/c53ba4290719a4987cad2bcdc38415fae0bf99e4) · [Main integration](https://github.com/mattatgit/Centaur/commit/4d824e6669160315e53f52e01a9e95a07beaffcb)
