@@ -1,4 +1,6 @@
 #include "agenttools.h"
+#include "agent.h"
+#include <QCryptographicHash>
 #include <QJsonDocument>
 #include <QStringList>
 
@@ -11,8 +13,21 @@ bool integer(const QJsonValue &value) {
 }
 }
 
-AgentTools::AgentTools(QString run, const QJsonObject &state, const QJsonObject &bundle)
-    : m_run(std::move(run)), m_revision(state["revision"].toInt()), m_files(bundle["files"].toObject()) {}
+AgentTools::AgentTools(QString run, const QJsonObject &state, const QJsonObject &bundle, bool editable)
+    : m_run(std::move(run)), m_revision(state["revision"].toInt()), m_editable(editable), m_bundle(bundle) {
+    for (const auto &item:state["appHistory"].toArray()) {
+        if (m_history.size()==12) break;
+        const auto row=item.toObject();
+        m_history.append(QJsonObject{{"checkpoint",row["checkpoint"].toString().left(64)},
+                         {"time",row["time"].toString().left(64)},{"summary",row["summary"].toString().left(240)}});
+    }
+}
+
+QStringList AgentTools::names() const {
+    QStringList result;
+    for (const auto &tool:definitions()) result.append(tool.toObject()["name"].toString());
+    return result;
+}
 
 QJsonArray AgentTools::definitions() const {
     const QJsonObject number{{"type","integer"},{"minimum",1},{"maximum",1000000}};
@@ -20,12 +35,32 @@ QJsonArray AgentTools::definitions() const {
                                  {"startLine",number},{"endLine",number}};
     const QJsonObject parameters{{"type","object"},{"properties",properties},{"required",QJsonArray{"file"}},
                                  {"additionalProperties",false}};
-    return {QJsonObject{{"name","read_app_files"},{"label","Read application file"},{"loadMode","essential"},
-                        {"description","Read one file from this request's GTK bundle. Optional inclusive line range, up to 160 lines."},
-                        {"parameters",parameters}}};
+    QJsonArray tools;
+    auto add=[&](QString name, QString description, QJsonObject schema) {
+        tools.append(QJsonObject{{"name",name},{"label",name},{"loadMode","essential"},{"description",description},{"parameters",schema}});
+    };
+    auto schema=[](QJsonObject props, QJsonArray required) {
+        return QJsonObject{{"type","object"},{"additionalProperties",false},{"properties",props},{"required",required}};
+    };
+    add("read_app_files","Read one file from the current draft. Optional inclusive line bounds, up to 160 lines.",parameters);
+    if (!m_editable) return tools;
+    const QJsonObject version{{"type","integer"},{"minimum",0}}, string{{"type","string"}};
+    const auto operation=schema({{"file",properties["file"]},{"find",string},{"replace",string}},{"file","find","replace"});
+    const auto size=schema({{"width",number},{"height",number}},{});
+    const QJsonObject edits{{"type","array"},{"maxItems",12},{"items",operation}};
+    const auto conflict=schema({{"reason",string},{"authors",QJsonObject{{"type","array"},{"items",string}}}},{"reason","authors"});
+    add("app_history","List up to twelve accepted checkpoints.",schema({},{}));
+    add("edit_app","Edit the private draft by unique exact replacements or windowSize. Supply the current draft number.",
+        schema({{"draft",version},{"edits",edits},{"windowSize",size}},{"draft","edits"}));
+    add("check_app","Validate the exact private draft before submission.",schema({{"draft",version}},{"draft"}));
+    add("submit_change","Freeze a checked draft for the Host. Classify conflicts with active directions before submission.",
+        schema({{"draft",version},{"message",string},{"conflict",QJsonObject{{"anyOf",QJsonArray{QJsonObject{{"type","null"}},conflict}}}}},
+               {"draft","message","conflict"}));
+    return tools;
 }
 
 QJsonObject AgentTools::read(const QJsonObject &args) const {
+    const auto m_files=m_bundle["files"].toObject();
     const auto file = args["file"].toString();
     if (!allowed.contains(file) || !m_files[file].isString()) return failure("unknown_file");
     for (const auto &key : args.keys())
@@ -46,7 +81,7 @@ QJsonObject AgentTools::read(const QJsonObject &args) const {
         bytes += length;
     }
     if (next == first) return failure("line_exceeds_byte_limit");
-    return {{"file",file},{"revision",m_revision},{"startLine",first},{"endLine",next - 1},
+    return {{"file",file},{"revision",m_revision},{"draft",m_version},{"startLine",first},{"endLine",next - 1},
             {"totalLines",lines.size()},{"truncated",next <= lines.size() && (!args.contains("endLine") || next <= last)},
             {"text",contents}};
 }
@@ -60,9 +95,31 @@ QJsonObject AgentTools::dispatch(const QJsonObject &frame, const QString &active
     m_frames.insert(id);
     m_calls.insert(call);
     const auto args = frame["arguments"];
-    if (!args.isObject() || QJsonDocument(args.toObject()).toJson(QJsonDocument::Compact).size() > 2048) return {};
-    const auto data = frame["toolName"] == "read_app_files" ? read(args.toObject()) : failure("unknown_tool");
-    if (!data.contains("error")) caption = "reading_" + data["file"].toString();
+    const auto name=frame["toolName"].toString();
+    if (!args.isObject() || QJsonDocument(args.toObject()).toJson(QJsonDocument::Compact).size() >
+            (m_editable && name=="edit_app" ? 64000 : 2048)) return {};
+    if (!m_submission.isEmpty()) return {};
+    const auto a=args.toObject();
+    if (checking()) return response(id,failure("check_in_progress"));
+    if (name=="read_app_files") {
+        const auto data=read(a);
+        if (!data.contains("error")) caption="reading_"+data["file"].toString();
+        return response(id,data);
+    }
+    if (!m_editable) return response(id,failure("unknown_tool"));
+    if (name=="app_history") return response(id,a.isEmpty() ? QJsonObject{{"history",m_history}} : failure("invalid_arguments"));
+    if (a["draft"].toInteger(-1)!=m_version) return response(id,failure("stale_draft"));
+    if (name=="edit_app") return response(id,edit(a));
+    if (name=="submit_change") return response(id,submit(a));
+    if (name=="check_app" && a.size()==1 && m_version>0 && ++m_checks<=3) {
+        m_checkId=id;
+        caption="validating";
+        return {};
+    }
+    return response(id,failure(name=="check_app" ? "check_unavailable" : "unknown_tool"));
+}
+
+QJsonObject AgentTools::response(const QString &id,const QJsonObject &data) {
     const auto payload = QJsonDocument(data).toJson(QJsonDocument::Compact);
     const QJsonArray content{QJsonObject{{"type","text"},{"text",QString::fromUtf8(payload)}}};
     QJsonObject reply{{"type","host_tool_result"},{"id",id},{"result",QJsonObject{{"content",content}}},
@@ -71,4 +128,65 @@ QJsonObject AgentTools::dispatch(const QJsonObject &frame, const QString &active
     return m_bytes <= totalLimit ? reply : QJsonObject{};
 }
 
-QJsonObject AgentTools::metrics() const { return {{"calls",m_count},{"resultBytes",m_bytes}}; }
+QJsonObject AgentTools::metrics() const { return {{"calls",m_count},{"resultBytes",m_bytes},{"checks",m_checks},{"editAttempts",m_edits},{"draft",m_version}}; }
+
+QJsonObject AgentTools::edit(const QJsonObject &args) {
+    if (++m_edits>6) return failure("edit_limit");
+    auto patch=args;
+    patch.remove("draft");
+    for (const auto &field:patch.keys())
+        if (field!="edits" && field!="windowSize") return failure("invalid_arguments");
+    const auto source=QJsonDocument(m_bundle).toJson(QJsonDocument::Compact);
+    patch["baseSha256"]=QString::fromLatin1(QCryptographicHash::hash(source,QCryptographicHash::Sha256).toHex());
+    patch["kind"]="patch";
+    patch["message"]="Private draft edit";
+    patch["conflict"]=QJsonValue::Null;
+    QString error; EditIssue issue;
+    const auto result=Agent::resolvePatch(patch,QString::fromUtf8(source),&error,&issue);
+    if (result.isEmpty()) return {{"error",issue.category.isEmpty() ? "invalid_edit" : issue.category},
+                                  {"hint",issue.hint},{"operation",issue.operation},{"draft",m_version}};
+    m_bundle=result["gtk"].toObject();
+    m_checked=-1;
+    caption="editing_draft";
+    return {{"draft",++m_version},{"revision",m_revision}};
+}
+
+QJsonObject AgentTools::checked(int code) {
+    if (!checking()) return {};
+    const auto id=std::exchange(m_checkId,{});
+    if (code==0) {
+        m_checked=m_version;
+        return response(id,{{"valid",true},{"draft",m_version}});
+    }
+    m_checked=-1;
+    static const QStringList categories{"python_syntax","xml_syntax","bundle_contract","gtk_css","gtk_builder","window_construction"};
+    return response(id,{{"error",code>=21 && code<=26 ? categories[code-21] : "checker_unavailable"},
+                        {"valid",false},{"draft",m_version}});
+}
+
+QJsonObject AgentTools::submit(const QJsonObject &args) {
+    if (args.size()!=3 || !args.contains("message") || !args.contains("conflict") || m_version<1 ||
+        m_version!=m_checked) return failure("checked_draft_required");
+    QJsonObject proposal{{"kind","proposal"},{"conflict",args["conflict"]},{"message",args["message"]},{"gtk",m_bundle}};
+    QString error;
+    if (Agent::parseReply(QJsonDocument(proposal).toJson(QJsonDocument::Compact),&error).isEmpty())
+        return failure("invalid_submission");
+    m_submission=proposal;
+    return {{"draft",m_version},{"status","prepared"}};
+}
+
+QJsonObject AgentTools::finish(const QByteArray &answer) const {
+    if (!settled || checking()) return {};
+    const auto envelope=QJsonDocument::fromJson(answer).object();
+    if (!m_submission.isEmpty())
+        return envelope==QJsonObject{{"kind","submitted"}} ? m_submission : QJsonObject{};
+    if (envelope["kind"]!="question" && !(m_editable && envelope["kind"]=="restore")) return {};
+    if (envelope["kind"]=="restore") {
+        bool known=false;
+        for (const auto &row:m_history)
+            if (row.toObject()["checkpoint"]==envelope["checkpoint"]) known=true;
+        if (!known) return {};
+    }
+    QString error;
+    return Agent::parseReply(answer,&error);
+}

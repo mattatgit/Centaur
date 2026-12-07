@@ -45,6 +45,7 @@ private:
     qint64 requestElapsedMs() const;
     bool sameRecoveryBase(const QString &id, const QJsonObject &state) const;
     QJsonObject recoveryDetails(const QString &id, const QJsonObject &state, const QString &outcome) const;
+    void stopValidator();
     void applyProposal(const QString &id, QJsonObject state);
     void nextRequest();
     void retryRequest(QJsonObject &state);

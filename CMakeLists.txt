@@ -56,6 +56,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT CENTAUR_SERVICE_ONLY)
     target_compile_definitions(centaur_core PUBLIC CENTAUR_WAYLAND=1)
 endif()
 qt_add_resources(centaur_core agent_prompts PREFIX "/centaur/prompts" BASE prompts FILES
+    prompts/tasks/controlled-tools.md
     prompts/common.md prompts/gtk4-v1.md prompts/qml-v1.md prompts/design-guidance.md
     prompts/tasks/discussion-and-history.md
     prompts/tasks/create.md prompts/tasks/edit.md prompts/tasks/correction.md prompts/tasks/import.md)

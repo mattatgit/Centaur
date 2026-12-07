@@ -51,9 +51,15 @@ def runtime_config(cancelled=None, progress=None):
     return config
 
 
+class NativeCheckError(ValueError):
+    def __init__(self, code):
+        super().__init__('The saved application failed native GTK validation. Ask @build to correct the app.')
+        self.code = code
+
+
 def validate(config, identity, source, cancelled=None, *, inspect_documents=False):
     unit = 'centaur-deploy-' + uuid.uuid4().hex + '.scope'
-    command = ['/run/current-system/sw/bin/systemd-run', '--user', '--scope', '--collect', '--quiet', '--unit', unit,
+    command = [config.get('systemdRun', '/run/current-system/sw/bin/systemd-run'), '--user', '--scope', '--collect', '--quiet', '--unit', unit,
                '-p', 'MemoryMax=768M', '-p', 'TasksMax=96', '-p', 'CPUQuota=100%', '-p', 'RuntimeMaxSec=30s',
                config['xvfb'], '-a', '-s', '-screen 0 800x600x24 -nolisten tcp',
                config['runtime'] + '/bin/standalone-launch', 'inspect' if inspect_documents else 'validate', identity, str(source)]
@@ -74,13 +80,13 @@ def validate(config, identity, source, cancelled=None, *, inspect_documents=Fals
                 if inspect_documents and child.returncode == 10:
                     return ('text/markdown',)
                 if child.returncode:
-                    raise ValueError('The saved application failed native GTK validation. Ask @build to correct the app.')
+                    raise NativeCheckError(child.returncode)
                 return ()
             finally:
                 if child.poll() is None:
                     with contextlib.suppress(ProcessLookupError):
                         os.killpg(child.pid, signal.SIGKILL)
-                    subprocess.run(['/run/current-system/sw/bin/systemctl', '--user', 'stop', unit],
+                    subprocess.run([config.get('systemctl', '/run/current-system/sw/bin/systemctl'), '--user', 'stop', unit],
                                    env=env, timeout=8, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 

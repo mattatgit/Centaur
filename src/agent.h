@@ -57,6 +57,10 @@ private:
     QLocalSocket *m_designSocket = nullptr;
     std::unique_ptr<QTemporaryDir> m_visualDir;
     bool readToolEvent(const QJsonObject &event);
+    void startToolCheck();
+    void cancelToolCheck();
+    QProcess *m_checker = nullptr;
+    QString m_checkerPath;
     void writeToolFrame(const QJsonObject &frame);
     std::unique_ptr<AgentTools> m_tools;
     void readOutput();

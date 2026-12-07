@@ -75,10 +75,11 @@ Agent::Agent(QObject *parent, int deadlineMs, QString designSocket) : QObject(pa
                 return;
             }
             QString error;
-            const auto reply = parseReply(m_structuredOutput ? m_replyOutput : m_textOutput, &error, &m_issue, &m_reportedConflict);
+            const auto reply = m_tools ? m_tools->finish(m_replyOutput) :
+                parseReply(m_structuredOutput ? m_replyOutput : m_textOutput, &error, &m_issue, &m_reportedConflict);
             m_timings["replyParsed"]=m_clock.elapsed();
-            if (m_tools && reply["kind"]!="question") {
-                m_issue={}; failRun("tool_response_invalid","The read-only request did not return an informational answer."); return;
+            if (m_tools && reply.isEmpty()) {
+                m_issue={}; failRun("tool_response_invalid","The controlled request did not finish with a valid answer or checked submission."); return;
             }
             if (reply.isEmpty()) { m_failureCode="agent_response_invalid"; observe("failed",true); emit failed(error); emit failureReady(m_runId,error,diagnostics()); }
             else { observe("complete",true); emit completed(reply); emit resultReady(m_runId,reply); }
@@ -118,6 +119,7 @@ void Agent::observe(const QString &phase, bool force) {
 }
 
 void Agent::stopProcess() {
+    cancelToolCheck();
     closeDesignSocket();
 #ifdef Q_OS_UNIX
     // A new session isolates this invocation from the host and the next one.
@@ -606,23 +608,33 @@ void Agent::startPrepared(const QString &projectPath,const QJsonObject &state,co
     const auto model=m_requestedModel;
     QString error;
     const auto selected = runtime();
-    const bool controlled = qEnvironmentVariable("CENTAUR_AGENT_TOOLS")=="read-only" && toolBaseCurrent && admitToolPrompt &&
+    const auto mode=qEnvironmentVariable("CENTAUR_AGENT_TOOLS");
+    m_checkerPath=qEnvironmentVariable("CENTAUR_AGENT_DRAFT_CHECKER");
+    const QFileInfo checker(m_checkerPath);
+    const bool editable=mode=="draft" && checker.isAbsolute() && checker.isFile() && checker.isExecutable();
+    qint64 imageBytes=0;
+    for (const auto &image:images) imageBytes+=QFileInfo(image).size();
+    const bool controlled = (mode=="read-only" || editable) && toolBaseCurrent && admitToolPrompt &&
         selected["version"]=="19.3.0" && state["appFormat"]=="gtk4-v1" && !state["creationPending"].toBool() &&
         state["import"].toObject().isEmpty() && !state.contains("editCorrection") && !state.contains("approvedResolution") &&
-        images.isEmpty() && toolBaseCurrent(m_runId);
+        (images.isEmpty() || (editable && imageBytes<=200*1024)) && toolBaseCurrent(m_runId);
     QByteArray promptBytes;
     if (controlled) {
         const auto bundle=QJsonDocument::fromJson(source.toUtf8()).object();
         if (bundle["format"]!="gtk4-v1" || bundle["files"].toObject().size()!=3) {
             failRun("tool_invalid_base","The current application revision could not be read."); return;
         }
-        m_tools=std::make_unique<AgentTools>(m_runId,state,bundle);
+        m_tools=std::make_unique<AgentTools>(m_runId,state,bundle,editable);
         QJsonObject context;
         for (const auto key:{"name","revision","messages","requestText","requestAuthor","activeDirections",
                              "requestComment","decisions","canvasAttached","visualReferences","referenceNote"})
             if (state.contains(key)) context[key]=state[key];
         for (const auto key:{"format","width","height","designSystem"}) context[key]=bundle[key];
-        promptBytes=AgentPrompt::readSection(":/centaur/prompts/common.md",&error).toUtf8()+
+        if (editable) {
+            promptBytes=AgentPrompt::readSection(":/centaur/prompts/tasks/controlled-tools.md",&error).toUtf8()+"\n\n"+
+                AgentPrompt::readSection(":/centaur/prompts/design-guidance.md",&error).toUtf8()+"\nPROJECT AND CONVERSATION:\n"+
+                QJsonDocument(context).toJson(QJsonDocument::Compact);
+        } else promptBytes=AgentPrompt::readSection(":/centaur/prompts/common.md",&error).toUtf8()+
             "\nThis is a read-only review. Use read_app_files for application contents. Return only a JSON question with kind and message.\n"+
             QJsonDocument(context).toJson(QJsonDocument::Compact);
     } else promptBytes=AgentPrompt::assemble(state,source,&error);
@@ -639,8 +651,22 @@ void Agent::startPrepared(const QString &projectPath,const QJsonObject &state,co
         }
         m_tools->prompt={{"id",m_tools->promptId()},{"type","prompt"},{"message",QString::fromUtf8(promptBytes)}};
     }
+    if (controlled && !images.isEmpty()) {
+        QJsonArray parts;
+        for (const auto &image:images) {
+            QFile file(image);
+            QImageReader reader(image);
+            const auto mime=reader.format().toLower();
+            if ((mime!="png" && mime!="jpeg" && mime!="webp") || !file.open(QIODevice::ReadOnly)) {
+                failRun("reference_unavailable","Could not prepare the image for this request."); return;
+            }
+            parts.append(QJsonObject{{"type","image"},{"mimeType","image/"+QString::fromLatin1(mime)},
+                                     {"data",QString::fromLatin1(file.readAll().toBase64())}});
+        }
+        m_tools->prompt["images"]=parts;
+    }
     if (!model.isEmpty()) args << "--model" << model;
-    for (const auto &path : images) args << ("@" + path);
+    if (!controlled) for (const auto &path : images) args << ("@" + path);
     // Large conversations/sketch geometry exceed Linux's per-argument limit.
     // omp expands text attachments, so transfer the snapshot as a file.
     m_promptBytes=promptBytes.size();
@@ -695,7 +721,7 @@ bool Agent::readToolEvent(const QJsonObject &event) {
             writeToolFrame({{"id",m_tools->registrationId()},{"type","set_host_tools"},{"tools",m_tools->definitions()}});
         } else if (event["id"]==m_tools->registrationId()) {
             if (!m_tools->negotiated || m_tools->registered || event["command"]!="set_host_tools" || event["success"]!=true ||
-                event["data"].toObject()["toolNames"].toArray()!=QJsonArray{"read_app_files"}) return invalid();
+                event["data"].toObject()["toolNames"].toArray()!=QJsonArray::fromStringList(m_tools->names())) return invalid();
             if (!admitToolPrompt(m_runId)) return invalid();
             m_tools->registered=true;
             m_tools->prompted=true;
@@ -710,10 +736,14 @@ bool Agent::readToolEvent(const QJsonObject &event) {
     }
     if (type=="host_tool_call") {
         if (!toolBaseCurrent(m_runId)) return invalid();
+        const bool wasChecking=m_tools->checking();
         const auto result=m_tools->dispatch(event,m_runId);
-        if (result.isEmpty()) return invalid();
         if (!m_tools->caption.isEmpty()) observe(m_tools->caption,true);
-        writeToolFrame(result);
+        if (m_cancelled) return true;
+        if (result.isEmpty()) {
+            if (wasChecking || !m_tools->checking()) return invalid();
+            startToolCheck();
+        } else writeToolFrame(result);
         return true;
     }
     if (type=="agent_end") {
@@ -738,4 +768,52 @@ bool Agent::readToolEvent(const QJsonObject &event) {
     }
     if (m_tools->settled && (type.startsWith("message_") || type.startsWith("turn_"))) return invalid();
     return false;
+}
+
+void Agent::cancelToolCheck() {
+    if (!m_checker) return;
+    // EOF is the trusted worker's cancellation signal, including on Host death.
+    // It kills its transient systemd scope before removing the private input.
+    m_checker->closeWriteChannel();
+    m_checker=nullptr;
+}
+
+void Agent::startToolCheck() {
+    auto directory=std::make_shared<QTemporaryDir>();
+    QFile candidate(directory->filePath("App.gtk.json"));
+    const auto bytes=QJsonDocument(m_tools->draft()).toJson(QJsonDocument::Compact);
+    if (!directory->isValid() || !candidate.open(QIODevice::WriteOnly|QIODevice::NewOnly) ||
+            candidate.write(bytes)!=bytes.size() || !candidate.flush()) {
+        failRun("tool_check_prepare","Could not prepare the private draft for testing."); return;
+    }
+    candidate.close();
+    auto *process=new QProcess(this);
+    m_checker=process;
+    const auto run=m_runId;
+    process->setStandardOutputFile(QProcess::nullDevice());
+    process->setStandardErrorFile(QProcess::nullDevice());
+    auto done=[this,process,run,directory](int code) {
+        process->deleteLater();
+        if (m_checker!=process || !m_tools || m_cancelled || run!=m_runId) return;
+        m_checker=nullptr;
+        if (!toolBaseCurrent(run)) {
+            failRun("tool_stale_base","The project changed during validation. The draft was discarded."); return;
+        }
+        const auto response=m_tools->checked(code);
+        if (response.isEmpty()) failRun("tool_check_limit","The controlled request exceeded its result limit.");
+        else writeToolFrame(response);
+    };
+    connect(process,&QProcess::errorOccurred,this,[done](QProcess::ProcessError error) {
+        if (error==QProcess::FailedToStart) done(1);
+    });
+    connect(process,qOverload<int,QProcess::ExitStatus>(&QProcess::finished),this,
+            [done](int code,QProcess::ExitStatus status) { done(status==QProcess::NormalExit ? code : 1); });
+    process->setWorkingDirectory(directory->path());
+    process->start(m_checkerPath,{candidate.fileName()});
+    QTimer::singleShot(10000,process,[this,process,run] {
+        if (m_checker==process && run==m_runId) {
+            cancelToolCheck();
+            failRun("tool_check_deadline","The private app check exceeded its time limit.");
+        }
+    });
 }

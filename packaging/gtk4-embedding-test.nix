@@ -6,6 +6,28 @@ let
     then import ./import-sandbox.nix { inherit pkgs; }
     else null;
   standalone = import ./standalone-runtime.nix { inherit pkgs; };
+  draftChecker = pkgs.writeTextFile {
+    name = "centaur-private-draft-check";
+    executable = true;
+    destination = "/bin/centaur-check-draft";
+    text = ''
+      #!${pkgs.python3}/bin/python3 -I
+      import os, select, sys, uuid
+      from pathlib import Path
+      sys.path.insert(0, '${../gtk4/embedding}')
+      from deploy_install import NativeCheckError, validate
+      config = {'systemdRun': '${pkgs.systemd}/bin/systemd-run', 'systemctl': '${pkgs.systemd}/bin/systemctl',
+                'xvfb': '${pkgs.xvfb-run}/bin/xvfb-run', 'runtime': '${standalone}',
+                'validationPath': '${pkgs.lib.makeBinPath [ pkgs.coreutils pkgs.xauth pkgs.xorg-server pkgs.util-linux ]}'}
+      try:
+          validate(config, 'org.centaur.App' + uuid.uuid4().hex, Path(sys.argv[1]).resolve(strict=True),
+                   cancelled=lambda: bool(select.select([0], [], [], 0)[0]))
+      except NativeCheckError as error:
+          sys.exit(error.code if error.code in (21, 22, 23, 24, 25, 26) else 1)
+      except (InterruptedError, OSError, ValueError, TimeoutError):
+          sys.exit(1)
+    '';
+  };
   runtimeHash = pkgs.runCommand "centaur-native-runtime-nar-hash" {} ''
     ${pkgs.nix}/bin/nix --extra-experimental-features nix-command hash path ${standalone} > "$out"
   '';
@@ -166,7 +188,7 @@ PY
     gappsWrapperArgs+=(--set CENTAUR_GTK4_CASILDA_VERSION ${casilda.version})
   '';
   passthru = {
-    inherit python services importSandbox standalone;
+    inherit python services importSandbox standalone draftChecker;
     dbusConfig = "${pkgs.dbus}/share/dbus-1/session.conf";
     dbusForTests = pkgs.dbus;
     waylandTestSeat = import ./gtk4-test-seat.nix { inherit pkgs; };

@@ -185,7 +185,7 @@ Session::Session(const QString &root, QObject *parent, int agentDeadlineMs, int 
     connect(&m_recoveryLimit, &QTimer::timeout, this, [this] {
         const auto id=m_recoveryProject;
         if (id.isEmpty()) return;
-        if (m_validatingProject==id) { m_validatingProject.clear(); m_validator.kill(); }
+        if (m_validatingProject==id) { m_validatingProject.clear(); stopValidator(); }
         m_agent.cancel();
         m_agentProject=id;
         agentError("I couldn't complete this change in time.", "recovery_deadline");
@@ -260,7 +260,14 @@ Session::Session(const QString &root, QObject *parent, int agentDeadlineMs, int 
             const bool recovered=!base.isEmpty();
             const bool baseMatched=recovered && base.toLatin1()==appDigest(id).toHex()
                 && state["epoch"]==candidate["epoch"] && state["proposal"].toObject()["id"]==candidate["id"];
-            if (recovered && (!baseMatched
+            const auto controlled=candidate["controlledBase"].toObject();
+            const bool staleControlled=!controlled.isEmpty() && (controlled["revision"]!=state["revision"] ||
+                controlled["sha256"].toString().toLatin1()!=appDigest(id).toHex() ||
+                state["proposal"].toObject()["id"]!=candidate["id"] || state["epoch"]!=candidate["epoch"]);
+            if (staleControlled) {
+                addMessage(state,state["agentName"].toString(),"The project changed before the checked draft could be saved.","system");
+                if (state["proposal"].toObject()["id"]==candidate["id"]) state["proposal"]=QJsonObject();
+            } else if (recovered && (!baseMatched
                 || (m_recoveryLimit.isActive() && requestElapsedMs()>=m_recoveryBudgetMs))) {
                 addMessage(state,state["agentName"].toString(),"I stopped before saving the change. The request expired or the project changed.","system");
                 recordConflictOutcome(state,candidate,"The proposed change was stopped before saving.");
@@ -364,7 +371,7 @@ Session::~Session() {
     disconnect(&m_agent, nullptr, this, nullptr);
     disconnect(&m_validator, nullptr, this, nullptr);
     m_agent.cancel();
-    if (m_validator.state() != QProcess::NotRunning) { m_validator.kill(); m_validator.waitForFinished(1000); }
+    if (m_validator.state() != QProcess::NotRunning) { stopValidator(); m_validator.waitForFinished(1000); }
     // Socket destruction emits disconnected. Tear these connections down while
     // the peer/buffer containers are still alive, before member destruction.
     disconnect(&m_client, nullptr, this, nullptr);
@@ -969,7 +976,7 @@ void Session::handle(const QJsonObject &command, QIODevice *sender) {
         if (m_agentProject == id) {
             m_agent.cancel(); m_agentProject.clear(); m_agentAuthor.clear();
         }
-        if (m_validatingProject == id) { m_validatingProject.clear(); m_validator.kill(); }
+        if (m_validatingProject == id) { m_validatingProject.clear(); stopValidator(); }
         const auto cancelled=recoveryDetails(id,state,"cancelled");
         endActivity(id);
         recordConflictOutcome(state, state["proposal"].toObject(), "The vote was cancelled. The app is unchanged.");
@@ -1061,6 +1068,10 @@ void Session::finishAgent(const QJsonObject &agentReply) {
     } else {
         if (reply["kind"] == "proposal" || reply["kind"] == "restore") {
             auto proposal = reply;
+            proposal.remove("controlledBase");
+            if (m_activeRequest["controlledStarted"].toBool())
+                proposal["controlledBase"]=QJsonObject{{"revision",m_requestRevision},{"sha256",QString::fromLatin1(m_requestDigest.toHex())},
+                                                        {"request",m_activeRequest["id"]}};
             proposal.remove("recoveryDetails"); proposal.remove("recoveryBase");
             proposal["focused"]=agentReply["kind"]=="patch";
             if (reply["kind"] == "proposal" && ((state["appFormat"] == "gtk4-v1") != reply["gtk"].isObject())) {
@@ -1096,7 +1107,7 @@ void Session::finishAgent(const QJsonObject &agentReply) {
                 if (identified.size() != authors.size() || voters.size() != authors.size() || voters.size() < 2) {
                     // A model's compromise is never an approved ordinary edit.
                     // Discard the candidate and regenerate from the original brief.
-                    if (m_corrections) {
+                    if (m_corrections || m_activeRequest["controlledStarted"].toBool()) {
                         m_agentProject=id; m_agentAuthor=requester;
                         agentError("I couldn't verify whose agreement was needed for this change.","recovery_voters_unverified");
                         return;
@@ -1266,6 +1277,11 @@ void Session::agentError(const QString &message, const QString &code) {
     QTimer::singleShot(0, this, &Session::nextRequest);
 }
 
+void Session::stopValidator() {
+    if (m_validatingProposal.contains("controlledBase")) m_validator.closeWriteChannel();
+    else m_validator.kill();
+}
+
 void Session::applyProposal(const QString &id, QJsonObject state) {
     const auto path = m_workspace.projectPath(id);
     const bool gtk = state["appFormat"] == "gtk4-v1";
@@ -1284,16 +1300,18 @@ void Session::applyProposal(const QString &id, QJsonObject state) {
     if (!gtk) { env.insert("QT_QPA_PLATFORM", "offscreen"); env.insert("QT_QUICK_BACKEND", "software"); }
     m_validator.setProcessEnvironment(env);
     activityTiming("validationStart",m_activities.value(id)["runId"].toString());
-    m_validator.start(runner(gtk), {"--check", candidate});
+    if (m_validatingProposal.contains("controlledBase"))
+        m_validator.start(qEnvironmentVariable("CENTAUR_AGENT_DRAFT_CHECKER"),{candidate});
+    else m_validator.start(runner(gtk), {"--check", candidate});
     advanceActivity(id,"validating");
     const auto proposalId=m_validatingProposal["id"];
     QTimer::singleShot(10000, &m_validator, [this, id, proposalId] {
-        if (m_validatingProject == id && m_validatingProposal["id"] == proposalId && m_validator.state() != QProcess::NotRunning) m_validator.kill();
+        if (m_validatingProject == id && m_validatingProposal["id"] == proposalId && m_validator.state() != QProcess::NotRunning) stopValidator();
     });
 }
 
 void Session::retryRequest(QJsonObject &state) {
-    if (m_activeRequest.isEmpty() || m_activeRequest.contains("resolution")) return;
+    if (m_activeRequest.isEmpty() || m_activeRequest.contains("resolution") || m_activeRequest["controlledStarted"].toBool()) return;
     auto request=m_activeRequest;
     if (state["id"]==m_recoveryProject && m_requestClock.isValid()) request["priorExecutionMs"]=requestElapsedMs();
     auto queue = state["agentQueue"].toArray(); queue.prepend(request); state["agentQueue"] = queue;

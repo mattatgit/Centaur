@@ -44,8 +44,11 @@ jobs:
           with open(os.environ['GITHUB_ENV'],'a') as env: print('OMP=' + package.root + '/bin/omp',file=env)
           PY
       - name: Build the candidate Host and run bounded tool tests
-        run: nix build -L .#gtk4-preview -o candidate
+        run: |
+          nix build -L .#gtk4-preview -o candidate
+          nix build -L .#gtk4-preview.draftChecker -o checker
+          sudo systemctl start "user@$(id -u).service"
       - name: Run the real Host and signed OMP with a loopback model
         run: |
-          sudo unshare --net -- bash -ec 'ip link set lo up; exec runuser -u "$1" -- python3 "$2" --bin-dir "$3" --omp "$4"' \
-            sh "$(id -un)" "$PWD/scripts/controlled-tools/check.py" "$PWD/candidate/bin" "$OMP"
+          sudo unshare --net -- bash -ec 'ip link set lo up; exec runuser -u "$1" -- python3 "$2" --bin-dir "$3" --omp "$4" --checker "$5"' \
+            sh "$(id -un)" "$PWD/scripts/controlled-tools/check.py" "$PWD/candidate/bin" "$OMP" "$PWD/checker/bin/centaur-check-draft"

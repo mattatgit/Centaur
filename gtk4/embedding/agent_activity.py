@@ -15,6 +15,7 @@ PHASES={
     'diagnostics':'Reviewing recorded diagnostics…', 'source_facts':'Reviewing recorded source facts…',
     'preparing_images':'Preparing attached images…', 'reading_stylesheet':'Reading style.css…',
     'reading_app.py':'Reading app.py…', 'reading_app.ui':'Reading app.ui…', 'reading_style.css':'Reading style.css…',
+    'editing_draft':'Editing the application…',
     'reading_microphone_icon':'Reading the microphone artwork…',
     'receiving_edit':'Preparing changes…',
     'correcting':"Correcting changes…",

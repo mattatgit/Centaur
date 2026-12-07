@@ -32,7 +32,35 @@ class Provider(BaseHTTPRequestHandler):
         state.rosters.append((primary, names))
         delta = {"content": "Available."}
         finish = "stop"
-        if primary:
+        if primary and state.editing:
+            if names != ["read_app_files","app_history","edit_app","check_app","submit_change"]:
+                self.send_error(400)
+                return
+            results = [m for m in messages if m["role"]=="tool"]
+            count = len(results)
+            if count:
+                value = str(results[-1].get("content"))
+                expected = ["textview", "checkpoint", "draft", "xml_syntax", "draft", "valid", "prepared"][count-1]
+                assert expected in value, (count, expected)
+            old = state.ui
+            steps = [
+                ("read_app_files", {"file":"style.css"}),
+                ("app_history", {}),
+                ("edit_app", {"draft":0,"edits":[{"file":"app.ui","find":old,"replace":old[:-1]}]}),
+                ("check_app", {"draft":1}),
+                ("edit_app", {"draft":1,"edits":[{"file":"app.ui","find":old[:-1],"replace":old}],"windowSize":{"width":612}}),
+                ("check_app", {"draft":2}),
+                ("submit_change", {"draft":2,"message":"Updated the window width.","conflict":None}),
+            ]
+            if count < len(steps):
+                name, args = steps[count]
+                delta = {"tool_calls":[{"index":0,"id":"step"+str(count),"type":"function",
+                          "function":{"name":name,"arguments":json.dumps(args)}}]}
+                finish = "tool_calls"
+            else:
+                state.completed = True
+                delta = {"content":json.dumps({"kind":"submitted"})}
+        elif primary:
             if names != ["read_app_files"]:
                 self.send_error(400)
                 return
@@ -72,6 +100,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--omp", required=True)
     parser.add_argument("--bin-dir", required=True, type=Path)
+    parser.add_argument("--checker", type=Path)
     args = parser.parse_args()
     args.editor = ROOT / "tests/fixtures/prompts/editor.json"
     args.model = "fixture/inkpad"
@@ -94,6 +123,8 @@ def main():
         server.rosters = []
         server.completed = False
         server.stopping = False
+        server.editing = False
+        server.ui = editor["files"]["app.ui"].strip()
         threading.Thread(target=server.serve_forever, daemon=True).start()
         fixture = {"expected": editor, "text": MARKER, "revision": 1, "state": {}, "message": ANSWER}
         try:
@@ -107,6 +138,18 @@ def main():
             stopped = sample(args, root, "cancel", dict(fixture, stopAt="reading_style.css"))
             print(json.dumps({"cancelledWithRevisionIntact": stopped["verified"], "activity": stopped["phases"]}))
             assert stopped["verified"]
+            if args.checker:
+                server.stopping=False
+                server.editing=True
+                server.completed=False
+                server.rosters.clear()
+                os.environ.update(CENTAUR_AGENT_TOOLS="draft", CENTAUR_AGENT_DRAFT_CHECKER=str(args.checker.resolve()))
+                args.runner=args.bin_dir/"centaur-gtk4-preview"
+                edit = dict(fixture, expected=dict(editor,width=612), revision=2, message="Updated the app.")
+                edited = sample(args,root,"native-edit",edit)
+                print(json.dumps({"nativeEditVerified":edited["verified"],"activity":edited["phases"],
+                                  "metrics":edited["controlledTools"],"exchanges":sum(1 for real,_ in server.rosters if real)}),flush=True)
+                assert edited["verified"] and server.completed
         finally:
             server.shutdown()
 
