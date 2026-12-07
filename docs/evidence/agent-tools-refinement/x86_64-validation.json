@@ -1,0 +1,53 @@
+{
+  "validation": {
+    "validationMs": {
+      "fixed": [
+        3574,
+        3521,
+        3521
+      ],
+      "ready": [
+        654,
+        704,
+        654
+      ]
+    },
+    "consecutiveIsolatedChecks": 32,
+    "separateAuthenticatedDisplays": true,
+    "cancellation": {
+      "startToCleanupMs": 288,
+      "scopeRemoved": true,
+      "observedMembers": 5
+    },
+    "containment": [
+      "host-file",
+      "unrelated-store-object",
+      "read-only-source",
+      "read-only-store",
+      "session-bus",
+      "credential-environment",
+      "host-loopback",
+      "process-namespace",
+      "user-namespace",
+      "mount-namespace",
+      "ipc-namespace",
+      "fresh-home"
+    ]
+  },
+  "artifactSha256": "sha256:1abbeb59022415095757699da4e1e19821709c72f901ccbd9c395702300b6f24",
+  "frameSha256": {
+    "frames-small/original/initial.png": "615c0fc5552ad35c933d220f20f1f9d4458005b05e7d291e0339ac701bfdc4a6",
+    "frames-small/original/typed.png": "0e5c68567963a32772e1c83a37959e80fbe1c2a104317fb7a50b4c61110d6b6f",
+    "frames-small/expected/initial.png": "506cb68a14bdad0ddae15165de4c7e0f969ddc82e5b73bca2ec55851bf2e816a",
+    "frames-small/expected/typed.png": "5bd4b234951d064bc55665c7d367b42c43a9ae15df4c87488d380e2e84f4baa2",
+    "frames-small/accepted/initial.png": "506cb68a14bdad0ddae15165de4c7e0f969ddc82e5b73bca2ec55851bf2e816a",
+    "frames-small/accepted/typed.png": "5bd4b234951d064bc55665c7d367b42c43a9ae15df4c87488d380e2e84f4baa2",
+    "frames-large/original/initial.png": "965d8acae094e5949776f29dfdbde42d46a201633cbabbedd3d9e9c4b22ef843",
+    "frames-large/original/typed.png": "16d40f92ae065f8b5b57af63e77125fcf58f9819c13f5b8f83120422c92c5516",
+    "frames-large/expected/initial.png": "3b33ee5aaf40334ed2a2c825185d72dc981125fd59bc0ef6913802b7ded7e60d",
+    "frames-large/expected/typed.png": "75f0ed271ade22adbd6fdfe525b7fb9050216db37e721a10cae5608c729989de",
+    "frames-large/accepted/initial.png": "3b33ee5aaf40334ed2a2c825185d72dc981125fd59bc0ef6913802b7ded7e60d",
+    "frames-large/accepted/typed.png": "75f0ed271ade22adbd6fdfe525b7fb9050216db37e721a10cae5608c729989de"
+  },
+  "revision": "1a115e2719aee6593e2f2eb4d4be64d04f42bf64"
+}
