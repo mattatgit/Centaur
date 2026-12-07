@@ -34,6 +34,7 @@ Agent::Agent(QObject *parent, int deadlineMs, QString designSocket) : QObject(pa
     connect(&m_process, &QProcess::started, this, [this] {
         m_timings["processStarted"]=m_clock.elapsed();
         m_started=true; m_processGroup=m_process.processId(); observe("waiting",true);
+        if (m_tools) writeToolFrame({{"id",m_tools->registrationId()},{"type","set_host_tools"},{"tools",m_tools->definitions()}});
     });
     connect(&m_process, &QProcess::readyReadStandardOutput, this, &Agent::readOutput);
     connect(&m_process, &QProcess::readyReadStandardError, this, [this] {
@@ -62,6 +63,9 @@ Agent::Agent(QObject *parent, int deadlineMs, QString designSocket) : QObject(pa
             if (m_cancelled) return;
             readOutput();
             if (m_cancelled) return;
+            if (m_tools && (!m_pendingOutput.isEmpty() || !m_tools->settled || !toolBaseCurrent(m_runId))) {
+                failRun("tool_request_incomplete","The controlled request did not finish against its original revision."); return;
+            }
             if (!m_pendingOutput.isEmpty()) { readLine(m_pendingOutput); m_pendingOutput.clear(); }
             if (code != 0 || status != QProcess::NormalExit || !m_providerOutcome.isEmpty()) {
                 // Raw provider output can contain credentials. Keep it out of shared chat.
@@ -73,6 +77,9 @@ Agent::Agent(QObject *parent, int deadlineMs, QString designSocket) : QObject(pa
             QString error;
             const auto reply = parseReply(m_structuredOutput ? m_replyOutput : m_textOutput, &error, &m_issue, &m_reportedConflict);
             m_timings["replyParsed"]=m_clock.elapsed();
+            if (m_tools && reply["kind"]!="question") {
+                m_issue={}; failRun("tool_response_invalid","The read-only request did not return an informational answer."); return;
+            }
             if (reply.isEmpty()) { m_failureCode="agent_response_invalid"; observe("failed",true); emit failed(error); emit failureReady(m_runId,error,diagnostics()); }
             else { observe("complete",true); emit completed(reply); emit resultReady(m_runId,reply); }
         });
@@ -85,7 +92,7 @@ QJsonObject Agent::diagnostics() const {
         {"stdoutBytes",m_stdoutBytes},{"stderrBytes",m_stderrBytes},{"promptBytes",m_promptBytes},
         {"events",m_eventCount},{"streamUpdates",m_deltaCount},{"retries",m_retryCount},
         {"textUpdates",m_textUpdates},{"thinkingUpdates",m_thinkingUpdates},{"responseTextBytes",m_responseTextBytes},
-        {"turns",m_turnCount},{"ompToolExecutions",m_nativeToolStarts},
+        {"turns",m_turnCount},{"ompToolExecutions",m_nativeToolStarts},{"controlledTools",m_tools ? m_tools->metrics() : QJsonObject()},
         {"timingsMs",m_timings},{"lastEvent",m_lastEvent},{"lastEventMs",m_lastEventMs},{"lastProviderActivityMs",m_lastProviderMs},
         {"agentEndObserved",m_agentEnded},{"providerOutcome",m_providerOutcome},
         {"model",m_reportedModel.isEmpty() ? m_requestedModel : m_reportedModel}};
@@ -150,6 +157,7 @@ void Agent::readOutput() {
         const auto line = m_pendingOutput.left(newline);
         m_pendingOutput.remove(0, newline + 1);
         readLine(line);
+        if (m_cancelled) return;
     }
     // JSON events can contain image attachments. Keep only partial frames and
     // the final answer, not the full event transcript or provider diagnostics.
@@ -162,6 +170,7 @@ void Agent::readOutput() {
 void Agent::readLine(const QByteArray &line) {
     const auto event = QJsonDocument::fromJson(line).object();
     const auto type = event["type"].toString();
+    if (m_tools && readToolEvent(event)) return;
     if (type.isEmpty()) {
         if (!m_structuredOutput) m_textOutput += line + '\n';
         return;
@@ -489,6 +498,7 @@ QJsonObject Agent::resolvePatch(const QJsonObject &patch, const QString &source,
 void Agent::ask(const QString &projectPath, const QJsonObject &state, const QString &source,
                 const QString &imagePath, const QString &runId) {
     if (busy()) { emit failed("The agent is already working on this project."); return; }
+    m_tools.reset(); m_promptFile.clear();
     m_cancelled=false; m_started=false; m_agentEnded=false; m_clock.start(); m_timings={};
     m_runId=runId.isEmpty() ? QUuid::createUuid().toString(QUuid::WithoutBraces) : runId;
     m_issue={}; m_reportedConflict=QJsonValue::Undefined; m_phase.clear(); m_lastActivePhase.clear(); m_failureCode.clear(); m_lastEvent.clear(); m_providerOutcome.clear();
@@ -592,19 +602,46 @@ void Agent::prepareVisuals(const QString &project, QJsonObject state, const QStr
 void Agent::startPrepared(const QString &projectPath,const QJsonObject &state,const QString &source,const QStringList &images) {
     const auto model=m_requestedModel;
     QString error;
-    const auto promptBytes = AgentPrompt::assemble(state, source, &error);
+    const auto selected = runtime();
+    const bool controlled = qEnvironmentVariable("CENTAUR_AGENT_TOOLS")=="read-only" && toolBaseCurrent &&
+        selected["version"]=="19.3.0" && state["appFormat"]=="gtk4-v1" && !state["creationPending"].toBool() &&
+        state["import"].toObject().isEmpty() && !state.contains("editCorrection") && !state.contains("approvedResolution") &&
+        images.isEmpty() && toolBaseCurrent(m_runId);
+    QByteArray promptBytes;
+    if (controlled) {
+        const auto bundle=QJsonDocument::fromJson(source.toUtf8()).object();
+        if (bundle["format"]!="gtk4-v1" || bundle["files"].toObject().size()!=3) {
+            failRun("tool_invalid_base","The current application revision could not be read."); return;
+        }
+        m_tools=std::make_unique<AgentTools>(m_runId,state,bundle);
+        auto context=state;
+        context.remove("appHistory");
+        context.remove("proposal");
+        promptBytes=AgentPrompt::readSection(":/centaur/prompts/common.md",&error).toUtf8()+
+            "\nThis is a read-only review. Use read_app_files for application contents. Return only a JSON question with kind and message.\n"+
+            QJsonDocument(context).toJson(QJsonDocument::Compact);
+    } else promptBytes=AgentPrompt::assemble(state,source,&error);
     if (!error.isEmpty()) {
         failRun("agent_request_prepare", error);
         return;
     }
     QStringList args{"-p", "--mode", "json", "--no-session", "--no-skills", "--no-rules", "--no-tools", "--no-title", "--no-extensions", "--no-lsp"};
+    if (controlled) {
+        args = {"--mode","rpc","--no-session","--no-context-files","--no-skills","--no-rules","--no-tools","--no-title","--no-extensions","--no-lsp"};
+        if (!m_visualDir) m_visualDir=std::make_unique<QTemporaryDir>();
+        if (!m_visualDir->isValid() || promptBytes.size()>512*1024) {
+            failRun("tool_request_limit","The controlled request could not be prepared within its limits."); return;
+        }
+        m_tools->prompt={{"id",m_tools->promptId()},{"type","prompt"},{"message",QString::fromUtf8(promptBytes)}};
+    }
     if (!model.isEmpty()) args << "--model" << model;
     for (const auto &path : images) args << ("@" + path);
     // Large conversations/sketch geometry exceed Linux's per-argument limit.
     // omp expands text attachments, so transfer the snapshot as a file.
+    m_promptBytes=promptBytes.size();
+    if (!controlled) {
     QTemporaryFile request(projectPath + "/.centaur/request-XXXXXX.txt");
     request.setAutoRemove(false);
-    m_promptBytes=promptBytes.size();
     if (!request.open() || request.write(promptBytes) != promptBytes.size() || !request.flush()) {
         request.setAutoRemove(true);
         failRun("agent_request_prepare","Could not prepare the conversation snapshot. Try again.");
@@ -613,10 +650,11 @@ void Agent::startPrepared(const QString &projectPath,const QJsonObject &state,co
     m_promptFile = request.fileName();
     request.close();
     args << ("@" + m_promptFile) << "Follow the attached Centaur request. Return only the required JSON.";
-    m_process.setWorkingDirectory(projectPath);
+    }
+    m_process.setWorkingDirectory(controlled ? m_visualDir->path() : projectPath);
     // omp reads non-terminal stdin to EOF before processing the argv prompt.
     // All input is in args/attachments; an open QProcess pipe would stall startup.
-    m_process.setStandardInputFile(QProcess::nullDevice());
+    m_process.setStandardInputFile(controlled ? QString() : QProcess::nullDevice());
     auto environment=QProcessEnvironment::systemEnvironment();
     for (const auto &key:environment.keys())
         if (key.startsWith("FIGMA_") || key=="CREDENTIALS_DIRECTORY") environment.remove(key);
@@ -624,4 +662,59 @@ void Agent::startPrepared(const QString &projectPath,const QJsonObject &state,co
     m_timings["promptReady"]=m_clock.elapsed();
     m_process.start(executable(), args);
     m_timeout.start(m_responseLimitMs);
+}
+
+void Agent::writeToolFrame(const QJsonObject &frame) {
+    const auto bytes=QJsonDocument(frame).toJson(QJsonDocument::Compact)+'\n';
+    if (!m_cancelled && m_process.write(bytes)!=bytes.size())
+        failRun("tool_pipe_closed","The controlled request lost its connection to OMP.");
+}
+
+bool Agent::readToolEvent(const QJsonObject &event) {
+    const auto type=event["type"].toString();
+    auto invalid=[this]() {
+        failRun("tool_protocol","The controlled request stopped because its activity could not be verified.");
+        return true;
+    };
+    if (type.isEmpty() || event["truncated"].toBool()) return invalid();
+    if (type=="response") {
+        if (event["id"]==m_tools->registrationId()) {
+            if (m_tools->registered || event["command"]!="set_host_tools" || event["success"]!=true ||
+                event["data"].toObject()["toolNames"].toArray()!=QJsonArray{"read_app_files"}) return invalid();
+            m_tools->registered=true;
+            m_tools->prompted=true;
+            writeToolFrame(m_tools->prompt);
+            m_tools->prompt={};
+        } else if (event["id"]==m_tools->promptId()) {
+            if (!m_tools->prompted || m_tools->admitted || event["command"]!="prompt" || event["success"]!=true ||
+                event["data"].toObject()["agentInvoked"]==false) return invalid();
+            m_tools->admitted=true;
+        }
+        return true;
+    }
+    if (type=="host_tool_call") {
+        if (!toolBaseCurrent(m_runId)) return invalid();
+        const auto result=m_tools->dispatch(event,m_runId);
+        if (result.isEmpty()) return invalid();
+        if (!m_tools->caption.isEmpty()) observe(m_tools->caption,true);
+        writeToolFrame(result);
+        return true;
+    }
+    if (type=="agent_end") {
+        if (!m_tools->prompted || m_tools->ended || event["yielded"]==false) return invalid();
+        const auto messages=event["messages"].toArray();
+        if (messages.isEmpty()) return invalid();
+        const auto last=messages.last().toObject();
+        if (last["role"]!="assistant" || last["stopReason"]!="stop") return invalid();
+        m_tools->ended=true;
+    }
+    if (type=="prompt_result" && event["id"]==m_tools->promptId()) {
+        if (!m_tools->admitted || !m_tools->ended || m_tools->settled || event["status"]!="completed" ||
+            event["agentInvoked"]!=true || event["sessionSettled"]!=true) return invalid();
+        m_tools->settled=true;
+        m_process.closeWriteChannel();
+        return true;
+    }
+    if (m_tools->settled && (type.startsWith("message_") || type.startsWith("turn_"))) return invalid();
+    return false;
 }

@@ -2,13 +2,14 @@ name: GTK4 Centaur integration
 
 on:
   push:
-    branches: [main, 'codex/composer-collaboration', 'codex/agent-recovery', 'codex/agent-responsiveness', 'codex/collaboration-ui-polish', 'codex/deploy-and-apps', 'codex/agent-setup-settings', 'codex/updater-sidebar-polish', 'codex/prompt-structure-phase1']
+    branches: [main, 'codex/composer-collaboration', 'codex/agent-recovery', 'codex/agent-responsiveness', 'codex/collaboration-ui-polish', 'codex/deploy-and-apps', 'codex/agent-setup-settings', 'codex/updater-sidebar-polish', 'codex/prompt-structure-phase1', 'codex/controlled-agent-tools-phase2']
     paths:
       - 'src/**'
       - 'integrations/figma/**'
       - 'prompts/**'
       - 'networking/**'
       - 'packaging/**'
+      - 'scripts/controlled-tools/**'
       - 'scripts/benchmark-*.py'
       - 'scripts/check-prompt-format.sh'
       - 'gtk4/**'

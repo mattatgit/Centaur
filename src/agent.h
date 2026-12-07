@@ -9,6 +9,8 @@
 #include <QLocalSocket>
 #include <QTemporaryDir>
 #include <memory>
+#include <functional>
+#include "agenttools.h"
 
 // Only host-authored fields may leave the validation boundary.
 struct EditIssue {
@@ -32,6 +34,7 @@ public:
     void ask(const QString &projectPath, const QJsonObject &state, const QString &source,
              const QString &imagePath = {}, const QString &runId = {});
     void cancel();
+    std::function<bool(const QString &)> toolBaseCurrent;
     void setModel(const QString &model) { m_selectedModel = model; }
     static QJsonObject parseReply(const QByteArray &text, QString *error, EditIssue *issue = nullptr, QJsonValue *conflict = nullptr);
     QJsonValue reportedConflict() const { return m_reportedConflict; }
@@ -53,6 +56,9 @@ private:
     QString m_designSocketPath;
     QLocalSocket *m_designSocket = nullptr;
     std::unique_ptr<QTemporaryDir> m_visualDir;
+    bool readToolEvent(const QJsonObject &event);
+    void writeToolFrame(const QJsonObject &frame);
+    std::unique_ptr<AgentTools> m_tools;
     void readOutput();
     void readLine(const QByteArray &line);
     void readMessage(const QJsonObject &message, bool complete);

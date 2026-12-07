@@ -1,0 +1,50 @@
+name: Controlled agent tool gates
+on:
+  push:
+    branches: [codex/controlled-agent-tools-phase2]
+permissions:
+  contents: read
+jobs:
+  protocol:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            system: x86_64-linux
+          - runner: ubuntu-24.04-arm
+            system: aarch64-linux
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
+        with:
+          extra_nix_config: |
+            extra-trusted-public-keys = mattatgit-centaur.cachix.org-1:ouvsfGud6lFrvNNxpE1S5yGkNFm9J2WKtnIm38OSQ58=
+      - name: Retrieve and verify the exact signed runtime
+        env:
+          SYSTEM: ${{ matrix.system }}
+        run: |
+          python3 - <<'PY'
+          import os, sys, subprocess, hashlib
+          from pathlib import Path
+          sys.path.insert(0, 'gtk4/embedding')
+          from agent_install import PACKAGES
+          from updater import KEY
+          package = PACKAGES[os.environ['SYSTEM']]
+          cache = 'https://mattatgit-centaur.cachix.org'
+          nx = ['nix','--option','max-jobs','0','--option','builders','','--option','fallback','false']
+          subprocess.run([*nx,'copy','--from',cache,package.root],check=True)
+          subprocess.run([*nx,'store','verify','--recursive','--sigs-needed','1','--option','trusted-public-keys',KEY,package.root],check=True)
+          assert hashlib.file_digest(open(package.root + '/bin/.omp-wrapped','rb'), 'sha256').hexdigest() == package.executable_sha256
+          with open(os.environ['GITHUB_ENV'],'a') as env: print('OMP=' + package.root + '/bin/omp',file=env)
+          PY
+      - name: Build the candidate Host and run bounded tool tests
+        run: nix build -L .#gtk4-preview -o candidate
+      - name: Run the real Host and signed OMP with a loopback model
+        run: |
+          sudo unshare --net -- bash -ec 'ip link set lo up; exec runuser -u "$1" -- python3 "$2" --bin-dir "$3" --omp "$4"' \
+            sh "$(id -un)" "$PWD/scripts/controlled-tools/check.py" "$PWD/candidate/bin" "$OMP"

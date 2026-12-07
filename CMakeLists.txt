@@ -42,6 +42,7 @@ add_library(centaur_core STATIC
     src/session_import.cpp
     src/collaboration.cpp src/collaboration.h
     src/irohbridge.cpp src/irohbridge.h
+    src/agenttools.cpp src/agenttools.h
     src/agentprompt.cpp src/agentprompt.h
     src/agent.cpp src/agent.h
     src/controller.cpp src/controller.h
@@ -97,6 +98,9 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT CENTAUR_SERVICE_ONLY)
 endif()
 if(BUILD_TESTING)
     find_package(Qt6 REQUIRED COMPONENTS Test)
+    qt_add_executable(centaur-tool-tests tests/tst_agenttools.cpp)
+    target_link_libraries(centaur-tool-tests PRIVATE centaur_core Qt6::Test)
+    add_test(NAME controlled-tools COMMAND centaur-tool-tests)
     qt_add_executable(centaur-prompt-tests tests/tst_prompt.cpp)
     target_link_libraries(centaur-prompt-tests PRIVATE centaur_core Qt6::Test)
     qt_add_resources(centaur-prompt-tests prompt_fixtures PREFIX "/fixtures" BASE tests/fixtures/prompts FILES

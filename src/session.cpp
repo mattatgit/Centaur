@@ -190,6 +190,10 @@ Session::Session(const QString &root, QObject *parent, int agentDeadlineMs, int 
         m_agentProject=id;
         agentError("I couldn't complete this change in time.", "recovery_deadline");
     });
+    m_agent.toolBaseCurrent = [this](const QString &run) {
+        return !m_agentProject.isEmpty() && run==m_expectedAgentRun &&
+               sameRecoveryBase(m_agentProject,m_workspace.load(m_agentProject));
+    };
     connect(&m_agent, &Agent::resultReady, this, [this](const QString &run,const QJsonObject &reply) {
         if (run==m_expectedAgentRun && !m_agentProject.isEmpty()) finishAgent(reply);
     });
