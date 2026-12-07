@@ -53,6 +53,8 @@ class Provider(BaseHTTPRequestHandler):
                     "draft",
                     "xml_syntax",
                     "draft",
+                    "python_syntax",
+                    "draft",
                     "valid",
                     "prepared",
                 ][count - 1]
@@ -82,15 +84,36 @@ class Provider(BaseHTTPRequestHandler):
                     "edit_app",
                     {
                         "draft": 1,
-                        "edits": [{"file": "app.ui", "find": old[:-1], "replace": old}],
+                        "edits": [
+                            {"file": "app.ui", "find": old[:-1], "replace": old},
+                            {
+                                "file": "app.py",
+                                "find": "Gtk.WrapMode.NONE",
+                                "replace": "Gtk.WrapMode.",
+                            },
+                        ],
                         "windowSize": {"width": 612},
                     },
                 ),
                 ("check_app", {"draft": 2}),
                 (
-                    "submit_change",
+                    "edit_app",
                     {
                         "draft": 2,
+                        "edits": [
+                            {
+                                "file": "app.py",
+                                "find": "Gtk.WrapMode.)",
+                                "replace": "Gtk.WrapMode.NONE)",
+                            }
+                        ],
+                    },
+                ),
+                ("check_app", {"draft": 3}),
+                (
+                    "submit_change",
+                    {
+                        "draft": 3,
                         "message": "Updated the window width.",
                         "conflict": None,
                     },
@@ -293,6 +316,10 @@ def main():
                     flush=True,
                 )
                 assert edited["verified"] and server.completed
+                assert (
+                    edited["controlledTools"]["checks"] == 3
+                    and edited["controlledTools"]["draft"] == 3
+                )
         finally:
             server.shutdown()
 

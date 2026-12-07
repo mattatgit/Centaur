@@ -713,6 +713,7 @@ bool Agent::readToolEvent(const QJsonObject &event) {
         return true;
     };
     if (type.isEmpty() || type=="rpc_chunk" || type=="rpc_frame_error" || event["truncated"].toBool()) return invalid();
+    if (m_tools->ended && (type.startsWith("message_") || type.startsWith("turn_"))) return invalid();
     if (type=="message_end") {
         ++m_tools->streamedMessages;
         const auto message=event["message"].toObject();
@@ -771,7 +772,6 @@ bool Agent::readToolEvent(const QJsonObject &event) {
         m_process.closeWriteChannel();
         return true;
     }
-    if (m_tools->settled && (type.startsWith("message_") || type.startsWith("turn_"))) return invalid();
     return false;
 }
 

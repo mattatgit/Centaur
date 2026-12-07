@@ -102,7 +102,7 @@ TASKS = {
 }
 
 
-def sample(args, root, task, fixture=None):
+def sample(args, root, task, fixture=None, *, replay_direct=True, timeout_seconds=245):
     bindir = args.bin_dir.resolve()
     sandbox = root / task
     sandbox.mkdir()
@@ -187,7 +187,7 @@ def sample(args, root, task, fixture=None):
                     observed[k] = v
                     first_observed.setdefault(k, v)
             return not activity and any(m.get('kind') in ('system','agent') for m in p.get('messages', [])) and not e.get('busy')
-        result = receive(completed, 245)
+        result = receive(completed, timeout_seconds)
         total = milliseconds(start)
         messages = result['project']['messages']
         new = json.loads(source.read_bytes() or b"null")
@@ -212,7 +212,7 @@ def sample(args, root, task, fixture=None):
                        stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=10)
     records = []
     # Replay each attempt under the original working directory and model settings.
-    for folder in sorted(runs.iterdir(), key=lambda p:p.stat().st_mtime_ns):
+    for folder in (sorted(runs.iterdir(), key=lambda p:p.stat().st_mtime_ns) if replay_direct else []):
         wrapped = json.loads((folder/'metrics').read_text())
         if fixture:
             request_files = list(folder.glob('*/*.txt'))

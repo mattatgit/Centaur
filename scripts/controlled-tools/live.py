@@ -126,7 +126,7 @@ def main():
     receipt, args.model = settings()
     receipt.mkdir(mode=0o700, parents=True, exist_ok=True)
     if args.results:
-        for path in sorted(receipt.glob("*.json")):
+        for path in sorted(receipt.glob("*-*.json")):
             print(path.read_text().strip())
         return
     sys.path.insert(0, str(ROOT / "gtk4/embedding"))
@@ -240,7 +240,14 @@ def main():
                 fixture.update(text=PROMPTS[name], assess=assessment(name, detail))
                 print("Running", key, flush=True)
                 try:
-                    result = harness["SAMPLE"](args, work, name, fixture)
+                    result = harness["SAMPLE"](
+                        args,
+                        work,
+                        name,
+                        fixture,
+                        replay_direct=False,
+                        timeout_seconds=400,
+                    )
                     log = work / name / "runtime.jsonl"
                     runtime = (
                         [json.loads(line) for line in log.read_text().splitlines()]
@@ -255,7 +262,12 @@ def main():
                     detail.update(
                         verified=result["verified"],
                         expectedPath=(rpc == expected_rpc and bool(runtime)),
-                        processes=len(runtime),
+                        processes=len(
+                            (work / name / "invocations").read_text().splitlines()
+                        )
+                        if (work / name / "invocations").exists()
+                        else 0,
+                        firstMeaningfulMs=harness["first_meaningful"](result["phases"]),
                         rpc=rpc,
                         completionMs=result["coordinatorMs"],
                         requestBytes=result["requestBytes"]
@@ -281,7 +293,13 @@ def main():
                 line = json.dumps(detail, sort_keys=True)
                 (receipt / (key + ".json")).write_text(line + "\n")
                 print(line, flush=True)
-    print("Comparison finished. Aggregate results are in", receipt, flush=True)
+    rows = [json.loads(path.read_text()) for path in sorted(receipt.glob("*-*.json"))]
+    report = receipt / "report.json"
+    report.write_text(json.dumps(rows, indent=2) + "\n")
+    print(
+        f"Finished with {len(rows)} recorded outcomes. The file to share is {report}",
+        flush=True,
+    )
 
 
 if __name__ == "__main__":

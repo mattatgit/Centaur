@@ -28,7 +28,7 @@ class ToolTests : public QObject {
     void rpcGate_data() {
         QTest::addColumn<QString>("mode");
         for (const auto name : {"normal", "cancel", "second", "duplicate", "length", "incomplete",
-                                "unrelated", "failed", "late", "fragment"})
+                                "unrelated", "failed", "late", "after-end", "fragment"})
             QTest::newRow(name) << QString(name);
     }
     void rpcGate() {
@@ -110,6 +110,10 @@ class ToolTests : public QObject {
             QVERIFY(result["isError"].toBool());
             QVERIFY(!data(result).contains("text"));
         }
+        QVERIFY(session.dispatch(call("oversize", {{"file", QString(2049, 'x')}}), "host-run").isEmpty());
+        auto malformed = call("malformed", {});
+        malformed["arguments"] = QJsonArray{};
+        QVERIFY(session.dispatch(malformed, "host-run").isEmpty());
     }
     void draftHasToMatchTheSuccessfulCheck() {
         const QJsonObject files{{"app.py", "python"}, {"app.ui", "<interface/>"}, {"style.css", "style"}};

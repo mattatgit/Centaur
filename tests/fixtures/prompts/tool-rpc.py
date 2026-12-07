@@ -111,6 +111,8 @@ message = {
 }
 send(type="message_end", message=message)
 send(type="agent_end", messages=[], messageCount=1)
+if mode == "after-end":
+    send(type="message_end", message=message)
 if mode != "incomplete":
     send(
         type="prompt_result",

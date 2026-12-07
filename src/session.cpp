@@ -191,8 +191,11 @@ Session::Session(const QString &root, QObject *parent, int agentDeadlineMs, int 
         agentError("I couldn't complete this change in time.", "recovery_deadline");
     });
     m_agent.toolBaseCurrent = [this](const QString &run) {
-        return !m_agentProject.isEmpty() && run==m_expectedAgentRun &&
-               sameRecoveryBase(m_agentProject,m_workspace.load(m_agentProject));
+        if (m_agentProject.isEmpty() || run!=m_expectedAgentRun) return false;
+        const auto state = m_workspace.load(m_agentProject);
+        const auto active = state["activeRequest"].toObject();
+        return !active["id"].toString().isEmpty() && active["id"]==m_activeRequest["id"] &&
+               sameRecoveryBase(m_agentProject,state);
     };
     m_agent.admitToolPrompt = [this](const QString &run) {
         if (!m_agent.toolBaseCurrent(run)) return false;
@@ -262,9 +265,12 @@ Session::Session(const QString &root, QObject *parent, int agentDeadlineMs, int 
             const bool baseMatched=recovered && base.toLatin1()==appDigest(id).toHex()
                 && state["epoch"]==candidate["epoch"] && state["proposal"].toObject()["id"]==candidate["id"];
             const auto controlled=candidate["controlledBase"].toObject();
+            const auto currentProposal=state["proposal"].toObject();
             const bool staleControlled=!controlled.isEmpty() && (controlled["revision"]!=state["revision"] ||
                 controlled["sha256"].toString().toLatin1()!=appDigest(id).toHex() ||
-                state["proposal"].toObject()["id"]!=candidate["id"] || state["epoch"]!=candidate["epoch"]);
+                currentProposal["id"]!=candidate["id"] || currentProposal["controlledBase"]!=controlled ||
+                currentProposal["gtk"]!=candidate["gtk"] || currentProposal["conflict"]!=candidate["conflict"] ||
+                state["epoch"]!=candidate["epoch"]);
             if (staleControlled) {
                 addMessage(state,state["agentName"].toString(),"The project changed before the checked draft could be saved.","system");
                 if (state["proposal"].toObject()["id"]==candidate["id"]) state["proposal"]=QJsonObject();

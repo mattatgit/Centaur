@@ -22,6 +22,26 @@ CASES = ("create", "visual", "behaviour", "correction", "question", "import-edit
 SAMPLE = runpy.run_path(str(ROOT / "scripts/benchmark-agent-response.py"))["sample"]
 
 
+def first_meaningful(phases):
+    return next(
+        (
+            ms
+            for phase, ms in phases
+            if phase.startswith("reading_")
+            or phase
+            in {
+                "processing",
+                "responding",
+                "receiving_edit",
+                "editing_draft",
+                "validating",
+                "correcting",
+            }
+        ),
+        None,
+    )
+
+
 def observe(argv):
     omp = os.environ["BENCH_OMP"]
     # Only the runtime gets its ordinary profile back during a live trial.
@@ -47,7 +67,10 @@ def observe(argv):
     )
     started = time.monotonic()
     tokens = []
+    folder = Path(os.environ["BENCH_PRIVATE"]).parent
     with subprocess.Popen([omp, *argv], stdout=subprocess.PIPE) as child:
+        with (folder / "invocations").open("a") as out:
+            print(child.pid, file=out)
         for line in child.stdout:
             sys.stdout.buffer.write(line)
             sys.stdout.buffer.flush()
@@ -98,6 +121,7 @@ class Model(BaseHTTPRequestHandler):
         delta = {"content": "Available."}
         if state.marker in content:
             state.requests += 1
+            state.http_bytes += size
             if names:
                 assert set(names) == {
                     "read_app_files",
@@ -312,10 +336,13 @@ def main():
                             server.row = rows[name]
                             server.marker = "Centaur comparative trial 42b6"
                             server.requests = 0
+                            server.http_bytes = 0
                             fixture, server.plan, server.broken = scenario(
                                 name, rows[name], editor, server.marker
                             )
-                            result = SAMPLE(args, work, name, fixture)
+                            result = SAMPLE(
+                                args, work, name, fixture, replay_direct=False
+                            )
                             runtime = [
                                 json.loads(line)
                                 for line in (work / name / "runtime.jsonl")
@@ -332,6 +359,8 @@ def main():
                                 "rpc": rpc,
                                 "processes": len(runtime),
                                 "providerExchanges": server.requests,
+                                "providerRequestBytes": server.http_bytes,
+                                "firstMeaningfulMs": first_meaningful(result["phases"]),
                                 "initialRequestBytes": result["requestBytes"]
                                 if rpc
                                 else [r["filePromptBytes"] for r in runtime],
