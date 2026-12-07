@@ -150,6 +150,9 @@ Agent::~Agent() {
 void Agent::readOutput() {
     if (m_cancelled) { m_process.readAllStandardOutput(); return; }
     const auto bytes=m_process.readAllStandardOutput(); m_stdoutBytes+=bytes.size();
+    if (m_tools && m_stdoutBytes > 32 * 1024 * 1024) {
+        failRun("tool_output_limit","The controlled request reached its output limit."); return;
+    }
     m_pendingOutput += bytes;
     int newline;
     while ((newline = m_pendingOutput.indexOf('\n')) >= 0) {
@@ -614,9 +617,11 @@ void Agent::startPrepared(const QString &projectPath,const QJsonObject &state,co
             failRun("tool_invalid_base","The current application revision could not be read."); return;
         }
         m_tools=std::make_unique<AgentTools>(m_runId,state,bundle);
-        auto context=state;
-        context.remove("appHistory");
-        context.remove("proposal");
+        QJsonObject context;
+        for (const auto key:{"name","revision","messages","requestText","requestAuthor","activeDirections",
+                             "requestComment","decisions","canvasAttached","visualReferences","referenceNote"})
+            if (state.contains(key)) context[key]=state[key];
+        for (const auto key:{"format","width","height","designSystem"}) context[key]=bundle[key];
         promptBytes=AgentPrompt::readSection(":/centaur/prompts/common.md",&error).toUtf8()+
             "\nThis is a read-only review. Use read_app_files for application contents. Return only a JSON question with kind and message.\n"+
             QJsonDocument(context).toJson(QJsonDocument::Compact);
@@ -640,16 +645,16 @@ void Agent::startPrepared(const QString &projectPath,const QJsonObject &state,co
     // omp expands text attachments, so transfer the snapshot as a file.
     m_promptBytes=promptBytes.size();
     if (!controlled) {
-    QTemporaryFile request(projectPath + "/.centaur/request-XXXXXX.txt");
-    request.setAutoRemove(false);
-    if (!request.open() || request.write(promptBytes) != promptBytes.size() || !request.flush()) {
-        request.setAutoRemove(true);
-        failRun("agent_request_prepare","Could not prepare the conversation snapshot. Try again.");
-        return;
-    }
-    m_promptFile = request.fileName();
-    request.close();
-    args << ("@" + m_promptFile) << "Follow the attached Centaur request. Return only the required JSON.";
+        QTemporaryFile request(projectPath + "/.centaur/request-XXXXXX.txt");
+        request.setAutoRemove(false);
+        if (!request.open() || request.write(promptBytes) != promptBytes.size() || !request.flush()) {
+            request.setAutoRemove(true);
+            failRun("agent_request_prepare","Could not prepare the conversation snapshot. Try again.");
+            return;
+        }
+        m_promptFile = request.fileName();
+        request.close();
+        args << ("@" + m_promptFile) << "Follow the attached Centaur request. Return only the required JSON.";
     }
     m_process.setWorkingDirectory(controlled ? m_visualDir->path() : projectPath);
     // omp reads non-terminal stdin to EOF before processing the argv prompt.

@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+"""Deterministic OMP protocol peer. Only synthetic test data crosses this pipe."""
+import json
+import os
+import sys
+import time
+
+if "--version" in sys.argv:
+    print("omp/19.3.0")
+    sys.exit(0)
+
+
+def send(**frame):
+    print(json.dumps(frame), flush=True)
+
+
+def receive():
+    return json.loads(sys.stdin.readline())
+
+
+registration = receive()
+assert "--no-tools" in sys.argv and "--no-context-files" in sys.argv and "--no-extensions" in sys.argv
+assert [t["name"] for t in registration["tools"]] == ["read_app_files"]
+send(id=registration["id"], type="response", command="set_host_tools", success=True, data={"toolNames": ["read_app_files"]})
+prompt = receive()
+assert prompt["type"] == "prompt" and "original-private-marker" not in prompt["message"]
+send(id=prompt["id"], type="response", command="prompt", success=True)
+mode = os.environ["CENTAUR_RPC_FIXTURE"]
+frame = {"id": "r1", "type": "host_tool_call", "toolCallId": "t1", "toolName": "read_app_files", "arguments": {"file": "style.css"}}
+send(**frame)
+reply = receive()
+assert json.loads(reply["result"]["content"][0]["text"])["text"] == "original-private-marker"
+if mode == "cancel":
+    time.sleep(15)
+elif mode == "duplicate":
+    send(**frame)
+elif mode == "second":
+    frame.update(id="r2", toolCallId="t2")
+    send(**frame)
+    receive()
+message = {"role": "assistant", "stopReason": "length" if mode == "length" else "stop",
+           "content": [{"type": "text", "text": json.dumps({"kind": "question", "message": "Finished."})}]}
+send(type="message_end", message=message)
+send(type="agent_end", messages=[message])
+if mode != "incomplete":
+    send(type="prompt_result", id="different" if mode == "unrelated" else prompt["id"], agentInvoked=True,
+         status="error" if mode == "failed" else "completed", sessionSettled=True)
+if mode == "late":
+    frame.update(id="late", toolCallId="late")
+    send(**frame)
+if mode == "fragment":
+    sys.stdout.write("{")

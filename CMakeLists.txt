@@ -100,6 +100,8 @@ if(BUILD_TESTING)
     find_package(Qt6 REQUIRED COMPONENTS Test)
     qt_add_executable(centaur-tool-tests tests/tst_agenttools.cpp)
     target_link_libraries(centaur-tool-tests PRIVATE centaur_core Qt6::Test)
+    qt_add_resources(centaur-tool-tests rpc_test_fixture PREFIX "/fixtures" BASE tests/fixtures/prompts FILES
+        tests/fixtures/prompts/tool-rpc.py)
     add_test(NAME controlled-tools COMMAND centaur-tool-tests)
     qt_add_executable(centaur-prompt-tests tests/tst_prompt.cpp)
     target_link_libraries(centaur-prompt-tests PRIVATE centaur_core Qt6::Test)

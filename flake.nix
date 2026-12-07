@@ -56,7 +56,7 @@
           "-DCENTAUR_NETWORK_EXECUTABLE=${network pkgs}/bin/centaur-network"
           "-DCENTAUR_BUILD_ID=${if serviceOnly then "service" else self.shortRev or self.dirtyShortRev or "dev"}" ]
           ++ pkgs.lib.optional serviceOnly "-DCENTAUR_SERVICE_ONLY=ON";
-        nativeCheckInputs = [ pkgs.git pkgs.openssl ] ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.gdb;
+        nativeCheckInputs = [ pkgs.git pkgs.openssl pkgs.python3 ] ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.gdb;
         doCheck = true;
         preCheck = ''
           export QT_QPA_PLATFORM=offscreen

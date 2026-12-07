@@ -1,4 +1,8 @@
-#include "agenttools.h"
+#include "agent.h"
+#include <QFile>
+#include <QTemporaryDir>
+#include <QSignalSpy>
+#include <QStandardPaths>
 #include <QJsonDocument>
 #include <QtTest>
 
@@ -15,6 +19,49 @@ class ToolTests : public QObject {
         return AgentTools("host-run",{{"revision",7}},{{"files",files}});
     }
 private slots:
+    void rpcGate_data() {
+        QTest::addColumn<QString>("mode");
+        for (const auto name : {"normal","cancel","second","duplicate","length","incomplete","unrelated","failed","late","fragment"})
+            QTest::newRow(name) << QString(name);
+    }
+    void rpcGate() {
+        QFETCH(QString,mode);
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const auto program = tmp.filePath("omp");
+        QFile script(":/fixtures/tool-rpc.py"), target(program);
+        QVERIFY(script.open(QFile::ReadOnly));
+        script.readLine();
+        const auto interpreter=QStandardPaths::findExecutable("python3");
+        QVERIFY(!interpreter.isEmpty());
+        QVERIFY(target.open(QFile::WriteOnly));
+        target.write("#!"+interpreter.toUtf8()+'\n'+script.readAll());
+        target.close();
+        QVERIFY(QFile::setPermissions(program,QFile::ReadOwner|QFile::WriteOwner|QFile::ExeOwner));
+        qputenv("CENTAUR_AGENT",program.toUtf8());
+        qputenv("CENTAUR_AGENT_TOOLS","read-only");
+        qputenv("CENTAUR_RPC_FIXTURE",mode.toUtf8());
+        Agent agent(nullptr,3000);
+        bool current=true;
+        agent.toolBaseCurrent=[&](const QString &key){return current && key=="test-run";};
+        bool read=false;
+        connect(&agent,&Agent::progress,&agent,[&](const QJsonObject &event){
+            if(event["phase"]!="reading_style.css") return;
+            read=true;
+            if(mode=="second") current=false;
+            if(mode=="cancel") QTimer::singleShot(0,&agent,&Agent::cancel);
+        });
+        QSignalSpy success(&agent,&Agent::resultReady),failed(&agent,&Agent::failureReady);
+        const QJsonObject state{{"id","owned"},{"appFormat","gtk4-v1"},{"revision",3}};
+        const QJsonObject files{{"app.ui","xml"},{"app.py","python"},{"style.css","original-private-marker"}};
+        const auto source=QJsonDocument(QJsonObject{{"format","gtk4-v1"},{"files",files}}).toJson();
+        agent.ask(tmp.path(),state,QString::fromUtf8(source),{},"test-run");
+        QTRY_VERIFY_WITH_TIMEOUT(!agent.busy(),5000);
+        QVERIFY(read);
+        QCOMPARE(success.size(),mode=="normal" ? 1 : 0);
+        QCOMPARE(failed.size(),mode=="normal" || mode=="cancel" ? 0 : 1);
+        qunsetenv("CENTAUR_AGENT"); qunsetenv("CENTAUR_AGENT_TOOLS"); qunsetenv("CENTAUR_RPC_FIXTURE");
+    }
     void onlyBoundSnapshotAndUniqueFrames() {
         auto session=request();
         const auto f=call("1",{{"file","style.css"},{"startLine",2},{"endLine",2}});
@@ -57,5 +104,5 @@ private slots:
         QVERIFY(session.dispatch(call("limit",{{"file","app.py"}}),"id").isEmpty());
     }
 };
-QTEST_APPLESS_MAIN(ToolTests)
+QTEST_GUILESS_MAIN(ToolTests)
 #include "tst_agenttools.moc"

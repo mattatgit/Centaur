@@ -23,6 +23,7 @@ jobs:
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
         with:
           extra_nix_config: |
+            extra-substituters = https://mattatgit-centaur.cachix.org
             extra-trusted-public-keys = mattatgit-centaur.cachix.org-1:ouvsfGud6lFrvNNxpE1S5yGkNFm9J2WKtnIm38OSQ58=
       - name: Retrieve and verify the exact signed runtime
         env:
