@@ -22,25 +22,53 @@ QByteArray AgentPrompt::assemble(const QJsonObject &state, const QString &source
     const auto section = [error](const QString &name) {
         return readSection(":/centaur/prompts/" + name + ".md", error);
     };
-    const bool gtk = state["appFormat"] == "gtk4-v1";
-    QString text = section(gtk ? "gtk4-v1" : "qml-v1");
-    text += "\n\nPROJECT AND CONVERSATION:\n";
-    text += QString::fromUtf8(QJsonDocument(prepareContext(state)).toJson(QJsonDocument::Compact));
-    text += gtk ? "\n\nCURRENT GTK4 BUNDLE:\n" : "\n\nCURRENT App.qml:\n";
-    text += source + '\n';
-    if (gtk && state["creationPending"].toBool()) {
-        text += '\n' + section("tasks/create") + '\n';
-    } else if (gtk && !QJsonDocument::fromJson(source.toUtf8()).object().isEmpty()) {
-        auto edit = section("tasks/edit");
-        const auto sha = QCryptographicHash::hash(source.toUtf8(), QCryptographicHash::Sha256).toHex();
-        edit.replace("{{BASE_SHA256}}", QString::fromLatin1(sha));
-        text += '\n' + edit + '\n';
+    const auto format = state.contains("appFormat") ? state.value("appFormat").toString() : QStringLiteral("qml-v1");
+    const bool gtk = format == "gtk4-v1";
+    if (!gtk && format != "qml-v1") {
+        *error = "Could not prepare the request. This application format is unsupported.";
+        return {};
     }
-    if (state.contains("editCorrection"))
-        text += '\n' + section("tasks/correction") + '\n';
-    if (!state["import"].toObject().isEmpty())
-        text += '\n' + section("tasks/import") + '\n';
-    return error->isEmpty() ? text.toUtf8() : QByteArray{};
+    const auto imported = state.value("import").toObject();
+    const bool pendingImport = !imported.isEmpty() && !imported["previewReady"].toBool();
+    const bool correction = state.contains("editCorrection");
+    QStringList sections{section("common"), section(gtk ? "gtk4-v1" : "qml-v1")};
+    if (gtk)
+        sections.append(section("design-guidance"));
+    if (!correction)
+        sections.append(section("tasks/discussion-and-history"));
+
+    const auto sourceBytes = source.toUtf8();
+    if (gtk) {
+        if (correction || (!pendingImport && !state["creationPending"].toBool()
+                           && !QJsonDocument::fromJson(sourceBytes).object().isEmpty())) {
+            auto edit = section("tasks/edit");
+            const QString marker = "{{BASE_SHA256}}";
+            if (edit.count(marker) != 1) {
+                *error = "Could not prepare the request. The packaged edit instructions require one source digest.";
+                return {};
+            }
+            edit.replace(marker, QString::fromLatin1(QCryptographicHash::hash(sourceBytes, QCryptographicHash::Sha256).toHex()));
+            sections.append(edit);
+        } else if (!pendingImport) {
+            sections.append(section("tasks/create"));
+        }
+    }
+    if (correction) {
+        sections.append(section("tasks/correction"));
+    } else if (!imported.isEmpty()) {
+        sections.append(section("tasks/import"));
+    }
+    if (!error->isEmpty())
+        return {};
+
+    // All resource selection and interpolation finish before any request data is appended.
+    QByteArray bytes = sections.join("\n\n").toUtf8();
+    bytes += "\n\nPROJECT AND CONVERSATION:\n";
+    bytes += QJsonDocument(prepareContext(state)).toJson(QJsonDocument::Compact);
+    bytes += gtk ? "\n\nCURRENT GTK4 BUNDLE:\n" : "\n\nCURRENT App.qml:\n";
+    bytes += sourceBytes;
+    bytes += '\n';
+    return bytes;
 }
 
 QJsonObject AgentPrompt::prepareContext(QJsonObject state) {
