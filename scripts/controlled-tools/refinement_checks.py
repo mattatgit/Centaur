@@ -101,6 +101,24 @@ def run(args, root):
         "validationPath": os.environ["PATH"],
     }
     identity = "org.centaur.App" + "0" * 32
+
+    # The fixture is fixed, public and contains no project or provider data.
+    # On a failure retain the exact launch stage in the engineering log.
+    def check_fixture(config, identity, bundle, **kwargs):
+        with tempfile.TemporaryFile() as trace:
+            try:
+                return validate(config, identity, bundle, worker_stderr=trace, **kwargs)
+            except InterruptedError:
+                raise
+            except Exception:
+                trace.seek(0)
+                print(
+                    "Synthetic GTK checker:",
+                    trace.read(4096).decode(errors="replace"),
+                    flush=True,
+                )
+                raise
+
     timings = {"fixed": [], "ready": []}
     for order in [("fixed", "ready"), ("ready", "fixed"), ("fixed", "ready")]:
         for mode in order:
@@ -114,7 +132,7 @@ def run(args, root):
             else:
                 config.pop("privateDisplay", None)
             start = time.monotonic()
-            validate(config, identity, bundle)
+            check_fixture(config, identity, bundle)
             timings[mode].append(round(1000 * (time.monotonic() - start)))
     # Each assertion uses only synthetic state created by this test.
     marker = root / "owner-only-marker"
@@ -151,8 +169,8 @@ def run(args, root):
         )
         bundle.write_text(json.dumps(editor))
         assert args.sentinel.is_file()
-        validate(config, identity, bundle)
-        validate(config, identity, bundle)
+        for _ in range(32):
+            check_fixture(config, identity, bundle)
     with private_display(args.xvfb) as first, private_display(args.xvfb) as second:
         assert first["DISPLAY"] != second["DISPLAY"]
         for env, allowed in (
@@ -174,9 +192,10 @@ def run(args, root):
         "    editor =", "    import time\n    time.sleep(8)\n    editor ="
     )
     bundle.write_text(json.dumps(editor))
-    cancellation = check_cancel(args, config, root, bundle, identity, validate)
+    cancellation = check_cancel(args, config, root, bundle, identity, check_fixture)
     return {
         "validationMs": timings,
+        "consecutiveIsolatedChecks": 32,
         "separateAuthenticatedDisplays": True,
         "cancellation": cancellation,
         "containment": [

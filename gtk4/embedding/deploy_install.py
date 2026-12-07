@@ -57,7 +57,7 @@ class NativeCheckError(ValueError):
         self.code = code
 
 
-def validate(config, identity, source, cancelled=None, *, inspect_documents=False):
+def validate(config, identity, source, cancelled=None, *, inspect_documents=False, worker_stderr=subprocess.DEVNULL):
     unit = 'centaur-deploy-' + uuid.uuid4().hex + '.scope'
     command = [config.get('systemdRun', '/run/current-system/sw/bin/systemd-run'), '--user', '--scope', '--collect', '--quiet', '--unit', unit,
                '-p', 'MemoryMax=768M', '-p', 'TasksMax=96', '-p', 'CPUQuota=100%', '-p', 'RuntimeMaxSec=30s',
@@ -69,7 +69,7 @@ def validate(config, identity, source, cancelled=None, *, inspect_documents=Fals
         env = dict(HOME=temp, TMPDIR=temp, PATH=config['validationPath'], XDG_RUNTIME_DIR=run,
                    DBUS_SESSION_BUS_ADDRESS='unix:path='+run+'/bus')
         with subprocess.Popen(command, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                              stderr=subprocess.DEVNULL, start_new_session=True) as child:
+                              stderr=worker_stderr, start_new_session=True) as child:
             try:
                 deadline = time.monotonic() + 35
                 while child.poll() is None:

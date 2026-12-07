@@ -186,7 +186,12 @@ def sample(args, root, task, fixture=None, *, replay_direct=True, timeout_second
                 if isinstance(v, int):
                     observed[k] = v
                     first_observed.setdefault(k, v)
-            return not activity and any(m.get('kind') in ('system','agent') for m in p.get('messages', [])) and not e.get('busy')
+            if activity or e.get('busy') or not any(m.get('kind') in ('system','agent') for m in p.get('messages', [])):
+                return False
+            # A proposal can be visible while the Host still owns the native
+            # check. Wait for settlement in this disposable project's journal.
+            journal = json.loads((private / 'state.json').read_bytes())
+            return not journal.get('activeRequest') and not journal.get('agentQueue')
         result = receive(completed, timeout_seconds)
         total = milliseconds(start)
         messages = result['project']['messages']
@@ -233,7 +238,10 @@ def sample(args, root, task, fixture=None, *, replay_direct=True, timeout_second
                                   ('save','saveStart','validationSettled'), ('clientToHost','bridgeReceived','hostReceived')]:
             if first in stage and last in stage:
                 spans.setdefault(name, []).append(stage[last]-stage[first])
-    return dict(task=task, requestBytes=list(request_metrics.values()), controlledTools=controlled, coordinatorMs=total, spansMs=spans, verified=valid, snapshots=snapshots,
+    termination = dict(revision=result['project'].get('revision'), proposal=bool(result['project'].get('proposal')),
+                       codes=[m['agentDiagnostics']['code'] for m in messages if m.get('agentDiagnostics', {}).get('code')],
+                       kinds=[m.get('kind') for m in messages])
+    return dict(task=task, requestBytes=list(request_metrics.values()), controlledTools=controlled, coordinatorMs=total, spansMs=spans, verified=valid, snapshots=snapshots, termination=termination,
                 phases=phases, observedMs=observed, firstObservedMs=first_observed, attempts=records)
 
 

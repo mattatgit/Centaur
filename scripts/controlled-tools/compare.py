@@ -53,6 +53,28 @@ def native_check():
         else:
             return 24
     checker = os.environ["BENCH_NATIVE_CHECKER"]
+    trace_path = os.environ.get("BENCH_SYNTHETIC_CHECK_TRACE")
+    if trace_path:
+        # Only the loopback provider sets this. Exercise the exact packaged
+        # checker and make a failed synthetic worker observable to engineering.
+        from functools import partial
+        from unittest.mock import patch
+
+        sys.path.insert(0, str(ROOT / "gtk4/embedding"))
+        import deploy_install
+
+        with tempfile.TemporaryFile() as trace:
+            traced = partial(deploy_install.validate, worker_stderr=trace)
+            with patch.object(deploy_install, "validate", traced):
+                sys.argv = [checker, sys.argv[-1]]
+                try:
+                    runpy.run_path(checker, run_name="__main__")
+                except SystemExit as result:
+                    if result.code:
+                        trace.seek(0)
+                        Path(trace_path).write_bytes(trace.read(4096))
+                    return result.code
+        return 0
     os.execv(checker, [checker, sys.argv[-1]])
 
 
@@ -188,14 +210,27 @@ class Model(BaseHTTPRequestHandler):
                     "submit_change",
                 }
                 done = [m for m in messages if m["role"] == "tool"]
-                if (
-                    state.refinement
-                    and done
-                    and state.plan[len(done) - 1][0] == "edit_app"
-                ):
-                    assert (
-                        "gtk_css" if state.case == "correction" else "valid"
-                    ) in str(done[-1]["content"])
+                if state.refinement and done:
+                    state.verdicts = []
+                    for (name, _), message in zip(state.plan, done):
+                        content = message["content"]
+                        if isinstance(content, list):
+                            content = next(
+                                part["text"]
+                                for part in content
+                                if part["type"] == "text"
+                            )
+                        payload = json.loads(content)
+                        state.verdicts.append(
+                            {
+                                "tool": name,
+                                **{
+                                    key: payload[key]
+                                    for key in ("valid", "error", "draft", "status")
+                                    if key in payload
+                                },
+                            }
+                        )
                 if (
                     not state.refinement
                     and done
@@ -437,6 +472,8 @@ def main():
                             )
                             work = root / f"{trial}-{name}-{mode}"
                             work.mkdir()
+                            trace = work / "synthetic-check-failure"
+                            os.environ["BENCH_SYNTHETIC_CHECK_TRACE"] = str(trace)
                             if args.verify_live_validator or args.refinement:
                                 configure_validator(
                                     args, args.bin_dir, work, mode, name == "correction"
@@ -452,6 +489,7 @@ def main():
                             server.row = rows[name]
                             server.marker = "Centaur comparative trial 42b6"
                             server.requests = 0
+                            server.verdicts = []
                             server.http_bytes = server.schema_bytes = 0
                             fixture, server.plan, server.broken = scenario(
                                 name, rows[name], editor, server.marker
@@ -569,6 +607,19 @@ def main():
                                 "providerTokens": None,
                                 "stagesMs": result["spansMs"],
                             }
+                            if server.verdicts:
+                                report["toolOutcomes"] = server.verdicts
+                            if not result["verified"]:
+                                report["termination"] = result["termination"]
+                                report["phases"] = [
+                                    phase for phase, _ in result["phases"]
+                                ]
+                                if trace.exists():
+                                    print(
+                                        "Synthetic GTK checker:",
+                                        trace.read_text(errors="replace"),
+                                        flush=True,
+                                    )
                             print(json.dumps(report), file=output, flush=True)
                             print(
                                 name,
