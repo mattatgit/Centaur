@@ -15,7 +15,7 @@ jobs:
           - runner: ubuntu-24.04-arm
             system: aarch64-linux
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 35
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -47,12 +47,7 @@ jobs:
         run: |
           nix build -L .#gtk4-preview -o candidate
           nix build -L .#gtk4-preview.draftChecker -o checker
-          sudo systemctl start "user@$(id -u).service"
-      - name: Run the real Host and signed OMP with a loopback model
-        run: |
-          sudo unshare --net -- bash -ec 'ip link set lo up; exec runuser -u "$1" -- python3 "$2" --bin-dir "$3" --omp "$4" --checker "$5"' \
-            sh "$(id -un)" "$PWD/scripts/controlled-tools/check.py" "$PWD/candidate/bin" "$OMP" "$PWD/checker/bin/centaur-check-draft"
-      - name: Compare all six workloads with the signed V0.4.2 Host
+      - name: Boot NixOS and compare six workflows against the signed V0.4.2 Host
         env:
           SYSTEM: ${{ matrix.system }}
         run: |
@@ -62,12 +57,22 @@ jobs:
             *) exit 1 ;;
           esac
           nix copy --from https://mattatgit-centaur.cachix.org --option require-sigs true --max-jobs 0 --builders '' "$baseline"
-          sudo unshare --net -- bash -ec 'ip link set lo up; exec runuser -u "$1" -- xvfb-run -a python3 "$2" --baseline "$3" --candidate "$4" --omp "$5" --checker "$6" --out "$7"' \
-            sh "$(id -un)" "$PWD/scripts/controlled-tools/compare.py" "$baseline/bin" "$PWD/candidate/bin" "$OMP" "$PWD/checker/bin/centaur-check-draft" "$RUNNER_TEMP/comparison.jsonl"
+          nix store verify --sigs-needed 1 --option trusted-public-keys mattatgit-centaur.cachix.org-1:ouvsfGud6lFrvNNxpE1S5yGkNFm9J2WKtnIm38OSQ58= "$baseline"
+          export BASELINE="$baseline"
+          nix build --impure --expr 'import ./scripts/controlled-tools/nixos.nix {
+            centaur = builtins.getFlake ("git+file://" + builtins.toString ./.);
+            system = builtins.currentSystem;
+            ompRoot = builtins.dirOf (builtins.dirOf (builtins.getEnv "OMP"));
+            baselineRoot = builtins.getEnv "BASELINE";
+          }' -o driver
+          mkdir "$RUNNER_TEMP/vm" "$RUNNER_TEMP/measured"
+          driver=$(realpath driver)
+          cd "$RUNNER_TEMP/vm"
+          "$driver/bin/nixos-test-driver" -o "$RUNNER_TEMP/measured"
       - name: Save measured results
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: controlled-tools-${{ matrix.system }}
-          path: ${{ runner.temp }}/comparison.jsonl
+          path: ${{ runner.temp }}/measured/comparison.jsonl
           if-no-files-found: ignore

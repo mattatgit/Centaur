@@ -114,6 +114,8 @@ if(BUILD_TESTING)
     target_link_libraries(centaur-tests PRIVATE centaur_core Qt6::Test)
     qt_add_executable(centaur-network-tests tests/tst_network.cpp)
     target_link_libraries(centaur-network-tests PRIVATE centaur_core Qt6::Test)
+    qt_add_resources(centaur-network-tests network_rpc_fixture PREFIX "/fixtures" BASE tests/fixtures/prompts FILES
+        tests/fixtures/prompts/tool-rpc.py)
     if(CENTAUR_NETWORK_EXECUTABLE)
         qt_add_executable(centaur-iroh-tests tests/tst_iroh.cpp)
         target_link_libraries(centaur-iroh-tests PRIVATE centaur_core Qt6::Test)

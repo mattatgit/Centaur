@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Deterministic OMP protocol peer. Only synthetic test data crosses this pipe."""
+
 import json
 import os
 import sys
@@ -19,20 +20,82 @@ def receive():
 
 
 negotiation = receive()
-assert negotiation["type"] == "negotiate_protocol" and negotiation["protocolVersion"] == 2
-send(id=negotiation["id"], type="response", command="negotiate_protocol", success=True, data={"protocolVersion": 2})
+assert (
+    negotiation["type"] == "negotiate_protocol" and negotiation["protocolVersion"] == 2
+)
+send(
+    id=negotiation["id"],
+    type="response",
+    command="negotiate_protocol",
+    success=True,
+    data={"protocolVersion": 2},
+)
 registration = receive()
-assert "--no-tools" in sys.argv and "--no-context-files" in sys.argv and "--no-extensions" in sys.argv
-assert [t["name"] for t in registration["tools"]] == ["read_app_files"]
-send(id=registration["id"], type="response", command="set_host_tools", success=True, data={"toolNames": ["read_app_files"]})
+assert (
+    "--no-tools" in sys.argv
+    and "--no-context-files" in sys.argv
+    and "--no-extensions" in sys.argv
+)
+mode = os.environ["CENTAUR_RPC_FIXTURE"]
+names = ["read_app_files"]
+if mode.startswith("draft-"):
+    names += ["app_history", "edit_app", "check_app", "submit_change"]
+assert [t["name"] for t in registration["tools"]] == names
+send(
+    id=registration["id"],
+    type="response",
+    command="set_host_tools",
+    success=True,
+    data={"toolNames": names},
+)
 prompt = receive()
 assert prompt["type"] == "prompt" and "original-private-marker" not in prompt["message"]
 send(id=prompt["id"], type="response", command="prompt", success=True)
-mode = os.environ["CENTAUR_RPC_FIXTURE"]
-frame = {"id": "r1", "type": "host_tool_call", "toolCallId": "t1", "toolName": "read_app_files", "arguments": {"file": "style.css"}}
+frame = {
+    "id": "r1",
+    "type": "host_tool_call",
+    "toolCallId": "t1",
+    "toolName": "read_app_files",
+    "arguments": {"file": "style.css"},
+}
 send(**frame)
 reply = receive()
-assert json.loads(reply["result"]["content"][0]["text"])["text"] == "original-private-marker"
+answer = {"kind": "question", "message": "Finished."}
+if mode.startswith("draft-"):
+
+    def tool(index, name, arguments):
+        send(
+            type="host_tool_call",
+            id=str(index),
+            toolCallId="test-" + str(index),
+            toolName=name,
+            arguments=arguments,
+        )
+        result = receive()
+        assert not result["isError"]
+
+    tool(2, "edit_app", {"draft": 0, "edits": [], "windowSize": {"width": 612}})
+    if mode == "draft-stop-edit":
+        time.sleep(15)
+    tool(3, "check_app", {"draft": 1})
+    conflict = (
+        {"reason": "Two requested widths differ.", "authors": ["Matt", "Saori"]}
+        if mode == "draft-vote"
+        else None
+    )
+    tool(
+        4,
+        "submit_change",
+        {"draft": 1, "message": "Use an intermediate width.", "conflict": conflict},
+    )
+    if mode == "draft-crash":
+        sys.exit(1)
+    answer = {"kind": "submitted"}
+else:
+    assert (
+        json.loads(reply["result"]["content"][0]["text"])["text"]
+        == "original-private-marker"
+    )
 if mode == "cancel":
     time.sleep(15)
 elif mode == "duplicate":
@@ -41,13 +104,21 @@ elif mode == "second":
     frame.update(id="r2", toolCallId="t2")
     send(**frame)
     receive()
-message = {"role": "assistant", "stopReason": "length" if mode == "length" else "stop",
-           "content": [{"type": "text", "text": json.dumps({"kind": "question", "message": "Finished."})}]}
+message = {
+    "role": "assistant",
+    "stopReason": "length" if mode == "length" else "stop",
+    "content": [{"type": "text", "text": json.dumps(answer)}],
+}
 send(type="message_end", message=message)
 send(type="agent_end", messages=[], messageCount=1)
 if mode != "incomplete":
-    send(type="prompt_result", id="different" if mode == "unrelated" else prompt["id"], agentInvoked=True,
-         status="error" if mode == "failed" else "completed", sessionSettled=True)
+    send(
+        type="prompt_result",
+        id="different" if mode == "unrelated" else prompt["id"],
+        agentInvoked=True,
+        status="error" if mode == "failed" else "completed",
+        sessionSettled=True,
+    )
 if mode == "late":
     frame.update(id="late", toolCallId="late")
     send(**frame)

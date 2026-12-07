@@ -299,6 +299,77 @@ private slots:
         QTcpServer port; QVERIFY(port.listen(QHostAddress::LocalHost, 0));
         qputenv("CENTAUR_PORT", QByteArray::number(port.serverPort()));
     }
+    void guestControlledDraft_data() {
+        QTest::addColumn<QString>("mode");
+        for (auto mode : {"draft-vote", "draft-stop-edit", "draft-stop-check", "draft-crash"})
+            QTest::newRow(mode) << QString(mode);
+    }
+    void guestControlledDraft() {
+        QFETCH(QString, mode);
+        QTemporaryDir hostRoot, guestRoot;
+        Workspace workspace(hostRoot.path());
+        QString error;
+        const auto id = workspace.createProject("Shared editor", "", &error, "gtk4-v1");
+        QVERIFY2(!id.isEmpty(), qPrintable(error));
+        const auto baseline = workspace.source(id);
+        const auto history = workspace.history(id);
+        QFile fixture(":/fixtures/tool-rpc.py");
+        QVERIFY(fixture.open(QIODevice::ReadOnly));
+        fixture.readLine();
+        const auto agent = hostRoot.filePath("omp"), checker = hostRoot.filePath("checker");
+        QVERIFY(Workspace::writeFile(agent, "#!" + QStandardPaths::findExecutable("python3").toUtf8() + "\n" + fixture.readAll()));
+        const QByteArray check = mode == "draft-stop-check" ? "read ignored\nexit 1\n" : "exit 0\n";
+        QVERIFY(Workspace::writeFile(checker, "#!" + QStandardPaths::findExecutable("sh").toUtf8() + "\n" + check));
+        for (const auto &path : {agent, checker})
+            QVERIFY(QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        const AgentEnv runtime(agent);
+        QMap<QByteArray,QByteArray> previous;
+        for (const auto key : {"CENTAUR_GTK_CLIENT","CENTAUR_AGENT_TOOLS","CENTAUR_RPC_FIXTURE","CENTAUR_AGENT_DRAFT_CHECKER"})
+            previous.insert(key, qgetenv(key));
+        const auto restore = qScopeGuard([&] {
+            for (auto i=previous.cbegin(); i!=previous.cend(); ++i)
+                if (i.value().isNull()) qunsetenv(i.key().constData()); else qputenv(i.key().constData(), i.value());
+        });
+        qputenv("CENTAUR_GTK_CLIENT","1");
+        qputenv("CENTAUR_AGENT_TOOLS","draft");
+        qputenv("CENTAUR_AGENT_DRAFT_CHECKER",checker.toUtf8());
+        qputenv("CENTAUR_RPC_FIXTURE",mode.toUtf8());
+        Controller host(hostRoot.path()); host.start(); host.setAuthor("Matt"); host.openProject(id);
+        host.invitePeople("127.0.0.1");
+        Controller guest(guestRoot.path()); guest.start(); guest.joinProject(host.invitationCode(),"Saori");
+        QTRY_VERIFY_WITH_TIMEOUT(guest.canContribute() && guest.projectId()==id,6000);
+        if (mode=="draft-vote") {
+            QVERIFY(host.sendMessage("Use a width of 610."));
+            QVERIFY(guest.sendMessage("Use a width of 614."));
+            QTRY_COMPARE(host.project()["messages"].toList().size(),2);
+        }
+        QVERIFY(guest.sendMessage("@centaur Adjust the width."));
+        if (mode.startsWith("draft-stop")) {
+            const QString phase=mode=="draft-stop-edit" ? "editing_draft" : "validating";
+            QTRY_COMPARE_WITH_TIMEOUT(guest.project()["agentActivity"].toMap()["phase"].toString(),phase,5000);
+            guest.cancelAgent(guest.project()["agentActivity"].toMap()["requestId"].toString());
+        }
+        if (mode=="draft-vote") {
+            QTRY_COMPARE_WITH_TIMEOUT(guest.project()["proposal"].toMap()["voters"].toMap().size(),2,8000);
+            host.acceptProposal();
+            QTRY_COMPARE(guest.project()["proposal"].toMap()["accepted"].toList().size(),1);
+            QCOMPARE(workspace.source(id),baseline);
+            QCOMPARE(workspace.history(id),history);
+            guest.acceptProposal();
+            QTRY_COMPARE_WITH_TIMEOUT(guest.project()["revision"].toInt(),2,8000);
+            QCOMPARE(workspace.history(id).size(),history.size()+1);
+            QCOMPARE(guest.project()["decisions"].toList().size(),1);
+            QCOMPARE(QJsonDocument::fromJson(workspace.source(id).toUtf8()).object()["width"].toInt(),612);
+        } else {
+            QTRY_VERIFY_WITH_TIMEOUT(guest.project()["messages"].toList().size()>=2 &&
+                                     guest.project()["agentActivity"].toMap().isEmpty(),8000);
+            QCOMPARE(guest.project()["revision"].toInt(),1);
+            QCOMPARE(workspace.source(id),baseline);
+            QCOMPARE(workspace.history(id),history);
+            QVERIFY(guest.project()["proposal"].toMap().isEmpty());
+            QVERIFY(guest.project()["decisions"].toList().isEmpty());
+        }
+    }
     void guestRequestRecoversOnceOnBothPeers() {
         const auto client=qgetenv("CENTAUR_GTK_CLIENT"); qputenv("CENTAUR_GTK_CLIENT","1");
         const auto restoreClient=qScopeGuard([client]{ if(client.isNull()) qunsetenv("CENTAUR_GTK_CLIENT"); else qputenv("CENTAUR_GTK_CLIENT",client); });

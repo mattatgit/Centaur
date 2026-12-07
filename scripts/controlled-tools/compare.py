@@ -1,9 +1,8 @@
 """Run the six Phase 1 workloads with a real Host and OMP, recording aggregate metrics only."""
+
 import argparse
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
-from pathlib import Path
 import re
 import resource
 import runpy
@@ -13,196 +12,363 @@ import sys
 import tempfile
 import threading
 import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 HERE = Path(__file__).resolve()
 ROOT = HERE.parents[2]
 FIXTURES = ROOT / "tests/fixtures/prompts"
-CASES = ("create","visual","behaviour","correction","question","import-edit")
-SAMPLE = runpy.run_path(str(ROOT/"scripts/benchmark-agent-response.py"))["sample"]
+CASES = ("create", "visual", "behaviour", "correction", "question", "import-edit")
+SAMPLE = runpy.run_path(str(ROOT / "scripts/benchmark-agent-response.py"))["sample"]
 
 
 def observe(argv):
     omp = os.environ["BENCH_OMP"]
+    # Only the runtime gets its ordinary profile back during a live trial.
+    for name in (
+        "HOME",
+        "XDG_CONFIG_HOME",
+        "XDG_DATA_HOME",
+        "XDG_CACHE_HOME",
+        "XDG_STATE_HOME",
+    ):
+        if "BENCH_OWNER_" + name in os.environ:
+            value = os.environ["BENCH_OWNER_" + name]
+            if value:
+                os.environ[name] = value
+            else:
+                os.environ.pop(name, None)
     if argv == ["--version"]:
-        os.execv(omp,[omp,*argv])
-    started=time.monotonic()
-    tokens=[]
-    with subprocess.Popen([omp,*argv],stdout=subprocess.PIPE) as child:
+        os.execv(omp, [omp, *argv])
+    prompt_bytes = sum(
+        Path(arg[1:]).stat().st_size
+        for arg in argv
+        if arg.startswith("@") and Path(arg[1:]).suffix == ".txt"
+    )
+    started = time.monotonic()
+    tokens = []
+    with subprocess.Popen([omp, *argv], stdout=subprocess.PIPE) as child:
         for line in child.stdout:
             sys.stdout.buffer.write(line)
             sys.stdout.buffer.flush()
-            event=json.loads(line)
-            message=event.get("message",{})
-            if event.get("type")=="message_end" and message.get("role")=="assistant" and message.get("usage"):
-                usage=message["usage"]
-                tokens.append({key:usage[key] for key in ("input","output","cacheRead","cacheWrite")
-                               if type(usage.get(key)) is int})
-        status=child.wait()
-    row={"exit":status,"ompMs":round(1000*(time.monotonic()-started)),
-         "peakOmpKiB":resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss,
-         "providerTokens":tokens or None,"rpc":"rpc" in argv}
-    with (Path(os.environ["BENCH_PRIVATE"]).parent/"runtime.jsonl").open("a") as out:
-        print(json.dumps(row),file=out)
+            event = json.loads(line)
+            message = event.get("message", {})
+            if (
+                event.get("type") == "message_end"
+                and message.get("role") == "assistant"
+                and message.get("usage")
+            ):
+                usage = message["usage"]
+                tokens.append(
+                    {
+                        key: usage[key]
+                        for key in ("input", "output", "cacheRead", "cacheWrite")
+                        if type(usage.get(key)) is int
+                    }
+                )
+        status = child.wait()
+    row = {
+        "exit": status,
+        "ompMs": round(1000 * (time.monotonic() - started)),
+        "peakOmpKiB": resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss,
+        "providerTokens": tokens or None,
+        "rpc": "rpc" in argv,
+        "filePromptBytes": prompt_bytes,
+    }
+    with (Path(os.environ["BENCH_PRIVATE"]).parent / "runtime.jsonl").open("a") as out:
+        print(json.dumps(row), file=out)
     return status
 
 
 class Model(BaseHTTPRequestHandler):
-    def log_message(self,*args):
+    def log_message(self, *args):
         pass
 
     def do_POST(self):
-        size=int(self.headers["Content-Length"])
-        if self.path!="/v1/chat/completions" or size>2*1024*1024:
+        size = int(self.headers["Content-Length"])
+        if self.path != "/v1/chat/completions" or size > 2 * 1024 * 1024:
             self.send_error(400)
             return
-        body=json.loads(self.rfile.read(size))
-        messages=body["messages"]
-        content=json.dumps(messages,ensure_ascii=False)
-        names=[t["function"]["name"] for t in body.get("tools",[])]
-        state=self.server
-        reason="stop"
-        delta={"content":"Available."}
+        body = json.loads(self.rfile.read(size))
+        messages = body["messages"]
+        content = json.dumps(messages, ensure_ascii=False)
+        names = [t["function"]["name"] for t in body.get("tools", [])]
+        state = self.server
+        reason = "stop"
+        delta = {"content": "Available."}
         if state.marker in content:
-            state.requests+=1
+            state.requests += 1
             if names:
-                assert set(names)=={"read_app_files","app_history","edit_app","check_app","submit_change"}
-                done=[m for m in messages if m["role"]=="tool"]
-                if done and state.case=="correction" and len(done)==3:
+                assert set(names) == {
+                    "read_app_files",
+                    "app_history",
+                    "edit_app",
+                    "check_app",
+                    "submit_change",
+                }
+                done = [m for m in messages if m["role"] == "tool"]
+                if done and state.case == "correction" and len(done) == 3:
                     assert "xml_syntax" in str(done[-1]["content"])
-                plan=state.plan
-                if len(done)<len(plan):
-                    name,args=plan[len(done)]
-                    delta={"tool_calls":[{"index":0,"type":"function","id":"call"+str(len(done)),
-                           "function":{"name":name,"arguments":json.dumps(args)}}]}
-                    reason="tool_calls"
-                elif state.case=="question":
-                    delta={"content":json.dumps(state.row["reply"])}
+                plan = state.plan
+                if len(done) < len(plan):
+                    name, args = plan[len(done)]
+                    delta = {
+                        "tool_calls": [
+                            {
+                                "index": 0,
+                                "type": "function",
+                                "id": "call" + str(len(done)),
+                                "function": {
+                                    "name": name,
+                                    "arguments": json.dumps(args),
+                                },
+                            }
+                        ]
+                    }
+                    reason = "tool_calls"
+                elif state.case == "question":
+                    delta = {"content": json.dumps(state.row["reply"])}
                 else:
-                    delta={"content":'{"kind":"submitted"}'}
+                    delta = {"content": '{"kind":"submitted"}'}
             else:
-                reply=dict(state.row["reply"])
-                if reply["kind"]=="patch":
-                    sections = [m.get("content","") for m in messages if m["role"]=="user"]
+                reply = dict(state.row["reply"])
+                if reply["kind"] == "patch":
+                    sections = [
+                        m.get("content", "") for m in messages if m["role"] == "user"
+                    ]
                     flat = "\n".join(str(item) for item in sections)
-                    match=re.search(r'baseSha256[^a-f0-9]{1,12}([a-f0-9]{64})',flat)
+                    match = re.search(r"baseSha256[^a-f0-9]{1,12}([a-f0-9]{64})", flat)
                     assert match, "Missing legacy base identity"
-                    reply["baseSha256"]=match[1]
-                    if state.case=="correction" and "editCorrection" not in flat:
-                        reply["edits"]=[state.broken]
-                delta={"content":json.dumps(reply)}
+                    reply["baseSha256"] = match[1]
+                    if state.case == "correction" and "editCorrection" not in flat:
+                        reply["edits"] = [state.broken]
+                delta = {"content": json.dumps(reply)}
         elif names:
             self.send_error(400)
             return
         self.send_response(200)
-        self.send_header("Content-Type","text/event-stream")
+        self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
-        for fragment,finish in [({"role":"assistant"},None),(delta,None),({},reason)]:
-            record={"id":"fixture","model":"inkpad","choices":[{"index":0,"delta":fragment,"finish_reason":finish}]}
-            self.wfile.write(("data: "+json.dumps(record)+"\n\n").encode())
+        for fragment, finish in [
+            ({"role": "assistant"}, None),
+            (delta, None),
+            ({}, reason),
+        ]:
+            record = {
+                "id": "fixture",
+                "model": "inkpad",
+                "choices": [{"index": 0, "delta": fragment, "finish_reason": finish}],
+            }
+            self.wfile.write(("data: " + json.dumps(record) + "\n\n").encode())
         self.wfile.write(b"data: [DONE]\n\n")
 
 
 def scenario(name, row, editor, marker):
-    expected=json.loads(json.dumps(editor))
-    state={}
-    text=row["state"]["requestText"] + " " + marker
-    revision=2
-    answer="Updated the app."
-    plan=[]
-    ui=editor["files"]["app.ui"].strip()
-    broken={"file":"app.ui","find":ui,"replace":ui[:-1]}
-    if name=="create":
-        state={"creationPending":True,"revision":0}
-        expected=row["reply"]["gtk"]
-        revision=1
-    elif name=="question":
-        revision=1
-        answer=row["reply"]["message"]
-        plan=[("read_app_files",{"file":"app.ui"}),("app_history",{})]
+    expected = json.loads(json.dumps(editor))
+    state = {}
+    text = row["state"]["requestText"] + " " + marker
+    revision = 2
+    answer = "Updated the app."
+    plan = []
+    ui = editor["files"]["app.ui"].strip()
+    broken = {"file": "app.ui", "find": ui, "replace": ui[:-1]}
+    if name == "create":
+        state = {"creationPending": True, "revision": 0}
+        expected = row["reply"]["gtk"]
+        revision = 1
+    elif name == "question":
+        revision = 1
+        answer = row["reply"]["message"]
+        plan = [("read_app_files", {"file": "app.ui"}), ("app_history", {})]
     else:
-        edit=row["reply"]["edits"][0]
-        fn=edit["file"]
-        expected["files"][fn]=expected["files"][fn].replace(edit["find"],edit["replace"])
-        plan=[("read_app_files",{"file":fn})]
-        draft=0
-        if name=="correction":
-            plan += [("edit_app",{"draft":0,"edits":[broken]}),("check_app",{"draft":1})]
-            draft=1
-            edits=[{"file":"app.ui","find":ui[:-1],"replace":ui},edit]
+        edit = row["reply"]["edits"][0]
+        fn = edit["file"]
+        expected["files"][fn] = expected["files"][fn].replace(
+            edit["find"], edit["replace"]
+        )
+        plan = [("read_app_files", {"file": fn})]
+        draft = 0
+        if name == "correction":
+            plan += [
+                ("edit_app", {"draft": 0, "edits": [broken]}),
+                ("check_app", {"draft": 1}),
+            ]
+            draft = 1
+            edits = [{"file": "app.ui", "find": ui[:-1], "replace": ui}, edit]
         else:
-            edits=[edit]
-        plan += [("edit_app",{"draft":draft,"edits":edits}),("check_app",{"draft":draft+1}),
-                 ("submit_change",{"draft":draft+1,"message":answer,"conflict":None})]
-    if name=="import-edit":
-        state={"import":{"previewReady":True,"status":"ready","branch":"linux"},
-               "importLocal":{"sourceAvailable":True,"context":{"paths":["editor.py","mark.png"],"files":{"editor.py":"# acquisition excerpt"}}}}
-    return dict(expected=expected,revision=revision,message=answer,state=state,text=text,image=name=="import-edit"),plan,broken
+            edits = [edit]
+        plan += [
+            ("edit_app", {"draft": draft, "edits": edits}),
+            ("check_app", {"draft": draft + 1}),
+            (
+                "submit_change",
+                {"draft": draft + 1, "message": answer, "conflict": None},
+            ),
+        ]
+    if name == "import-edit":
+        state = {
+            "import": {"previewReady": True, "status": "ready", "branch": "linux"},
+            "importLocal": {
+                "sourceAvailable": True,
+                "context": {
+                    "paths": ["editor.py", "mark.png"],
+                    "files": {"editor.py": "# acquisition excerpt"},
+                },
+            },
+        }
+    return (
+        {
+            "expected": expected,
+            "revision": revision,
+            "message": answer,
+            "state": state,
+            "text": text,
+            "image": name == "import-edit",
+        },
+        plan,
+        broken,
+    )
 
 
 def main():
-    parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--baseline",type=Path,required=True)
-    parser.add_argument("--candidate",type=Path,required=True)
-    parser.add_argument("--checker",type=Path,required=True)
-    parser.add_argument("--omp",required=True)
-    parser.add_argument("--trials",type=int,choices=range(1,4),default=3)
-    parser.add_argument("--out",type=Path,required=True)
-    args=parser.parse_args()
-    args.omp=str(Path(args.omp).resolve())
-    args.model="fixture/inkpad"
-    args.editor=FIXTURES/"editor.json"
-    editor=json.loads(args.editor.read_bytes())
-    rows={r["name"]:r for r in json.loads((FIXTURES/"requests.json").read_bytes())}
-    with tempfile.TemporaryDirectory() as temp, ThreadingHTTPServer(("127.0.0.1",0),Model) as server:
-        root=Path(temp)
-        private=root/"agent"
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--baseline", type=Path, required=True)
+    parser.add_argument("--candidate", type=Path, required=True)
+    parser.add_argument("--checker", type=Path, required=True)
+    parser.add_argument("--omp", required=True)
+    parser.add_argument("--trials", type=int, choices=range(1, 4), default=3)
+    parser.add_argument("--out", type=Path, required=True)
+    args = parser.parse_args()
+    args.omp = str(Path(args.omp).resolve())
+    args.model = "fixture/inkpad"
+    args.editor = FIXTURES / "editor.json"
+    editor = json.loads(args.editor.read_bytes())
+    rows = {r["name"]: r for r in json.loads((FIXTURES / "requests.json").read_bytes())}
+    with (
+        tempfile.TemporaryDirectory() as temp,
+        ThreadingHTTPServer(("127.0.0.1", 0), Model) as server,
+    ):
+        root = Path(temp)
+        private = root / "agent"
         private.mkdir(mode=0o700)
-        config={"providers":{"fixture":{"baseUrl":f"http://127.0.0.1:{server.server_port}/v1",
-                "api":"openai-completions","apiKey":"synthetic","models":[{"id":"inkpad","name":"Inkpad",
-                "input":["text","image"],"contextWindow":65536,"maxTokens":2048}]}}}
-        (private/"models.yml").write_text(json.dumps(config))
-        os.environ.update(HOME=temp,XDG_CONFIG_HOME=str(root/"config"),XDG_STATE_HOME=str(root/"state"),
-                          XDG_CACHE_HOME=str(root/"cache"),XDG_DATA_HOME=str(root/"share"),PI_CODING_AGENT_DIR=str(private),
-                          PI_OFFLINE="1",DISABLE_AUTOUPDATER="1",QT_QPA_PLATFORM="offscreen",GTK_A11Y="none",GSK_RENDERER="cairo",
-                          CENTAUR_AGENT_DRAFT_CHECKER=str(args.checker.resolve()))
-        threading.Thread(target=server.serve_forever,daemon=True).start()
+        config = {
+            "providers": {
+                "fixture": {
+                    "baseUrl": f"http://127.0.0.1:{server.server_port}/v1",
+                    "api": "openai-completions",
+                    "apiKey": "synthetic",
+                    "models": [
+                        {
+                            "id": "inkpad",
+                            "name": "Inkpad",
+                            "input": ["text", "image"],
+                            "contextWindow": 65536,
+                            "maxTokens": 2048,
+                        }
+                    ],
+                }
+            }
+        }
+        (private / "models.yml").write_text(json.dumps(config))
+        os.environ.update(
+            HOME=temp,
+            XDG_CONFIG_HOME=str(root / "config"),
+            XDG_STATE_HOME=str(root / "state"),
+            XDG_CACHE_HOME=str(root / "cache"),
+            XDG_DATA_HOME=str(root / "share"),
+            PI_CODING_AGENT_DIR=str(private),
+            PI_OFFLINE="1",
+            DISABLE_AUTOUPDATER="1",
+            QT_QPA_PLATFORM="offscreen",
+            GTK_A11Y="none",
+            GSK_RENDERER="cairo",
+            CENTAUR_AGENT_DRAFT_CHECKER=str(args.checker.resolve()),
+        )
+        threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             with args.out.open("w") as output:
                 for trial in range(args.trials):
                     for name in CASES:
-                        for mode in (("baseline","candidate") if trial%2==0 else ("candidate","baseline")):
-                            args.bin_dir=getattr(args,mode).resolve()
-                            args.runner=args.bin_dir/"centaur-gtk4-preview"
-                            os.environ["CENTAUR_AGENT_TOOLS"]="draft" if mode=="candidate" else ""
-                            work=root/f"{trial}-{name}-{mode}"
+                        for mode in (
+                            ("baseline", "candidate")
+                            if trial % 2 == 0
+                            else ("candidate", "baseline")
+                        ):
+                            args.bin_dir = getattr(args, mode).resolve()
+                            args.runner = args.bin_dir / "centaur-gtk4-preview"
+                            os.environ["CENTAUR_AGENT_TOOLS"] = (
+                                "draft" if mode == "candidate" else ""
+                            )
+                            work = root / f"{trial}-{name}-{mode}"
                             work.mkdir()
-                            observer=work/"observer"
-                            observer.write_text("#!/bin/sh\nexec "+shlex.join([sys.executable,str(HERE),"--observe"])+' "$@"\n')
+                            observer = work / "observer"
+                            observer.write_text(
+                                "#!/bin/sh\nexec "
+                                + shlex.join([sys.executable, str(HERE), "--observe"])
+                                + ' "$@"\n'
+                            )
                             observer.chmod(0o700)
-                            server.case=name
-                            server.row=rows[name]
-                            server.marker="Centaur comparative trial 42b6"
-                            server.requests=0
-                            fixture,server.plan,server.broken=scenario(name,rows[name],editor,server.marker)
-                            result=SAMPLE(args,work,name,fixture)
-                            runtime=[json.loads(line) for line in (work/name/"runtime.jsonl").read_text().splitlines()]
-                            rpc=any(r["rpc"] for r in runtime)
-                            report={"system":os.uname().machine,"case":name,"mode":mode,"trial":trial+1,
-                                    "verified":result["verified"],"rpc":rpc,"processes":len(runtime),
-                                    "providerExchanges":server.requests,"initialRequestBytes":result["requestBytes"],
-                                    "toolResultBytes":result["controlledTools"].get("resultBytes",0),
-                                    "draftChecks":result["controlledTools"].get("checks",0),
-                                    "firstActivityMs":result["firstObservedMs"].get("firstProvider"),
-                                    "completionMs":result["coordinatorMs"],"peakOmpKiB":max(r["peakOmpKiB"] for r in runtime),
-                                    "providerTokens":None,"stagesMs":result["spansMs"]}
-                            print(json.dumps(report),file=output,flush=True)
-                            print(name,mode,report["verified"],"RPC" if rpc else "legacy",flush=True)
-                            assert result["verified"] and rpc==(mode=="candidate" and name not in ("create","import-edit")), report
+                            server.case = name
+                            server.row = rows[name]
+                            server.marker = "Centaur comparative trial 42b6"
+                            server.requests = 0
+                            fixture, server.plan, server.broken = scenario(
+                                name, rows[name], editor, server.marker
+                            )
+                            result = SAMPLE(args, work, name, fixture)
+                            runtime = [
+                                json.loads(line)
+                                for line in (work / name / "runtime.jsonl")
+                                .read_text()
+                                .splitlines()
+                            ]
+                            rpc = any(r["rpc"] for r in runtime)
+                            report = {
+                                "system": os.uname().machine,
+                                "case": name,
+                                "mode": mode,
+                                "trial": trial + 1,
+                                "verified": result["verified"],
+                                "rpc": rpc,
+                                "processes": len(runtime),
+                                "providerExchanges": server.requests,
+                                "initialRequestBytes": result["requestBytes"]
+                                if rpc
+                                else [r["filePromptBytes"] for r in runtime],
+                                "toolResultBytes": result["controlledTools"].get(
+                                    "resultBytes", 0
+                                ),
+                                "toolArgumentBytes": result["controlledTools"].get(
+                                    "argumentBytes", 0
+                                ),
+                                "draftChecks": result["controlledTools"].get(
+                                    "checks", 0
+                                ),
+                                "firstActivityMs": result["firstObservedMs"].get(
+                                    "firstProvider"
+                                ),
+                                "completionMs": result["coordinatorMs"],
+                                "peakOmpKiB": max(r["peakOmpKiB"] for r in runtime),
+                                "providerTokens": None,
+                                "stagesMs": result["spansMs"],
+                            }
+                            print(json.dumps(report), file=output, flush=True)
+                            print(
+                                name,
+                                mode,
+                                report["verified"],
+                                "RPC" if rpc else "legacy",
+                                flush=True,
+                            )
+                            assert result["verified"] and rpc == (
+                                mode == "candidate"
+                                and name not in ("create", "import-edit")
+                            ), report
         finally:
             server.shutdown()
 
 
-if __name__=="__main__":
-    if sys.argv[1:2]==["--observe"]:
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["--observe"]:
         sys.exit(observe(sys.argv[2:]))
     main()

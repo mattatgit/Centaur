@@ -1,13 +1,14 @@
 """Run the real Centaur Host and exact OMP against a deterministic loopback provider."""
+
 import argparse
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
-from pathlib import Path
 import runpy
 import tempfile
 import threading
 import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sample = runpy.run_path(str(ROOT / "scripts/benchmark-agent-response.py"))["sample"]
@@ -33,33 +34,84 @@ class Provider(BaseHTTPRequestHandler):
         delta = {"content": "Available."}
         finish = "stop"
         if primary and state.editing:
-            if sorted(names) != ["app_history","check_app","edit_app","read_app_files","submit_change"]:
+            if sorted(names) != [
+                "app_history",
+                "check_app",
+                "edit_app",
+                "read_app_files",
+                "submit_change",
+            ]:
                 self.send_error(400)
                 return
-            results = [m for m in messages if m["role"]=="tool"]
+            results = [m for m in messages if m["role"] == "tool"]
             count = len(results)
             if count:
                 value = str(results[-1].get("content"))
-                expected = ["textview", "checkpoint", "draft", "xml_syntax", "draft", "valid", "prepared"][count-1]
-                assert expected in value, (count, expected, value[:350])
+                expected = [
+                    "textview",
+                    "checkpoint",
+                    "draft",
+                    "xml_syntax",
+                    "draft",
+                    "valid",
+                    "prepared",
+                ][count - 1]
+                if expected not in value:
+                    print(
+                        "Unexpected synthetic tool reply",
+                        count,
+                        expected,
+                        value[:350],
+                        flush=True,
+                    )
+                    self.send_error(400)
+                    return
             old = state.ui
             steps = [
-                ("read_app_files", {"file":"style.css"}),
+                ("read_app_files", {"file": "style.css"}),
                 ("app_history", {}),
-                ("edit_app", {"draft":0,"edits":[{"file":"app.ui","find":old,"replace":old[:-1]}]}),
-                ("check_app", {"draft":1}),
-                ("edit_app", {"draft":1,"edits":[{"file":"app.ui","find":old[:-1],"replace":old}],"windowSize":{"width":612}}),
-                ("check_app", {"draft":2}),
-                ("submit_change", {"draft":2,"message":"Updated the window width.","conflict":None}),
+                (
+                    "edit_app",
+                    {
+                        "draft": 0,
+                        "edits": [{"file": "app.ui", "find": old, "replace": old[:-1]}],
+                    },
+                ),
+                ("check_app", {"draft": 1}),
+                (
+                    "edit_app",
+                    {
+                        "draft": 1,
+                        "edits": [{"file": "app.ui", "find": old[:-1], "replace": old}],
+                        "windowSize": {"width": 612},
+                    },
+                ),
+                ("check_app", {"draft": 2}),
+                (
+                    "submit_change",
+                    {
+                        "draft": 2,
+                        "message": "Updated the window width.",
+                        "conflict": None,
+                    },
+                ),
             ]
             if count < len(steps):
                 name, args = steps[count]
-                delta = {"tool_calls":[{"index":0,"id":"step"+str(count),"type":"function",
-                          "function":{"name":name,"arguments":json.dumps(args)}}]}
+                delta = {
+                    "tool_calls": [
+                        {
+                            "index": 0,
+                            "id": "step" + str(count),
+                            "type": "function",
+                            "function": {"name": name, "arguments": json.dumps(args)},
+                        }
+                    ]
+                }
                 finish = "tool_calls"
             else:
                 state.completed = True
-                delta = {"content":json.dumps({"kind":"submitted"})}
+                delta = {"content": json.dumps({"kind": "submitted"})}
         elif primary:
             if names != ["read_app_files"]:
                 self.send_error(400)
@@ -76,9 +128,23 @@ class Provider(BaseHTTPRequestHandler):
                 index = len(results) + 1
                 if results:
                     assert state.css.splitlines()[0] in str(results[0]["content"])
-                delta = {"tool_calls": [{"index": 0, "id": "css" + str(index), "type": "function",
-                         "function": {"name": "read_app_files", "arguments": json.dumps(
-                             {"file": "style.css", "startLine": 1, "endLine": 1} if index == 1 else {"file": "app.ui"})}}]}
+                delta = {
+                    "tool_calls": [
+                        {
+                            "index": 0,
+                            "id": "css" + str(index),
+                            "type": "function",
+                            "function": {
+                                "name": "read_app_files",
+                                "arguments": json.dumps(
+                                    {"file": "style.css", "startLine": 1, "endLine": 1}
+                                    if index == 1
+                                    else {"file": "app.ui"}
+                                ),
+                            },
+                        }
+                    ]
+                }
                 finish = "tool_calls"
             else:
                 assert len(results) == 2 and "GtkWindow" in str(results[-1]["content"])
@@ -90,8 +156,16 @@ class Provider(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
-        for fragment, reason in [({"role": "assistant"}, None), (delta, None), ({}, finish)]:
-            data = {"id": "fixture", "model": "inkpad", "choices": [{"index": 0, "delta": fragment, "finish_reason": reason}]}
+        for fragment, reason in [
+            ({"role": "assistant"}, None),
+            (delta, None),
+            ({}, finish),
+        ]:
+            data = {
+                "id": "fixture",
+                "model": "inkpad",
+                "choices": [{"index": 0, "delta": fragment, "finish_reason": reason}],
+            }
             self.wfile.write(("data: " + json.dumps(data) + "\n\n").encode())
         self.wfile.write(b"data: [DONE]\n\n")
 
@@ -106,19 +180,45 @@ def main():
     args.model = "fixture/inkpad"
     args.runner = None
     editor = json.loads(args.editor.read_bytes())
-    with tempfile.TemporaryDirectory() as temp, ThreadingHTTPServer(("127.0.0.1", 0), Provider) as server:
+    with (
+        tempfile.TemporaryDirectory() as temp,
+        ThreadingHTTPServer(("127.0.0.1", 0), Provider) as server,
+    ):
         root = Path(temp)
         private = root / "agent"
         private.mkdir(mode=0o700)
         (root / "observer").symlink_to(Path(args.omp).resolve())
-        config = {"providers": {"fixture": {"baseUrl": f"http://127.0.0.1:{server.server_port}/v1",
-                  "api": "openai-completions", "apiKey": "synthetic", "models": [
-                  {"id": "inkpad", "name": "Inkpad", "input": ["text"], "contextWindow": 65536, "maxTokens": 2048}]}}}
+        config = {
+            "providers": {
+                "fixture": {
+                    "baseUrl": f"http://127.0.0.1:{server.server_port}/v1",
+                    "api": "openai-completions",
+                    "apiKey": "synthetic",
+                    "models": [
+                        {
+                            "id": "inkpad",
+                            "name": "Inkpad",
+                            "input": ["text"],
+                            "contextWindow": 65536,
+                            "maxTokens": 2048,
+                        }
+                    ],
+                }
+            }
+        }
         (private / "models.yml").write_text(json.dumps(config))
-        os.environ.update(HOME=temp, XDG_CONFIG_HOME=str(root / "config"), XDG_STATE_HOME=str(root / "state"),
-                          XDG_CACHE_HOME=str(root / "cache"), XDG_DATA_HOME=str(root / "share"),
-                          PI_CODING_AGENT_DIR=str(private), PI_OFFLINE="1", DISABLE_AUTOUPDATER="1",
-                          CENTAUR_AGENT_TOOLS="read-only", QT_QPA_PLATFORM="offscreen")
+        os.environ.update(
+            HOME=temp,
+            XDG_CONFIG_HOME=str(root / "config"),
+            XDG_STATE_HOME=str(root / "state"),
+            XDG_CACHE_HOME=str(root / "cache"),
+            XDG_DATA_HOME=str(root / "share"),
+            PI_CODING_AGENT_DIR=str(private),
+            PI_OFFLINE="1",
+            DISABLE_AUTOUPDATER="1",
+            CENTAUR_AGENT_TOOLS="read-only",
+            QT_QPA_PLATFORM="offscreen",
+        )
         server.css = editor["files"]["style.css"]
         server.rosters = []
         server.completed = False
@@ -126,29 +226,72 @@ def main():
         server.editing = False
         server.ui = editor["files"]["app.ui"].strip()
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        fixture = {"expected": editor, "text": MARKER, "revision": 1, "state": {}, "message": ANSWER}
+        fixture = {
+            "expected": editor,
+            "text": MARKER,
+            "revision": 1,
+            "state": {},
+            "message": ANSWER,
+        }
         try:
             result = sample(args, root, "question", fixture)
-            print(json.dumps({"verified": result["verified"], "providerCompleted": server.completed,
-                              "rosters": server.rosters, "activity": result["phases"]}), flush=True)
+            print(
+                json.dumps(
+                    {
+                        "verified": result["verified"],
+                        "providerCompleted": server.completed,
+                        "rosters": server.rosters,
+                        "activity": result["phases"],
+                    }
+                ),
+                flush=True,
+            )
             assert result["verified"] and server.completed
-            assert [r for primary, r in server.rosters if primary] == [["read_app_files"]] * 3
+            assert [r for primary, r in server.rosters if primary] == [
+                ["read_app_files"]
+            ] * 3
             assert not any(r for primary, r in server.rosters if not primary)
             server.stopping = True
-            stopped = sample(args, root, "cancel", dict(fixture, stopAt="reading_style.css"))
-            print(json.dumps({"cancelledWithRevisionIntact": stopped["verified"], "activity": stopped["phases"]}))
+            stopped = sample(
+                args, root, "cancel", dict(fixture, stopAt="reading_style.css")
+            )
+            print(
+                json.dumps(
+                    {
+                        "cancelledWithRevisionIntact": stopped["verified"],
+                        "activity": stopped["phases"],
+                    }
+                )
+            )
             assert stopped["verified"]
             if args.checker:
-                server.stopping=False
-                server.editing=True
-                server.completed=False
+                server.stopping = False
+                server.editing = True
+                server.completed = False
                 server.rosters.clear()
-                os.environ.update(CENTAUR_AGENT_TOOLS="draft", CENTAUR_AGENT_DRAFT_CHECKER=str(args.checker.resolve()))
-                args.runner=args.bin_dir/"centaur-gtk4-preview"
-                edit = dict(fixture, expected=dict(editor,width=612), revision=2, message="Updated the app.")
-                edited = sample(args,root,"native-edit",edit)
-                print(json.dumps({"nativeEditVerified":edited["verified"],"activity":edited["phases"],
-                                  "metrics":edited["controlledTools"],"rosters":server.rosters}),flush=True)
+                os.environ.update(
+                    CENTAUR_AGENT_TOOLS="draft",
+                    CENTAUR_AGENT_DRAFT_CHECKER=str(args.checker.resolve()),
+                )
+                args.runner = args.bin_dir / "centaur-gtk4-preview"
+                edit = dict(
+                    fixture,
+                    expected=dict(editor, width=612),
+                    revision=2,
+                    message="Updated the app.",
+                )
+                edited = sample(args, root, "native-edit", edit)
+                print(
+                    json.dumps(
+                        {
+                            "nativeEditVerified": edited["verified"],
+                            "activity": edited["phases"],
+                            "metrics": edited["controlledTools"],
+                            "rosters": server.rosters,
+                        }
+                    ),
+                    flush=True,
+                )
                 assert edited["verified"] and server.completed
         finally:
             server.shutdown()

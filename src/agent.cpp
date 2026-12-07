@@ -147,6 +147,11 @@ Agent::~Agent() {
     // first, while the timeout and all other members are still alive.
     disconnect(&m_process, nullptr, this, nullptr);
     cancel();
+    for (auto *check : findChildren<QProcess *>("centaur-draft-check", Qt::FindDirectChildrenOnly)) {
+        if (check->state() == QProcess::NotRunning) continue;
+        check->closeWriteChannel();
+        check->waitForFinished(9000);
+    }
 }
 
 void Agent::readOutput() {
@@ -788,6 +793,7 @@ void Agent::startToolCheck() {
     }
     candidate.close();
     auto *process=new QProcess(this);
+    process->setObjectName("centaur-draft-check");
     m_checker=process;
     const auto run=m_runId;
     process->setStandardOutputFile(QProcess::nullDevice());

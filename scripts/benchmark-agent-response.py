@@ -194,7 +194,9 @@ def sample(args, root, task, fixture=None):
         expected = dict(json.loads(before), width=612)
         valid = (new==expected if task=='edit' else
                  source.read_bytes()==before and any(expect in m.get('text','').lower() for m in messages if m.get('kind')=='agent'))
-        if fixture:
+        if fixture and "assess" in fixture:
+            valid = fixture["assess"](json.loads(before), new, result["project"], source.read_bytes() == before)
+        elif fixture:
             valid = (new == fixture['expected'] and result['project'].get('revision') == fixture['revision']
                      and (task != 'question' or source.read_bytes() == before)
                      and any(m.get('text', '') == fixture['message'] for m in messages if m.get('kind') == 'agent'))

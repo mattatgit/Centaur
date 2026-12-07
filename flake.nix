@@ -116,6 +116,13 @@
             '';
           };
         in { default = centaur; } // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+          controlled-tools-live = let
+            candidate = self.packages.${system}.gtk4-preview;
+          in pkgs.writeShellScriptBin "controlled-tools-live" ''
+            export PATH="${pkgs.git}/bin:$PATH"
+            exec ${candidate.python}/bin/python3 -I ${self}/scripts/controlled-tools/live.py \
+              --candidate "${candidate}" --checker "${candidate.draftChecker}/bin/centaur-check-draft" "$@"
+          '';
           composer-peer-check = pkgs.writeShellScriptBin "composer-peer-check" ''
             exec ${self.packages.${system}.gtk4-preview}/bin/centaur-gtk4-integration-check --composer-peer "$@"
           '';
