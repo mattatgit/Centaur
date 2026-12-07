@@ -34,7 +34,7 @@ def record(options):
             os.environ["XAUTHORITY"] = env["XAUTHORITY"]
             connection = display.Display(env["DISPLAY"])
             root = connection.screen().root
-            end = time.monotonic() + 6
+            end = time.monotonic() + 10
 
             def frame():
                 data = root.get_image(0, 0, 800, 900, X.ZPixmap, 0xFFFFFFFF)
@@ -70,19 +70,29 @@ def record(options):
                 time.sleep(0.03)
             else:
                 raise RuntimeError("The fixture did not map a private GTK window.")
-            first = stable()
             subprocess.run(
                 [options.xdotool, "windowfocus", "--sync", str(windows[-1].id)],
                 env=env,
                 check=True,
                 timeout=2,
             )
+            first = stable()
             subprocess.run(
                 [options.xdotool, "type", "--clearmodifiers", " Typed in the editor."],
                 env=env,
                 check=True,
                 timeout=2,
             )
+            while time.monotonic() < end and proc.poll() is None:
+                title = windows[-1].get_full_property(
+                    connection.intern_atom("_NET_WM_NAME"),
+                    connection.intern_atom("UTF8_STRING"),
+                )
+                if title and bytes(title.value) == b"Centaur fixture input verified":
+                    break
+                time.sleep(0.03)
+            else:
+                raise RuntimeError("The editor did not receive the expected text.")
             second = stable(first)
             first.save(options.out / "initial.png")
             second.save(options.out / "typed.png")

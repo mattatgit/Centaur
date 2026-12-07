@@ -1,0 +1,43 @@
+import os
+import sys
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "gtk4/embedding"))
+from private_display import display_number
+
+
+class DisplayStartupTests(unittest.TestCase):
+    def test_digits_and_terminator_can_arrive_in_separate_reads(self):
+        read, write = os.pipe()
+        real_read = os.read
+        try:
+            os.write(write, b"123\n")
+            with patch("private_display.os.read", lambda fd, count: real_read(fd, 1)):
+                self.assertEqual(display_number(read), b"123")
+        finally:
+            os.close(read)
+            os.close(write)
+
+    def test_partial_eof_oversize_and_invalid_responses_fail_closed(self):
+        for response in (b"", b"12", b"1234567\n", b"x\n"):
+            with self.subTest(response=response):
+                read, write = os.pipe()
+                os.write(write, response)
+                os.close(write)
+                try:
+                    with self.assertRaises(RuntimeError):
+                        display_number(read)
+                finally:
+                    os.close(read)
+
+    def test_stalled_partial_response_keeps_the_original_deadline(self):
+        read, write = os.pipe()
+        try:
+            os.write(write, b"12")
+            with self.assertRaises(TimeoutError):
+                display_number(read, timeout=0.01)
+        finally:
+            os.close(read)
+            os.close(write)

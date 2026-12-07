@@ -10,6 +10,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 
@@ -21,6 +22,23 @@ def authority(path, cookie, family=65535, address=b"", number=b""):
         file.write(struct.pack(">H", family))
         for field in fields:
             file.write(struct.pack(">H", len(field)) + field)
+
+
+def display_number(fd, timeout=5):
+    deadline = time.monotonic() + timeout
+    message = b""
+    while len(message) < 8:
+        if not select.select([fd], [], [], max(0, deadline - time.monotonic()))[0]:
+            raise TimeoutError("The private display did not become ready.")
+        fragment = os.read(fd, 8 - len(message))
+        if not fragment:
+            break
+        message += fragment
+        if message.endswith(b"\n"):
+            if re.fullmatch(rb"[0-9]{1,6}\n", message):
+                return message[:-1]
+            break
+    raise RuntimeError("Invalid private display readiness message.")
 
 
 @contextlib.contextmanager
@@ -54,18 +72,14 @@ def private_display(xvfb, screen="800x600x24"):
         finally:
             os.close(write)
         try:
-            if not select.select([read], [], [], 5)[0]:
-                raise TimeoutError("The private display did not become ready.")
-            number = os.read(read, 32)
-            if not re.fullmatch(rb"[0-9]{1,6}\n", number) or server.poll() is not None:
+            number = display_number(read)
+            if server.poll() is not None:
                 raise RuntimeError("Private display startup failed.")
             client = Path(directory) / "client-authority"
-            authority(
-                client, cookie, 256, socket.gethostname().encode(), number.strip()
-            )
+            authority(client, cookie, 256, socket.gethostname().encode(), number)
             yield dict(
                 os.environ,
-                DISPLAY=":" + number.strip().decode("ascii"),
+                DISPLAY=":" + number.decode("ascii"),
                 XAUTHORITY=str(client),
             )
         finally:

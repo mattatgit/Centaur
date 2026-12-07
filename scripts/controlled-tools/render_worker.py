@@ -28,7 +28,21 @@ def editors(widget):
 
 view = next(editors(window))
 view.set_cursor_visible(False)
-view.get_buffer().set_text("Markdown acceptance\nInkpad body size and wrapping.")
+buffer = view.get_buffer()
+initial = "Markdown acceptance\nInkpad body size and wrapping."
+typed = " Typed in the editor."
+buffer.set_text(initial)
+buffer.place_cursor(buffer.get_end_iter())
+
+
+def observe_typing(*_args):
+    # Only the test worker emits this acknowledgement, after the recovered
+    # editor's own GtkTextBuffer has received every expected character.
+    if buffer.get_text(*buffer.get_bounds(), True) == initial + typed:
+        window.set_title("Centaur fixture input verified")
+
+
+buffer.connect("changed", observe_typing)
 window.present()
 view.grab_focus()
 GLib.MainLoop().run()

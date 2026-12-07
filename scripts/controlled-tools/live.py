@@ -1,4 +1,4 @@
-"""Six paired, single-use live requests in disposable workspaces on the Framework."""
+"""Single-use paired live comparisons in disposable workspaces on the Framework."""
 
 import argparse
 import configparser
@@ -116,6 +116,7 @@ def main():
     from updater import KEY
 
     package = PACKAGES["x86_64-linux"]
+    os.environ.pop("BENCH_SYNTHETIC_CHECK_TRACE", None)
     nx = [
         "nix",
         "--extra-experimental-features",
@@ -380,7 +381,10 @@ def main():
                         accepted = json.loads(accepted_files[0].read_bytes())
                         expected = fixture["expected"]
                         detail["providerExchangesObserved"] = sum(
-                            len(r["providerTokens"] or []) for r in runtime
+                            r["assistantTurns"] for r in runtime
+                        )
+                        detail["selectedModelObserved"] = bool(runtime) and all(
+                            r["selectedModelObserved"] for r in runtime
                         )
                         detail["precision"] = runpy.run_path(
                             str(HERE.with_name("precision.py"))
@@ -408,6 +412,7 @@ def main():
                             and precision["typingChangedCanvas"]
                             and detail["revision"] == 2
                             and detail["expectedPath"]
+                            and detail["selectedModelObserved"]
                             and detail["rejectionInjected"]
                         )
                 except (

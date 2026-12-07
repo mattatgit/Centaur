@@ -137,6 +137,8 @@ def observe(argv):
     )
     started = time.monotonic()
     tokens = []
+    assistant_turns = 0
+    reported_models = set()
     folder = Path(os.environ["BENCH_PRIVATE"]).parent
     with subprocess.Popen([omp, *argv], stdout=subprocess.PIPE) as child:
         with (folder / "invocations").open("a") as out:
@@ -149,9 +151,13 @@ def observe(argv):
             if (
                 event.get("type") == "message_end"
                 and message.get("role") == "assistant"
-                and message.get("usage")
             ):
-                usage = message["usage"]
+                assistant_turns += 1
+                if message.get("provider") and message.get("model"):
+                    reported_models.add(message["provider"] + "/" + message["model"])
+                usage = message.get("usage")
+                if not usage:
+                    continue
                 tokens.append(
                     {
                         key: usage[key]
@@ -165,6 +171,8 @@ def observe(argv):
         "ompMs": round(1000 * (time.monotonic() - started)),
         "peakOmpKiB": resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss,
         "providerTokens": tokens or None,
+        "assistantTurns": assistant_turns,
+        "selectedModelObserved": reported_models == {os.environ.get("CENTAUR_MODEL")},
         "rpc": "rpc" in argv,
         "filePromptBytes": prompt_bytes,
     }
