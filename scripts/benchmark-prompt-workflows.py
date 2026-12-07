@@ -3,12 +3,12 @@
 import argparse
 import json
 import os
-from pathlib import Path
 import re
 import runpy
 import shlex
 import sys
 import tempfile
+from pathlib import Path
 
 HERE = Path(__file__).resolve()
 BENCHMARK = HERE.with_name("benchmark-agent-response.py")
