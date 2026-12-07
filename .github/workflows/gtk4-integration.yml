@@ -2,23 +2,20 @@ name: GTK4 Centaur integration
 
 on:
   push:
-    branches: [main, 'codex/composer-collaboration', 'codex/agent-recovery', 'codex/agent-responsiveness', 'codex/collaboration-ui-polish', 'codex/deploy-and-apps', 'codex/agent-setup-settings', 'codex/updater-sidebar-polish']
+    branches: [main, 'codex/composer-collaboration', 'codex/agent-recovery', 'codex/agent-responsiveness', 'codex/collaboration-ui-polish', 'codex/deploy-and-apps', 'codex/agent-setup-settings', 'codex/updater-sidebar-polish', 'codex/prompt-structure-phase1']
     paths:
       - 'src/**'
       - 'integrations/figma/**'
-      - 'packaging/figma-reader.nix'
+      - 'prompts/**'
+      - 'networking/**'
+      - 'packaging/**'
+      - 'scripts/benchmark-*.py'
       - 'gtk4/**'
       - 'templates/**'
       - 'assets/branding/**'
       - 'assets/figma/**'
-      - 'packaging/centaur-app.svg'
-      - 'packaging/gtk4-centaur.desktop'
       - 'tests/**'
-      - 'packaging/gtk4-*.nix'
-      - 'packaging/standalone-runtime.nix'
-      - 'packaging/import-*.nix'
       - 'scripts/import-isolation/**'
-      - 'packaging/patches/casilda-*.patch'
       - 'scripts/check-gtk4-wayland.sh'
       - 'scripts/check-gtk4-gnome-launcher.py'
       - 'scripts/publish-binary-cache.sh'
@@ -121,6 +118,11 @@ jobs:
           name: gtk4-review-${{ matrix.system }}
           path: ${{ runner.temp }}/gtk4-review/
           if-no-files-found: error
+      - name: Retrieve the accepted coordinator for the Phase 1 comparison
+        if: github.ref == 'refs/heads/codex/prompt-structure-phase1'
+        run: |
+          nix build --no-update-lock-file -o result-prompt-baseline \
+            github:mattatgit/Centaur/a679358083ffd89e532ef3410b25c14858d2d911#gtk4-preview.services
       - name: Native embedding, scaling, capture and two-profile GTK4 integration
         env:
           GTK_A11Y: none

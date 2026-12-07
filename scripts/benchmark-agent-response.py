@@ -102,7 +102,7 @@ TASKS = {
 }
 
 
-def sample(args, root, task):
+def sample(args, root, task, fixture=None):
     bindir = args.bin_dir.resolve()
     sandbox = root / task
     sandbox.mkdir()
@@ -115,11 +115,13 @@ def sample(args, root, task):
     private.mkdir(parents=True)
     before = args.editor.read_bytes()
     source = project / 'App.gtk.json'
-    source.write_bytes(before)
+    source.write_bytes(b"" if fixture and fixture["state"].get("creationPending") else before)
     state = dict(id=pid, name='Timing editor', agentName='centaur', appFormat='gtk4-v1',
                  revision=1, epoch=0, messages=[], annotations=[], decisions=[], proposal={})
+    if fixture:
+        state.update(fixture['state'])
     (private / 'state.json').write_text(json.dumps(state))
-    text, expect = TASKS[task]
+    text, expect = (fixture['text'], '') if fixture else TASKS[task]
     env = dict(os.environ, CENTAUR_AGENT=str(root/'observer'), CENTAUR_HOST=str(bindir/'centaur-host'),
                CENTAUR_MODEL=args.model, BENCH_OMP=args.omp, BENCH_PRIVATE=str(runs), BENCH_EXPECT=expect,
                CENTAUR_ACTIVITY_TIMING_DIR=str(sandbox))
@@ -129,7 +131,7 @@ def sample(args, root, task):
                     ['-c', 'user.name=Benchmark', '-c', 'user.email=bench@invalid', 'commit', '-qm', 'Start editor']):
         subprocess.run(['git', '-C', str(project), *command], check=True, stdout=subprocess.DEVNULL)
     fields = {}
-    if task == 'visual':
+    if task == 'visual' or (fixture and fixture.get('image')):
         image = reference_png()
         digest = hashlib.sha256(image).hexdigest()
         images = private / 'attachments'
@@ -178,10 +180,13 @@ def sample(args, root, task):
         result = receive(completed, 245)
         total = milliseconds(start)
         messages = result['project']['messages']
-        new = json.loads(source.read_bytes())
+        new = json.loads(source.read_bytes() or b"null")
         expected = dict(json.loads(before), width=612)
         valid = (new==expected if task=='edit' else
                  source.read_bytes()==before and any(expect in m.get('text','').lower() for m in messages if m.get('kind')=='agent'))
+        if fixture:
+            valid = (new == fixture['expected'] and result['project'].get('revision') == fixture['revision']
+                     and any(m.get('text', '') == fixture['message'] for m in messages if m.get('kind') == 'agent'))
     finally:
         proc.stdin.close()
         proc.wait(timeout=10)
@@ -191,6 +196,9 @@ def sample(args, root, task):
     # Replay each attempt under the original working directory and model settings.
     for folder in sorted(runs.iterdir(), key=lambda p:p.stat().st_mtime_ns):
         wrapped = json.loads((folder/'metrics').read_text())
+        if fixture:
+            request_files = list(folder.glob('*/*.txt'))
+            wrapped['promptBytes'] = request_files[0].stat().st_size
         replay = json.loads((folder/'args').read_text())
         direct = subprocess.run([sys.executable, str(Path(__file__).resolve()), '--direct', *replay], cwd=project, env=env,
                                 capture_output=True, check=True, timeout=185)

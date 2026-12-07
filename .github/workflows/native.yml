@@ -3,9 +3,9 @@ name: Native prototype
 on:
   push:
     branches: [codex/native-prototype]
-    paths-ignore: ['docs/**', '**/*.md']
+    paths: ['**', '!docs/**', '!**/*.md', 'prompts/**']
   pull_request:
-    paths-ignore: ['docs/**', '**/*.md']
+    paths: ['**', '!docs/**', '!**/*.md', 'prompts/**']
   workflow_dispatch:
 
 concurrency:

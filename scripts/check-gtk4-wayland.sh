@@ -72,6 +72,14 @@ if [[ ${CENTAUR_GTK4_UPDATER:-0} == 1 ]]; then
 elif [[ ${CENTAUR_GTK4_PRODUCT:-0} == 1 ]]; then
     "$package/bin/centaur-gtk4-integration-check" --agent-setup "$reports/agent-setup"
     "$package/bin/centaur-gtk4-check" "$reports/embedding"
+    if [[ -d result-prompt-baseline ]]; then
+        for coordinator in result-prompt-baseline "$package"; do
+            label=candidate
+            [[ $coordinator != result-prompt-baseline ]] || label=baseline
+            python3 scripts/benchmark-prompt-workflows.py --bin-dir "$coordinator/bin" \
+                --runner "$package/bin/centaur-gtk4-preview" | tee "$reports/prompt-$label.jsonl"
+        done
+    fi
     if [[ ${CENTAUR_CHECK_SIGNED_TRANSFER:-0} == 1 ]]; then
         "$package/bin/centaur-gtk4-updater-check" --signed-transfer "$reports/signed-transfer" "$CENTAUR_TRANSFER_MANIFEST"
     fi
