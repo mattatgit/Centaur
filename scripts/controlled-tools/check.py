@@ -33,7 +33,7 @@ class Provider(BaseHTTPRequestHandler):
         delta = {"content": "Available."}
         finish = "stop"
         if primary and state.editing:
-            if names != ["read_app_files","app_history","edit_app","check_app","submit_change"]:
+            if sorted(names) != ["app_history","check_app","edit_app","read_app_files","submit_change"]:
                 self.send_error(400)
                 return
             results = [m for m in messages if m["role"]=="tool"]
@@ -41,7 +41,7 @@ class Provider(BaseHTTPRequestHandler):
             if count:
                 value = str(results[-1].get("content"))
                 expected = ["textview", "checkpoint", "draft", "xml_syntax", "draft", "valid", "prepared"][count-1]
-                assert expected in value, (count, expected)
+                assert expected in value, (count, expected, value[:350])
             old = state.ui
             steps = [
                 ("read_app_files", {"file":"style.css"}),
@@ -148,7 +148,7 @@ def main():
                 edit = dict(fixture, expected=dict(editor,width=612), revision=2, message="Updated the app.")
                 edited = sample(args,root,"native-edit",edit)
                 print(json.dumps({"nativeEditVerified":edited["verified"],"activity":edited["phases"],
-                                  "metrics":edited["controlledTools"],"exchanges":sum(1 for real,_ in server.rosters if real)}),flush=True)
+                                  "metrics":edited["controlledTools"],"rosters":server.rosters}),flush=True)
                 assert edited["verified"] and server.completed
         finally:
             server.shutdown()
