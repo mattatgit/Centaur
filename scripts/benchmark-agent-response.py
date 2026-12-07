@@ -162,7 +162,7 @@ def sample(args, root, task, fixture=None):
         receive(lambda e:e.get('project', {}).get('id')==pid, 20)
         start = time.monotonic()
         send('message', text='@centaur '+text, projectId=pid, clientId=str(uuid.uuid4()), **fields)
-        phases, observed, snapshots = [], {}, 0
+        phases, observed, first_observed, snapshots = [], {}, {}, 0
         def completed(e):
             nonlocal snapshots
             if e.get('type') != 'snapshot':
@@ -176,6 +176,7 @@ def sample(args, root, task, fixture=None):
             for k,v in activity.get('diagnostics', {}).get('timingsMs', {}).items():
                 if isinstance(v, int):
                     observed[k] = v
+                    first_observed.setdefault(k, v)
             return not activity and any(m.get('kind') in ('system','agent') for m in p.get('messages', [])) and not e.get('busy')
         result = receive(completed, 245)
         total = milliseconds(start)
@@ -186,6 +187,7 @@ def sample(args, root, task, fixture=None):
                  source.read_bytes()==before and any(expect in m.get('text','').lower() for m in messages if m.get('kind')=='agent'))
         if fixture:
             valid = (new == fixture['expected'] and result['project'].get('revision') == fixture['revision']
+                     and (task != 'question' or source.read_bytes() == before)
                      and any(m.get('text', '') == fixture['message'] for m in messages if m.get('kind') == 'agent'))
     finally:
         proc.stdin.close()
@@ -216,7 +218,7 @@ def sample(args, root, task, fixture=None):
             if first in stage and last in stage:
                 spans.setdefault(name, []).append(stage[last]-stage[first])
     return dict(task=task, coordinatorMs=total, spansMs=spans, verified=valid, snapshots=snapshots,
-                phases=phases, observedMs=observed, attempts=records)
+                phases=phases, observedMs=observed, firstObservedMs=first_observed, attempts=records)
 
 
 def main():

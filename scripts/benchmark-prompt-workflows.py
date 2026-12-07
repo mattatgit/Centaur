@@ -151,9 +151,12 @@ def main():
                             "corrections": len(attempts) - 1,
                             "provider": "deterministic fixture",
                             "promptBytes": [a["promptBytes"] for a in attempts],
-                            "firstActivityMs": result["observedMs"].get(
+                            "firstActivityMs": result["firstObservedMs"][
                                 "firstProvider"
-                            ),
+                            ],
+                            "hostPromptReadyMs": result["firstObservedMs"][
+                                "promptReady"
+                            ],
                             "firstResponseActivityMs": attempts[0]["firstActivityMs"],
                             "completionMs": result["coordinatorMs"],
                             "stages": result["spansMs"],
