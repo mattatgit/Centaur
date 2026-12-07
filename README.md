@@ -1,3 +1,5 @@
+![Centaur](assets/branding/centaur-readme-banner.png)
+
 # Centaur
 
 Centaur is a native, collaborative workspace for building GTK4 applications. Each project combines a live app preview, canvas drawing and comments, a shared conversation, and Git-backed history.
