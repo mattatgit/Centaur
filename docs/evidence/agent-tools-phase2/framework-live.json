@@ -1,0 +1,702 @@
+[
+  {
+    "candidate": "Centaur GTK4 0.4.2+10f24e3",
+    "case": "behaviour",
+    "changedFiles": [
+      "app.py"
+    ],
+    "completionMs": 3968,
+    "expectedPath": true,
+    "firstActivityMs": 1511,
+    "firstMeaningfulMs": 1518,
+    "mode": "baseline",
+    "model": "openai-codex/gpt-6.2-sol",
+    "peakOmpKiB": 286624,
+    "processes": 1,
+    "providerUsage": [
+      [
+        {
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "input": 4561,
+          "output": 115
+        }
+      ]
+    ],
+    "rejectionInjected": false,
+    "requestBytes": [
+      8652
+    ],
+    "revision": 2,
+    "rpc": false,
+    "sourceUnchanged": false,
+    "stagesMs": {
+      "clientToHost": [
+        1
+      ],
+      "context": [
+        1
+      ],
+      "nativeValidation": [
+        159
+      ],
+      "save": [
+        10
+      ]
+    },
+    "system": "x86_64-linux",
+    "tools": {},
+    "verified": true
+  },
+  {
+    "candidate": "Centaur GTK4 0.4.2+10f24e3",
+    "case": "behaviour",
+    "changedFiles": [
+      "app.py"
+    ],
+    "completionMs": 170395,
+    "expectedPath": true,
+    "firstActivityMs": 166968,
+    "firstMeaningfulMs": 155697,
+    "mode": "candidate",
+    "model": "openai-codex/gpt-6.2-sol",
+    "peakOmpKiB": 296672,
+    "processes": 1,
+    "providerUsage": [
+      [
+        {
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "input": 3803,
+          "output": 72
+        },
+        {
+          "cacheRead": 3584,
+          "cacheWrite": 0,
+          "input": 483,
+          "output": 59
+        },
+        {
+          "cacheRead": 3840,
+          "cacheWrite": 0,
+          "input": 306,
+          "output": 18
+        },
+        {
+          "cacheRead": 3840,
+          "cacheWrite": 0,
+          "input": 344,
+          "output": 50
+        },
+        {
+          "cacheRead": 4096,
+          "cacheWrite": 0,
+          "input": 158,
+          "output": 9
+        }
+      ]
+    ],
+    "rejectionInjected": false,
+    "requestBytes": [
+      4637
+    ],
+    "revision": 2,
+    "rpc": true,
+    "sourceUnchanged": false,
+    "stagesMs": {
+      "clientToHost": [
+        1
+      ],
+      "context": [
+        2
+      ],
+      "nativeValidation": [
+        3326
+      ],
+      "save": [
+        9
+      ]
+    },
+    "system": "x86_64-linux",
+    "tools": {
+      "argumentBytes": 350,
+      "calls": 5,
+      "checks": 1,
+      "draft": 1,
+      "editAttempts": 1,
+      "resultBytes": 1328
+    },
+    "verified": true
+  },
+  {
+    "candidate": "Centaur GTK4 0.4.2+10f24e3",
+    "case": "correction",
+    "changedFiles": [
+      "style.css"
+    ],
+    "completionMs": 4842,
+    "expectedPath": true,
+    "firstActivityMs": 1504,
+    "firstMeaningfulMs": 1512,
+    "mode": "baseline",
+    "model": "openai-codex/gpt-6.2-sol",
+    "peakOmpKiB": 286124,
+    "processes": 1,
+    "providerUsage": [
+      [
+        {
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "input": 4571,
+          "output": 162
+        }
+      ]
+    ],
+    "rejectionInjected": false,
+    "requestBytes": [
+      8664
+    ],
+    "revision": 2,
+    "rpc": false,
+    "sourceUnchanged": false,
+    "stagesMs": {
+      "clientToHost": [
+        0
+      ],
+      "context": [
+        2
+      ],
+      "nativeValidation": [
+        158
+      ],
+      "save": [
+        10
+      ]
+    },
+    "system": "x86_64-linux",
+    "tools": {},
+    "verified": true
+  },
+  {
+    "candidate": "Centaur GTK4 0.4.2+10f24e3",
+    "case": "correction",
+    "changedFiles": [
+      "style.css"
+    ],
+    "completionMs": 27967,
+    "expectedPath": true,
+    "firstActivityMs": 9495,
+    "firstMeaningfulMs": 1891,
+    "mode": "candidate",
+    "model": "openai-codex/gpt-6.2-sol",
+    "peakOmpKiB": 318840,
+    "processes": 1,
+    "providerUsage": [
+      [
+        {
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "input": 3831,
+          "output": 30
+        },
+        {
+          "cacheRead": 3584,
+          "cacheWrite": 0,
+          "input": 343,
+          "output": 53
+        },
+        {
+          "cacheRead": 3840,
+          "cacheWrite": 0,
+          "input": 160,
+          "output": 18
+        },
+        {
+          "cacheRead": 3840,
+          "cacheWrite": 0,
+          "input": 203,
+          "output": 98
+        },
+        {
+          "cacheRead": 3840,
+          "cacheWrite": 0,
+          "input": 557,
+          "output": 240
+        },
+        {
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "input": 4657,
+          "output": 18
+        },
+        {
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "input": 4695,
+          "output": 56
+        },
+        {
+          "cacheRead": 4096,
+          "cacheWrite": 0,
+          "input": 675,
+          "output": 9
+        }
+      ]
+    ],
+    "rejectionInjected": true,
+    "requestBytes": [
+      4649
+    ],
+    "revision": 2,
+    "rpc": true,
+    "sourceUnchanged": false,
+    "stagesMs": {
+      "clientToHost": [
+        1
+      ],
+      "context": [
+        2
+      ],
+      "nativeValidation": [
+        3377
+      ],
+      "save": [
+        9
+      ]
+    },
+    "system": "x86_64-linux",
+    "tools": {
+      "argumentBytes": 540,
+      "calls": 9,
+      "checks": 2,
+      "draft": 2,
+      "editAttempts": 2,
+      "resultBytes": 2238
+    },
+    "verified": false
+  },
+  {
+    "candidate": "Centaur GTK4 0.4.2+10f24e3",
+    "case": "create",
+    "changedFiles": [
+      "app.py",
+      "app.ui",
+      "style.css"
+    ],
+    "completionMs": 78674,
+    "expectedPath": true,
+    "firstActivityMs": 2932,
+    "firstMeaningfulMs": 2938,
+    "mode": "baseline",
+    "model": "openai-codex/gpt-6.2-sol",
+    "peakOmpKiB": 358580,
+    "processes": 1,
+    "providerUsage": [
+      [
+        {
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "input": 4216,
+          "output": 3788
+        }
+      ]
+    ],
+    "rejectionInjected": false,
+    "requestBytes": [
+      7381
+    ],
+    "revision": 1,
+    "rpc": false,
+    "sourceUnchanged": false,
+    "stagesMs": {
+      "clientToHost": [
+        0
+      ],
+      "context": [
+        2
+      ],
+      "nativeValidation": [
+        161
+      ],
+      "save": [
+        8
+      ]
+    },
+    "system": "x86_64-linux",
+    "tools": {},
+    "verified": true
+  },
+  {
+    "candidate": "Centaur GTK4 0.4.2+10f24e3",
+    "case": "create",
+    "changedFiles": [
+      "app.py",
+      "app.ui",
+      "style.css"
+    ],
+    "completionMs": 64656,
+    "expectedPath": true,
+    "firstActivityMs": 1768,
+    "firstMeaningfulMs": 1775,
+    "mode": "candidate",
+    "model": "openai-codex/gpt-6.2-sol",
+    "peakOmpKiB": 284716,
+    "processes": 1,
+    "providerUsage": [
+      [
+        {
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "input": 4241,
+          "output": 3137
+        }
+      ]
+    ],
+    "rejectionInjected": false,
+    "requestBytes": [
+      7381
+    ],
+    "revision": 1,
+    "rpc": false,
+    "sourceUnchanged": false,
+    "stagesMs": {
+      "clientToHost": [
+        1
+      ],
+      "context": [
+        2
+      ],
+      "nativeValidation": [
+        157
+      ],
+      "save": [
+        11
+      ]
+    },
+    "system": "x86_64-linux",
+    "tools": {},
+    "verified": true
+  },
+  {
+    "candidate": "Centaur GTK4 0.4.2+10f24e3",
+    "case": "import-edit",
+    "changedFiles": [
+      "style.css"
+    ],
+    "completionMs": 4283,
+    "expectedPath": true,
+    "firstActivityMs": 1846,
+    "firstMeaningfulMs": 1857,
+    "mode": "baseline",
+    "model": "openai-codex/gpt-6.2-sol",
+    "peakOmpKiB": 292516,
+    "processes": 1,
+    "providerUsage": [
+      [
+        {
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "input": 5545,
+          "output": 122
+        }
+      ]
+    ],
+    "rejectionInjected": false,
+    "requestBytes": [
+      12952
+    ],
+    "revision": 2,
+    "rpc": false,
+    "sourceUnchanged": false,
+    "stagesMs": {
+      "clientToHost": [
+        4
+      ],
+      "context": [
+        1
+      ],
+      "nativeValidation": [
+        154
+      ],
+      "save": [
+        10
+      ]
+    },
+    "system": "x86_64-linux",
+    "tools": {},
+    "verified": true
+  },
+  {
+    "candidate": "Centaur GTK4 0.4.2+10f24e3",
+    "case": "import-edit",
+    "changedFiles": [
+      "style.css"
+    ],
+    "completionMs": 4678,
+    "expectedPath": true,
+    "firstActivityMs": 1592,
+    "firstMeaningfulMs": 1605,
+    "mode": "candidate",
+    "model": "openai-codex/gpt-6.2-sol",
+    "peakOmpKiB": 292380,
+    "processes": 1,
+    "providerUsage": [
+      [
+        {
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "input": 5555,
+          "output": 147
+        }
+      ]
+    ],
+    "rejectionInjected": false,
+    "requestBytes": [
+      12952
+    ],
+    "revision": 2,
+    "rpc": false,
+    "sourceUnchanged": false,
+    "stagesMs": {
+      "clientToHost": [
+        3
+      ],
+      "context": [
+        1
+      ],
+      "nativeValidation": [
+        164
+      ],
+      "save": [
+        9
+      ]
+    },
+    "system": "x86_64-linux",
+    "tools": {},
+    "verified": true
+  },
+  {
+    "candidate": "Centaur GTK4 0.4.2+10f24e3",
+    "case": "question",
+    "changedFiles": [],
+    "completionMs": 155670,
+    "expectedPath": true,
+    "firstActivityMs": 155488,
+    "firstMeaningfulMs": 155496,
+    "mode": "baseline",
+    "model": "openai-codex/gpt-6.2-sol",
+    "peakOmpKiB": 284940,
+    "processes": 1,
+    "providerUsage": [
+      [
+        {
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "input": 4567,
+          "output": 23
+        }
+      ]
+    ],
+    "rejectionInjected": false,
+    "requestBytes": [
+      8634
+    ],
+    "revision": 1,
+    "rpc": false,
+    "sourceUnchanged": true,
+    "stagesMs": {
+      "clientToHost": [
+        0
+      ],
+      "context": [
+        2
+      ]
+    },
+    "system": "x86_64-linux",
+    "tools": {},
+    "verified": true
+  },
+  {
+    "candidate": "Centaur GTK4 0.4.2+10f24e3",
+    "case": "question",
+    "changedFiles": [],
+    "completionMs": 3774,
+    "expectedPath": true,
+    "firstActivityMs": 3520,
+    "firstMeaningfulMs": 1964,
+    "mode": "candidate",
+    "model": "openai-codex/gpt-6.2-sol",
+    "peakOmpKiB": 300292,
+    "processes": 1,
+    "providerUsage": [
+      [
+        {
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "input": 3814,
+          "output": 30
+        },
+        {
+          "cacheRead": 3584,
+          "cacheWrite": 0,
+          "input": 343,
+          "output": 23
+        }
+      ]
+    ],
+    "rejectionInjected": false,
+    "requestBytes": [
+      4619
+    ],
+    "revision": 1,
+    "rpc": true,
+    "sourceUnchanged": true,
+    "stagesMs": {
+      "clientToHost": [
+        0
+      ],
+      "context": [
+        2
+      ]
+    },
+    "system": "x86_64-linux",
+    "tools": {
+      "argumentBytes": 44,
+      "calls": 1,
+      "checks": 0,
+      "draft": 0,
+      "editAttempts": 0,
+      "resultBytes": 398
+    },
+    "verified": true
+  },
+  {
+    "candidate": "Centaur GTK4 0.4.2+10f24e3",
+    "case": "visual",
+    "changedFiles": [
+      "style.css"
+    ],
+    "completionMs": 4669,
+    "expectedPath": true,
+    "firstActivityMs": 1416,
+    "firstMeaningfulMs": 1426,
+    "mode": "baseline",
+    "model": "openai-codex/gpt-6.2-sol",
+    "peakOmpKiB": 287792,
+    "processes": 1,
+    "providerUsage": [
+      [
+        {
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "input": 4771,
+          "output": 154
+        }
+      ]
+    ],
+    "rejectionInjected": false,
+    "requestBytes": [
+      8907
+    ],
+    "revision": 2,
+    "rpc": false,
+    "sourceUnchanged": false,
+    "stagesMs": {
+      "clientToHost": [
+        3
+      ],
+      "context": [
+        2
+      ],
+      "nativeValidation": [
+        154
+      ],
+      "save": [
+        9
+      ]
+    },
+    "system": "x86_64-linux",
+    "tools": {},
+    "verified": true
+  },
+  {
+    "candidate": "Centaur GTK4 0.4.2+10f24e3",
+    "case": "visual",
+    "changedFiles": [
+      "style.css"
+    ],
+    "completionMs": 16701,
+    "expectedPath": true,
+    "firstActivityMs": 13317,
+    "firstMeaningfulMs": 3022,
+    "mode": "candidate",
+    "model": "openai-codex/gpt-6.2-sol",
+    "peakOmpKiB": 299428,
+    "processes": 1,
+    "providerUsage": [
+      [
+        {
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "input": 3974,
+          "output": 72
+        },
+        {
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "input": 4193,
+          "output": 51
+        },
+        {
+          "cacheRead": 4096,
+          "cacheWrite": 0,
+          "input": 168,
+          "output": 18
+        },
+        {
+          "cacheRead": 3840,
+          "cacheWrite": 0,
+          "input": 462,
+          "output": 48
+        },
+        {
+          "cacheRead": 4096,
+          "cacheWrite": 0,
+          "input": 274,
+          "output": 9
+        }
+      ]
+    ],
+    "rejectionInjected": false,
+    "requestBytes": [
+      4892
+    ],
+    "revision": 2,
+    "rpc": true,
+    "sourceUnchanged": false,
+    "stagesMs": {
+      "clientToHost": [
+        3
+      ],
+      "context": [
+        3
+      ],
+      "nativeValidation": [
+        3324
+      ],
+      "save": [
+        8
+      ]
+    },
+    "system": "x86_64-linux",
+    "tools": {
+      "argumentBytes": 277,
+      "calls": 5,
+      "checks": 1,
+      "draft": 1,
+      "editAttempts": 1,
+      "resultBytes": 1139
+    },
+    "verified": true
+  }
+]
