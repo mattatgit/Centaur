@@ -10,6 +10,7 @@ on:
       - 'networking/**'
       - 'packaging/**'
       - 'scripts/benchmark-*.py'
+      - 'scripts/check-prompt-format.sh'
       - 'gtk4/**'
       - 'templates/**'
       - 'assets/branding/**'
@@ -65,6 +66,9 @@ jobs:
           python3 -m unittest discover -s tests -p 'test_gtk4_*.py'
           nix shell --inputs-from . nixpkgs#actionlint nixpkgs#shellcheck -c bash -c \
             'actionlint && shellcheck scripts/publish-binary-cache.sh scripts/check-gtk4-wayland.sh'
+      - name: Check formatting of the new prompt modules
+        if: matrix.system == 'x86_64-linux'
+        run: nix shell --inputs-from . nixpkgs#llvmPackages_21.clang-unwrapped nixpkgs#ruff -c bash scripts/check-prompt-format.sh
       - name: Build retained service and run core, network and Iroh regressions
         run: nix build -L --no-update-lock-file .#gtk4-preview.services -o result-services
       - name: Cache service only after its regressions pass

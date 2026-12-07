@@ -10,10 +10,12 @@ QString AgentPrompt::readSection(const QString &resource, QString *error) {
     if (resource.startsWith(":/") && file.open(QIODevice::ReadOnly)) {
         QStringDecoder decoder(QStringDecoder::Utf8, QStringConverter::Flag::Stateless);
         QString text = decoder.decode(file.readAll());
-        if (file.error() == QFileDevice::NoError && !decoder.hasError() && !text.contains(QChar::Null) && !text.trimmed().isEmpty())
+        if (file.error() == QFileDevice::NoError && !decoder.hasError() && !text.contains(QChar::Null) &&
+            !text.trimmed().isEmpty())
             return text.trimmed();
     }
-    *error = "Could not prepare the request. The packaged instructions are missing or invalid (" + resource.section('/', -1) + ").";
+    *error = "Could not prepare the request. The packaged instructions are missing or invalid (" +
+             resource.section('/', -1) + ").";
     return {};
 }
 
@@ -22,7 +24,8 @@ QByteArray AgentPrompt::assemble(const QJsonObject &state, const QString &source
     const auto section = [error](const QString &name) {
         return readSection(":/centaur/prompts/" + name + ".md", error);
     };
-    const auto format = state.contains("appFormat") ? state.value("appFormat").toString() : QStringLiteral("qml-v1");
+    const auto format =
+        state.contains("appFormat") ? state.value("appFormat").toString() : QStringLiteral("qml-v1");
     const bool gtk = format == "gtk4-v1";
     if (!gtk && format != "qml-v1") {
         *error = "Could not prepare the request. This application format is unsupported.";
@@ -39,15 +42,18 @@ QByteArray AgentPrompt::assemble(const QJsonObject &state, const QString &source
 
     const auto sourceBytes = source.toUtf8();
     if (gtk) {
-        if (correction || (!pendingImport && !state["creationPending"].toBool()
-                           && !QJsonDocument::fromJson(sourceBytes).object().isEmpty())) {
+        if (correction || (!pendingImport && !state["creationPending"].toBool() &&
+                           !QJsonDocument::fromJson(sourceBytes).object().isEmpty())) {
             auto edit = section("tasks/edit");
             const QString marker = "{{BASE_SHA256}}";
             if (edit.count(marker) != 1) {
-                *error = "Could not prepare the request. The packaged edit instructions require one source digest.";
+                *error = "Could not prepare the request. The packaged edit instructions require one source "
+                         "digest.";
                 return {};
             }
-            edit.replace(marker, QString::fromLatin1(QCryptographicHash::hash(sourceBytes, QCryptographicHash::Sha256).toHex()));
+            edit.replace(marker,
+                         QString::fromLatin1(
+                             QCryptographicHash::hash(sourceBytes, QCryptographicHash::Sha256).toHex()));
             sections.append(edit);
         } else if (!pendingImport) {
             sections.append(section("tasks/create"));
@@ -75,24 +81,35 @@ QJsonObject AgentPrompt::prepareContext(QJsonObject state) {
     // Existing previews are edited from their authoritative bundle, not from
     // the acquisition-time excerpts. Preserve inventory and current evidence;
     // do not mutate the stored project, source copy or conversation.
-    if (state.value("appFormat")!="gtk4-v1" || !state.value("import").toObject()["previewReady"].toBool()) return state;
-    for (const auto &key:{"sourceInspection","adaptationInspection"}) {
-        auto inspection=state.value(key).toObject(); inspection.remove("files");
-        inspection["excerptsOmitted"]=true; state[key]=inspection;
+    if (state.value("appFormat") != "gtk4-v1" || !state.value("import").toObject()["previewReady"].toBool())
+        return state;
+    for (const auto &key : {"sourceInspection", "adaptationInspection"}) {
+        auto inspection = state.value(key).toObject();
+        inspection.remove("files");
+        inspection["excerptsOmitted"] = true;
+        state[key] = inspection;
     }
-    auto diagnostics=state.value("importDiagnostics").toObject(); QJsonArray recent;
-    const auto request=state.value("logicalRequestId").toString();
-    if (!request.isEmpty()) for (const auto &value:diagnostics["results"].toArray()) {
-        if (value.toObject()["requestId"]==request) recent.append(value);
+    auto diagnostics = state.value("importDiagnostics").toObject();
+    QJsonArray recent;
+    const auto request = state.value("logicalRequestId").toString();
+    if (!request.isEmpty())
+        for (const auto &value : diagnostics["results"].toArray()) {
+            if (value.toObject()["requestId"] == request)
+                recent.append(value);
+        }
+    const auto currentResults = recent.size();
+    while (recent.size() > 1 && QJsonDocument(recent).toJson(QJsonDocument::Compact).size() > 160000)
+        recent.removeFirst();
+    diagnostics["results"] = recent;
+    diagnostics["historicalResultsOmitted"] = true;
+    diagnostics["earlierCurrentResultsOmitted"] = currentResults - recent.size();
+    state["importDiagnostics"] = diagnostics;
+    auto messages = state["messages"].toArray();
+    for (int i = 0; i < messages.size(); ++i) {
+        auto message = messages[i].toObject();
+        message.remove("agentDiagnostics");
+        messages[i] = message;
     }
-    const auto currentResults=recent.size();
-    while (recent.size()>1 && QJsonDocument(recent).toJson(QJsonDocument::Compact).size()>160000) recent.removeFirst();
-    diagnostics["results"]=recent; diagnostics["historicalResultsOmitted"]=true;
-    diagnostics["earlierCurrentResultsOmitted"]=currentResults-recent.size();
-    state["importDiagnostics"]=diagnostics;
-    auto messages=state["messages"].toArray();
-    for (int i=0;i<messages.size();++i) { auto message=messages[i].toObject(); message.remove("agentDiagnostics"); messages[i]=message; }
-    state["messages"]=messages;
+    state["messages"] = messages;
     return state;
 }
-
