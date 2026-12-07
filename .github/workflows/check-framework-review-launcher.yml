@@ -1,0 +1,21 @@
+name: Verify the pinned Framework acceptance launcher
+on:
+  push:
+    branches: [codex/framework-phase1-acceptance]
+    paths: ['scripts/framework-review/start.sh', '.github/workflows/check-framework-review-launcher.yml']
+permissions:
+  contents: read
+jobs:
+  launcher:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
+        with:
+          extra_nix_config: |
+            extra-trusted-public-keys = mattatgit-centaur.cachix.org-1:ouvsfGud6lFrvNNxpE1S5yGkNFm9J2WKtnIm38OSQ58=
+      - name: Retrieve the public archive and exercise the isolated launcher without a builder
+        run: bash scripts/framework-review/start.sh --check-package
