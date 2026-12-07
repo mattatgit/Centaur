@@ -22,7 +22,7 @@ in (pkgs.testers.runNixOSTest {
     virtualisation.cores = 2;
     virtualisation.additionalPaths = [ run ];
     users.users.bench = { isNormalUser = true; uid = 1000; };
-    environment.systemPackages = [ pkgs.git pkgs.python3 pkgs.xvfb-run pkgs.xauth pkgs.xorg-server ];
+    environment.systemPackages = [ pkgs.git pkgs.python3 pkgs.xvfb-run pkgs.xauth pkgs.xorg-server pkgs.util-linux pkgs.iproute2 ];
   };
   testScript = ''
     machine.start()
@@ -34,8 +34,15 @@ in (pkgs.testers.runNixOSTest {
         timeout=1500,
     )
     print(output)
+    if status != 0:
+        print(machine.execute(
+            "runuser -u bench -- env XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus "
+            "systemd-run --user --scope --collect -p MemoryMax=768M -p TasksMax=96 -p CPUQuota=100% -p RuntimeMaxSec=30s "
+            "xvfb-run -a ${candidate.standalone}/bin/standalone-launch validate org.centaur.App00000000000000000000000000000000 "
+            "${centaur}/tests/fixtures/prompts/editor.json"
+        ))
     if machine.execute("test -f /tmp/comparison.jsonl")[0] == 0:
-        machine.copy_from_vm("/tmp/comparison.jsonl")
+        machine.copy_from_machine("/tmp/comparison.jsonl")
     assert status == 0, "The native tool gate or comparison failed"
   '';
 }).driver
