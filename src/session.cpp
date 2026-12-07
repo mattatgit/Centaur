@@ -194,6 +194,18 @@ Session::Session(const QString &root, QObject *parent, int agentDeadlineMs, int 
         return !m_agentProject.isEmpty() && run==m_expectedAgentRun &&
                sameRecoveryBase(m_agentProject,m_workspace.load(m_agentProject));
     };
+    m_agent.admitToolPrompt = [this](const QString &run) {
+        if (!m_agent.toolBaseCurrent(run)) return false;
+        const auto id=m_agentProject;
+        auto state=m_workspace.load(id);
+        auto active=state["activeRequest"].toObject();
+        if (active.isEmpty() || active["id"]!=m_activeRequest["id"] || active["controlledStarted"].toBool()) return false;
+        active["controlledStarted"]=true;
+        state["activeRequest"]=active;
+        if (!persist(id,state)) return false;
+        m_activeRequest=active;
+        return true;
+    };
     connect(&m_agent, &Agent::resultReady, this, [this](const QString &run,const QJsonObject &reply) {
         if (run==m_expectedAgentRun && !m_agentProject.isEmpty()) finishAgent(reply);
     });
@@ -430,7 +442,7 @@ void Session::start(bool background) {
                 persist(id,state);
             }
             if (!state["activeRequest"].toObject().isEmpty()) {
-                if (state["activeRequest"].toObject()["recovering"].toBool()) {
+                if (state["activeRequest"].toObject()["recovering"].toBool() || state["activeRequest"].toObject()["controlledStarted"].toBool()) {
                     addMessage(state,state["agentName"].toString(),"Centaur restarted before the change could be completed.","system");
                 } else {
                     auto queue=state["agentQueue"].toArray(); queue.prepend(state["activeRequest"]); state["agentQueue"]=queue;

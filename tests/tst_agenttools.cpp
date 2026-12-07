@@ -44,6 +44,7 @@ private slots:
         Agent agent(nullptr,3000);
         bool current=true;
         agent.toolBaseCurrent=[&](const QString &key){return current && key=="test-run";};
+        agent.admitToolPrompt=agent.toolBaseCurrent;
         bool read=false;
         connect(&agent,&Agent::progress,&agent,[&](const QJsonObject &event){
             if(event["phase"]!="reading_style.css") return;

@@ -34,7 +34,7 @@ public:
     void ask(const QString &projectPath, const QJsonObject &state, const QString &source,
              const QString &imagePath = {}, const QString &runId = {});
     void cancel();
-    std::function<bool(const QString &)> toolBaseCurrent;
+    std::function<bool(const QString &)> toolBaseCurrent, admitToolPrompt;
     void setModel(const QString &model) { m_selectedModel = model; }
     static QJsonObject parseReply(const QByteArray &text, QString *error, EditIssue *issue = nullptr, QJsonValue *conflict = nullptr);
     QJsonValue reportedConflict() const { return m_reportedConflict; }

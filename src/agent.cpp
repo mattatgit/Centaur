@@ -606,7 +606,7 @@ void Agent::startPrepared(const QString &projectPath,const QJsonObject &state,co
     const auto model=m_requestedModel;
     QString error;
     const auto selected = runtime();
-    const bool controlled = qEnvironmentVariable("CENTAUR_AGENT_TOOLS")=="read-only" && toolBaseCurrent &&
+    const bool controlled = qEnvironmentVariable("CENTAUR_AGENT_TOOLS")=="read-only" && toolBaseCurrent && admitToolPrompt &&
         selected["version"]=="19.3.0" && state["appFormat"]=="gtk4-v1" && !state["creationPending"].toBool() &&
         state["import"].toObject().isEmpty() && !state.contains("editCorrection") && !state.contains("approvedResolution") &&
         images.isEmpty() && toolBaseCurrent(m_runId);
@@ -696,6 +696,7 @@ bool Agent::readToolEvent(const QJsonObject &event) {
         } else if (event["id"]==m_tools->registrationId()) {
             if (!m_tools->negotiated || m_tools->registered || event["command"]!="set_host_tools" || event["success"]!=true ||
                 event["data"].toObject()["toolNames"].toArray()!=QJsonArray{"read_app_files"}) return invalid();
+            if (!admitToolPrompt(m_runId)) return invalid();
             m_tools->registered=true;
             m_tools->prompted=true;
             writeToolFrame(m_tools->prompt);
