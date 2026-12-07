@@ -115,6 +115,7 @@ def check_update_presentation(driver,folder):
             controls.check();wait(lambda:not controls.checking,'Failure did not settle')
         assert controls.dot.get_visible() and controls.button.get_label()=='Retry'
         assert controls.status.get_text()=='Could not check for updates.'
+        assert not controls.status.get_has_tooltip()
         photo('failed-check-with-known-offer')
         with patch('update_ui.check_update',return_value=manifest) as retry:
             click(controls.button);wait(lambda:not controls.checking,'Retry did not settle')
@@ -147,6 +148,7 @@ def check_update_presentation(driver,folder):
         for phase,caption in [('verifying','Verifying…'),('ready','Waiting to restart…'),('installing','Installing…')]:
             sample(phase,phase);assert controls.status.get_text()==caption and controls.icon.state!='complete'
         sample('failed-install','recovered','The update could not start. The previous version was restored.')
+        assert not controls.status.get_has_tooltip()
         assert controls.button.get_label()=='Retry' and controls.version.get_text()=='V0.4.0'
         controls.work=work
         # The signed receipt and the Host's snapshot releasing the startup gate

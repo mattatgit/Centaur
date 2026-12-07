@@ -82,7 +82,6 @@ class UpdateControls:
             tint=True
         self.icon.set_state(icon,self.fraction if busy else 0.)
         if self.status.get_text()!=caption: self.status.set_text(caption)
-        self.status.set_tooltip_text(caption if self.result in ('check-error','install-error') else None)
         (self.status.add_css_class if tint else self.status.remove_css_class)('available')
         self.dot.set_visible(available)
         accessible(self.chip,'Running '+self.running+(' · Update available' if available else ''),'Open App settings')
@@ -90,7 +89,8 @@ class UpdateControls:
             self.button.set_label(action)
             self.button.set_size_request(114 if action=='Check for updates' else 56,32)
         self.button.set_sensitive(not (self.checking or busy or self.result=='complete'))
-        if available: accessible(self.button,action,release_label(self.manifest['version'])+' is available')
+        if action=='Retry': accessible(self.button,action,caption)
+        elif available: accessible(self.button,action,release_label(self.manifest['version'])+' is available')
         else: accessible(self.button,action,'')
 
     def check(self,manual=False):
