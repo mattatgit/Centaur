@@ -1,0 +1,38 @@
+name: Package the Framework prompt acceptance build
+on:
+  push:
+    branches: [codex/framework-phase1-acceptance]
+    paths: ['.github/workflows/framework-prompt-acceptance.yml', 'scripts/framework-review/package.sh', 'scripts/framework-review/launch.py']
+permissions:
+  contents: read
+jobs:
+  framework:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    env:
+      APPROVED: 4437bdb8f2bdfd960d7dc2f0e2cb71167b0d6add
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: delivery
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 4437bdb8f2bdfd960d7dc2f0e2cb71167b0d6add
+          path: approved
+          persist-credentials: false
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
+        with:
+          extra_nix_config: |
+            extra-substituters = https://mattatgit-centaur.cachix.org
+            extra-trusted-public-keys = mattatgit-centaur.cachix.org-1:ouvsfGud6lFrvNNxpE1S5yGkNFm9J2WKtnIm38OSQ58=
+      - name: Build the exact reviewed source and verify the signed Framework package
+        working-directory: approved
+        run: bash ../delivery/scripts/framework-review/package.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: centaur-framework-4437bdb
+          path: ${{ runner.temp }}/review/
+          retention-days: 60
+          compression-level: 0
+          if-no-files-found: error
