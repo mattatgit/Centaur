@@ -248,6 +248,7 @@ Session::Session(const QString &root, QObject *parent, int agentDeadlineMs, int 
         [this](int code, QProcess::ExitStatus status) {
             const auto id = m_validatingProject;
             if (id.isEmpty()) { QTimer::singleShot(0, this, &Session::nextRequest); return; }
+            if (m_validatorExpired) status=QProcess::CrashExit;
             activityTiming("validationEnd",m_activities.value(id)["runId"].toString());
             m_validatingProject.clear();
             auto state = m_workspace.load(id);
@@ -1296,6 +1297,7 @@ void Session::applyProposal(const QString &id, QJsonObject state) {
     m_validatingProject = id;
     m_validatingProposal=state["proposal"].toObject();
     m_validatingEpoch = state["epoch"].toInt();
+    m_validatorExpired=false;
     auto env = QProcessEnvironment::systemEnvironment();
     if (!gtk) { env.insert("QT_QPA_PLATFORM", "offscreen"); env.insert("QT_QUICK_BACKEND", "software"); }
     m_validator.setProcessEnvironment(env);
@@ -1306,7 +1308,10 @@ void Session::applyProposal(const QString &id, QJsonObject state) {
     advanceActivity(id,"validating");
     const auto proposalId=m_validatingProposal["id"];
     QTimer::singleShot(10000, &m_validator, [this, id, proposalId] {
-        if (m_validatingProject == id && m_validatingProposal["id"] == proposalId && m_validator.state() != QProcess::NotRunning) stopValidator();
+        if (m_validatingProject == id && m_validatingProposal["id"] == proposalId && m_validator.state() != QProcess::NotRunning) {
+            m_validatorExpired=true;
+            stopValidator();
+        }
     });
 }
 

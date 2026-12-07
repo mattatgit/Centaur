@@ -89,6 +89,7 @@ private:
     QSet<QLocalSocket *> m_peers;
     QHash<QLocalSocket *, QByteArray> m_buffers;
     Agent m_agent;
+    bool m_validatorExpired = false;
     QProcess m_validator;
     QJsonObject m_validatingProposal;
     QString m_agentProject;

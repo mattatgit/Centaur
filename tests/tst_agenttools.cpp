@@ -93,6 +93,52 @@ private slots:
             QVERIFY(!data(result).contains("text"));
         }
     }
+    void draftHasToMatchTheSuccessfulCheck() {
+        const QJsonObject files{{"app.py","python"},{"app.ui","<interface/>"},{"style.css","style"}};
+        const QJsonObject bundle{{"format","gtk4-v1"},{"files",files},{"width",600},{"height",842},{"designSystem","centaur-basic-v1"}};
+        AgentTools draft("run",{{"revision",5}},bundle,true);
+        draft.prompted=true;
+        int seq=0;
+        auto invoke=[&](QString name,QJsonObject args) {
+            auto f=call(QString::number(++seq),args); f["toolName"]=name;
+            return draft.dispatch(f,"run");
+        };
+        auto width=[](int version,int pixels) {
+            return QJsonObject{{"draft",version},{"edits",QJsonArray{}},{"windowSize",QJsonObject{{"width",pixels}}}};
+        };
+        QJsonObject finish{{"draft",1},{"message","Adjusted width"},{"conflict",QJsonValue::Null}};
+        QVERIFY(invoke("submit_change",finish)["isError"].toBool());
+        QCOMPARE(data(invoke("edit_app",width(0,612)))["draft"].toInt(),1);
+        QVERIFY(invoke("edit_app",width(0,622))["isError"].toBool());
+        QVERIFY(invoke("submit_change",finish)["isError"].toBool());
+        QVERIFY(invoke("check_app",{{"draft",1}}).isEmpty());
+        QVERIFY(draft.checking());
+        QVERIFY(invoke("edit_app",width(1,620))["isError"].toBool());
+        QVERIFY(draft.checked(22)["isError"].toBool());
+        QVERIFY(invoke("submit_change",finish)["isError"].toBool());
+        QVERIFY(invoke("check_app",{{"draft",1}}).isEmpty());
+        QVERIFY(data(draft.checked(0))["valid"].toBool());
+        QCOMPARE(data(invoke("edit_app",width(1,620)))["draft"].toInt(),2);
+        finish["draft"]=2;
+        QVERIFY(invoke("submit_change",finish)["isError"].toBool());
+        QVERIFY(invoke("check_app",{{"draft",2}}).isEmpty());
+        QVERIFY(data(draft.checked(0))["valid"].toBool());
+        auto invalidVote=finish; invalidVote.remove("conflict");
+        QVERIFY(invoke("submit_change",invalidVote)["isError"].toBool());
+        finish["conflict"]=QJsonObject{{"reason","Different required widths"},{"authors",QJsonArray{"Host","Guest"}}};
+        QCOMPARE(data(invoke("submit_change",finish))["status"].toString(),"prepared");
+        QVERIFY(invoke("submit_change",finish).isEmpty());
+        QVERIFY(invoke("edit_app",width(2,660)).isEmpty());
+        const QByteArray submitted=R"({"kind":"submitted"})";
+        QVERIFY(draft.finish(submitted).isEmpty());
+        draft.settled=true;
+        QVERIFY(draft.finish(R"({"kind":"question","message":"other"})").isEmpty());
+        const auto result=draft.finish(submitted);
+        QCOMPARE(result["gtk"].toObject()["width"].toInt(),620);
+        QCOMPARE(result["gtk"].toObject()["files"].toObject(),files);
+        QCOMPARE(result["conflict"],finish["conflict"]);
+        QCOMPARE(bundle["width"].toInt(),600);
+    }
     void boundedResultsAndCalls() {
         const auto file=QString("ok\n").repeated(200);
         AgentTools session("id",{{"revision",1}},{{"files",QJsonObject{{"app.py",file}}}});

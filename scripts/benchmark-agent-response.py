@@ -163,7 +163,7 @@ def sample(args, root, task, fixture=None):
         start = time.monotonic()
         send('message', text='@centaur '+text, projectId=pid, clientId=str(uuid.uuid4()), **fields)
         phases, observed, first_observed, snapshots = [], {}, {}, 0
-        controlled = {}
+        controlled, request_metrics = {}, {}
         requested_stop = False
         def completed(e):
             nonlocal snapshots, requested_stop
@@ -177,6 +177,8 @@ def sample(args, root, task, fixture=None):
                 phases.append((phase, milliseconds(start)))
             diagnostics = activity.get('diagnostics', {})
             controlled.update(diagnostics.get('controlledTools', {}))
+            if diagnostics.get('runId') and diagnostics.get('promptBytes',0):
+                request_metrics[diagnostics['runId']]=diagnostics['promptBytes']
             if fixture and fixture.get('stopAt') == phase and phase and not requested_stop:
                 send('cancel', projectId=pid, requestId=activity['requestId'])
                 requested_stop = True
@@ -229,7 +231,7 @@ def sample(args, root, task, fixture=None):
                                   ('save','saveStart','validationSettled'), ('clientToHost','bridgeReceived','hostReceived')]:
             if first in stage and last in stage:
                 spans.setdefault(name, []).append(stage[last]-stage[first])
-    return dict(task=task, controlledTools=controlled, coordinatorMs=total, spansMs=spans, verified=valid, snapshots=snapshots,
+    return dict(task=task, requestBytes=list(request_metrics.values()), controlledTools=controlled, coordinatorMs=total, spansMs=spans, verified=valid, snapshots=snapshots,
                 phases=phases, observedMs=observed, firstObservedMs=first_observed, attempts=records)
 
 

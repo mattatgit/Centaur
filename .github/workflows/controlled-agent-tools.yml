@@ -52,3 +52,22 @@ jobs:
         run: |
           sudo unshare --net -- bash -ec 'ip link set lo up; exec runuser -u "$1" -- python3 "$2" --bin-dir "$3" --omp "$4" --checker "$5"' \
             sh "$(id -un)" "$PWD/scripts/controlled-tools/check.py" "$PWD/candidate/bin" "$OMP" "$PWD/checker/bin/centaur-check-draft"
+      - name: Compare all six workloads with the signed V0.4.2 Host
+        env:
+          SYSTEM: ${{ matrix.system }}
+        run: |
+          case "$SYSTEM" in
+            aarch64-linux) baseline=/nix/store/675j4rpk1dqdzqn5hjfv27ln9whqri92-centaur-gtk4-preview-0.4.2 ;;
+            x86_64-linux) baseline=/nix/store/8zj2gmdxsjlb1qjwjsg29dn252qazfz4-centaur-gtk4-preview-0.4.2 ;;
+            *) exit 1 ;;
+          esac
+          nix copy --from https://mattatgit-centaur.cachix.org --option require-sigs true --max-jobs 0 --builders '' "$baseline"
+          sudo unshare --net -- bash -ec 'ip link set lo up; exec runuser -u "$1" -- xvfb-run -a python3 "$2" --baseline "$3" --candidate "$4" --omp "$5" --checker "$6" --out "$7"' \
+            sh "$(id -un)" "$PWD/scripts/controlled-tools/compare.py" "$baseline/bin" "$PWD/candidate/bin" "$OMP" "$PWD/checker/bin/centaur-check-draft" "$RUNNER_TEMP/comparison.jsonl"
+      - name: Save measured results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: controlled-tools-${{ matrix.system }}
+          path: ${{ runner.temp }}/comparison.jsonl
+          if-no-files-found: ignore
