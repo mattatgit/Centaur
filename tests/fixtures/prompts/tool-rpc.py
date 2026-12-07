@@ -18,6 +18,9 @@ def receive():
     return json.loads(sys.stdin.readline())
 
 
+negotiation = receive()
+assert negotiation["type"] == "negotiate_protocol" and negotiation["protocolVersion"] == 2
+send(id=negotiation["id"], type="response", command="negotiate_protocol", success=True, data={"protocolVersion": 2})
 registration = receive()
 assert "--no-tools" in sys.argv and "--no-context-files" in sys.argv and "--no-extensions" in sys.argv
 assert [t["name"] for t in registration["tools"]] == ["read_app_files"]
@@ -41,7 +44,7 @@ elif mode == "second":
 message = {"role": "assistant", "stopReason": "length" if mode == "length" else "stop",
            "content": [{"type": "text", "text": json.dumps({"kind": "question", "message": "Finished."})}]}
 send(type="message_end", message=message)
-send(type="agent_end", messages=[message])
+send(type="agent_end", messages=[], messageCount=1)
 if mode != "incomplete":
     send(type="prompt_result", id="different" if mode == "unrelated" else prompt["id"], agentInvoked=True,
          status="error" if mode == "failed" else "completed", sessionSettled=True)

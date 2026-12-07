@@ -7,6 +7,7 @@ from pathlib import Path
 import runpy
 import tempfile
 import threading
+import time
 
 ROOT = Path(__file__).resolve().parents[2]
 sample = runpy.run_path(str(ROOT / "scripts/benchmark-agent-response.py"))["sample"]
@@ -38,6 +39,10 @@ class Provider(BaseHTTPRequestHandler):
             results = [m for m in messages if m["role"] == "tool"]
             if not results and state.css.strip() in str(messages):
                 self.send_error(400)
+                return
+            if state.stopping and results:
+                # Give the real desktop Stop operation an in-flight provider exchange.
+                time.sleep(2)
                 return
             if len(results) < 2:
                 index = len(results) + 1
@@ -88,17 +93,22 @@ def main():
         server.css = editor["files"]["style.css"]
         server.rosters = []
         server.completed = False
+        server.stopping = False
         threading.Thread(target=server.serve_forever, daemon=True).start()
         fixture = {"expected": editor, "text": MARKER, "revision": 1, "state": {}, "message": ANSWER}
         try:
             result = sample(args, root, "question", fixture)
+            print(json.dumps({"verified": result["verified"], "providerCompleted": server.completed,
+                              "rosters": server.rosters, "activity": result["phases"]}), flush=True)
+            assert result["verified"] and server.completed
+            assert [r for primary, r in server.rosters if primary] == [["read_app_files"]] * 3
+            assert not any(r for primary, r in server.rosters if not primary)
+            server.stopping = True
+            stopped = sample(args, root, "cancel", dict(fixture, stopAt="reading_style.css"))
+            print(json.dumps({"cancelledWithRevisionIntact": stopped["verified"], "activity": stopped["phases"]}))
+            assert stopped["verified"]
         finally:
             server.shutdown()
-        print(json.dumps({"verified": result["verified"], "providerCompleted": server.completed,
-                          "rosters": server.rosters, "activity": result["phases"]}), flush=True)
-        assert result["verified"] and server.completed
-        assert [r for primary, r in server.rosters if primary] == [["read_app_files"]] * 3
-        assert not any(r for primary, r in server.rosters if not primary)
 
 
 if __name__ == "__main__":

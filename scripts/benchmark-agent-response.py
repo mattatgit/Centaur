@@ -163,8 +163,10 @@ def sample(args, root, task, fixture=None):
         start = time.monotonic()
         send('message', text='@centaur '+text, projectId=pid, clientId=str(uuid.uuid4()), **fields)
         phases, observed, first_observed, snapshots = [], {}, {}, 0
+        controlled = {}
+        requested_stop = False
         def completed(e):
-            nonlocal snapshots
+            nonlocal snapshots, requested_stop
             if e.get('type') != 'snapshot':
                 return False
             snapshots += 1
@@ -173,7 +175,12 @@ def sample(args, root, task, fixture=None):
             phase = activity.get('phase')
             if phase and (not phases or phases[-1][0]!=phase):
                 phases.append((phase, milliseconds(start)))
-            for k,v in activity.get('diagnostics', {}).get('timingsMs', {}).items():
+            diagnostics = activity.get('diagnostics', {})
+            controlled.update(diagnostics.get('controlledTools', {}))
+            if fixture and fixture.get('stopAt') == phase and phase and not requested_stop:
+                send('cancel', projectId=pid, requestId=activity['requestId'])
+                requested_stop = True
+            for k,v in diagnostics.get('timingsMs', {}).items():
                 if isinstance(v, int):
                     observed[k] = v
                     first_observed.setdefault(k, v)
@@ -189,6 +196,11 @@ def sample(args, root, task, fixture=None):
             valid = (new == fixture['expected'] and result['project'].get('revision') == fixture['revision']
                      and (task != 'question' or source.read_bytes() == before)
                      and any(m.get('text', '') == fixture['message'] for m in messages if m.get('kind') == 'agent'))
+        if fixture and fixture.get('stopAt'):
+            cancellations = [m for m in messages if m.get('kind') == 'system' and 'stopped' in m.get('text', '')]
+            valid = (requested_stop and len(cancellations) == 1 and source.read_bytes() == before
+                     and result['project'].get('revision') == state['revision']
+                     and not any(m.get('kind') == 'agent' for m in messages))
     finally:
         proc.stdin.close()
         proc.wait(timeout=10)
@@ -217,7 +229,7 @@ def sample(args, root, task, fixture=None):
                                   ('save','saveStart','validationSettled'), ('clientToHost','bridgeReceived','hostReceived')]:
             if first in stage and last in stage:
                 spans.setdefault(name, []).append(stage[last]-stage[first])
-    return dict(task=task, coordinatorMs=total, spansMs=spans, verified=valid, snapshots=snapshots,
+    return dict(task=task, controlledTools=controlled, coordinatorMs=total, spansMs=spans, verified=valid, snapshots=snapshots,
                 phases=phases, observedMs=observed, firstObservedMs=first_observed, attempts=records)
 
 

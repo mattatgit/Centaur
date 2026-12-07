@@ -34,7 +34,7 @@ Agent::Agent(QObject *parent, int deadlineMs, QString designSocket) : QObject(pa
     connect(&m_process, &QProcess::started, this, [this] {
         m_timings["processStarted"]=m_clock.elapsed();
         m_started=true; m_processGroup=m_process.processId(); observe("waiting",true);
-        if (m_tools) writeToolFrame({{"id",m_tools->registrationId()},{"type","set_host_tools"},{"tools",m_tools->definitions()}});
+        if (m_tools) writeToolFrame({{"id",m_runId+"/protocol"},{"type","negotiate_protocol"},{"protocolVersion",2}});
     });
     connect(&m_process, &QProcess::readyReadStandardOutput, this, &Agent::readOutput);
     connect(&m_process, &QProcess::readyReadStandardError, this, [this] {
@@ -681,10 +681,20 @@ bool Agent::readToolEvent(const QJsonObject &event) {
         failRun("tool_protocol","The controlled request stopped because its activity could not be verified.");
         return true;
     };
-    if (type.isEmpty() || event["truncated"].toBool()) return invalid();
+    if (type.isEmpty() || type=="rpc_chunk" || type=="rpc_frame_error" || event["truncated"].toBool()) return invalid();
+    if (type=="message_end") {
+        ++m_tools->streamedMessages;
+        const auto message=event["message"].toObject();
+        m_tools->lastAssistantStopped=message["role"]=="assistant" && message["stopReason"]=="stop";
+    }
     if (type=="response") {
-        if (event["id"]==m_tools->registrationId()) {
-            if (m_tools->registered || event["command"]!="set_host_tools" || event["success"]!=true ||
+        if (event["id"]==m_runId+"/protocol") {
+            if (m_tools->negotiated || event["command"]!="negotiate_protocol" || event["success"]!=true ||
+                event["data"].toObject()["protocolVersion"]!=2) return invalid();
+            m_tools->negotiated=true;
+            writeToolFrame({{"id",m_tools->registrationId()},{"type","set_host_tools"},{"tools",m_tools->definitions()}});
+        } else if (event["id"]==m_tools->registrationId()) {
+            if (!m_tools->negotiated || m_tools->registered || event["command"]!="set_host_tools" || event["success"]!=true ||
                 event["data"].toObject()["toolNames"].toArray()!=QJsonArray{"read_app_files"}) return invalid();
             m_tools->registered=true;
             m_tools->prompted=true;
@@ -708,9 +718,14 @@ bool Agent::readToolEvent(const QJsonObject &event) {
     if (type=="agent_end") {
         if (!m_tools->prompted || m_tools->ended || event["yielded"]==false) return invalid();
         const auto messages=event["messages"].toArray();
-        if (messages.isEmpty()) return invalid();
-        const auto last=messages.last().toObject();
-        if (last["role"]!="assistant" || last["stopReason"]!="stop") return invalid();
+        if (!m_tools->lastAssistantStopped) return invalid();
+        if (messages.isEmpty()) {
+            // Version 2 omits copies of previously delivered message_end events.
+            if (event["messageCount"].toInt(-1)!=m_tools->streamedMessages) return invalid();
+        } else {
+            const auto last=messages.last().toObject();
+            if (last["role"]!="assistant" || last["stopReason"]!="stop") return invalid();
+        }
         m_tools->ended=true;
     }
     if (type=="prompt_result" && event["id"]==m_tools->promptId()) {

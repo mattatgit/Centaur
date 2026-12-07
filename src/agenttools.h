@@ -12,6 +12,8 @@ public:
     QString registrationId() const { return m_run + "/register"; }
     QString promptId() const { return m_run + "/prompt"; }
     QJsonObject metrics() const;
+    int streamedMessages = 0;
+    bool lastAssistantStopped = false, negotiated = false;
     bool registered = false, prompted = false, admitted = false, ended = false, settled = false;
     QString caption;
     QJsonObject prompt;
