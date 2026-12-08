@@ -1,5 +1,7 @@
 # Phase 2 refinement review
 
+Architecture accepted Phase 2 on 8 December 2026. The [controlled-tool gates](https://github.com/mattatgit/Centaur/actions/runs/47971987010) and [GTK4 integration](https://github.com/mattatgit/Centaur/actions/runs/47971987121) passed on ARM64 and x86-64 at `a8533fa2c7d929ca8472db4e1275a0daf7300198`. Commit `3e45b38` records the corrected assessment of the four physical Framework runs alongside the original evidence. This closes Phase 2. Production remains V0.4.2. Direct patches remain the default for well-specified edits at either application size.
+
 The production reference is signed V0.4.2 at `09b62fbe1a6d4e7543d7fa10265efcc8c75bc3ba`. The previous experiment and its original measurements are preserved at [d061815](https://github.com/mattatgit/Centaur/blob/d061815990769488e2e76ca66f4413bf63ad7ff2/docs/CONTROLLED_AGENT_TOOLS.md).
 
 The physical Framework comparison is complete. All four live edits recovered and matched the requested font change in source and pixels. The incorrect wrapping reference caused all four original verification failures. The direct path remains the recommended default for a precise change. [Framework results and timing](#physical-framework-handback-8-december-2026)
