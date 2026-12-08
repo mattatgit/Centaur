@@ -1,4 +1,5 @@
 """Exercise first creation, local paints and final Host settlement without a live provider."""
+
 import argparse
 import copy
 import json
@@ -33,22 +34,49 @@ class Provider(BaseHTTPRequestHandler):
         messages = body["messages"]
         finish, delta = "stop", {"content": "Available."}
         if BRIEF in str(messages):
-            assert "data:image" not in str(messages) and "image_url" not in str(messages)
-            assert "see_app" not in [t["function"]["name"] for t in body.get("tools", [])]
+            assert "data:image" not in str(messages) and "image_url" not in str(
+                messages
+            )
+            assert "see_app" not in [
+                t["function"]["name"] for t in body.get("tools", [])
+            ]
             self.server.exchanges += 1
             n = sum(m["role"] == "tool" for m in messages)
+            if n and self.server.lifecycle and n == 1:
+                self.server.lifecycle()
             steps = self.server.steps
             if n < len(steps):
                 name, arguments = steps[n]
-                finish, delta = "tool_calls", {"tool_calls": [dict(index=0, id=f"canvas{n}", type="function",
-                    function=dict(name=name, arguments=json.dumps(arguments)))]}
+                finish, delta = (
+                    "tool_calls",
+                    {
+                        "tool_calls": [
+                            dict(
+                                index=0,
+                                id=f"canvas{n}",
+                                type="function",
+                                function=dict(
+                                    name=name, arguments=json.dumps(arguments)
+                                ),
+                            )
+                        ]
+                    },
+                )
             else:
                 delta = {"content": '{"kind":"submitted"}'}
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
-        for part, reason in [({"role": "assistant"}, None), (delta, None), ({}, finish)]:
-            packet = {"id": "fixture", "model": "notebook", "choices": [{"index": 0, "delta": part, "finish_reason": reason}]}
+        for part, reason in [
+            ({"role": "assistant"}, None),
+            (delta, None),
+            ({}, finish),
+        ]:
+            packet = {
+                "id": "fixture",
+                "model": "notebook",
+                "choices": [{"index": 0, "delta": part, "finish_reason": reason}],
+            }
             self.wfile.write(("data: " + json.dumps(packet) + "\n\n").encode())
         self.wfile.write(b"data: [DONE]\n\n")
 
@@ -56,69 +84,171 @@ class Provider(BaseHTTPRequestHandler):
 def run(args, root, server, initial, case):
     out = args.out / case
     out.mkdir()
-    obs = Observer([args.view, "--private-display", "--canvas", args.bin_dir.resolve().parent], out)
+    obs = Observer(
+        [args.view, "--private-display", "--canvas", args.bin_dir.resolve().parent], out
+    )
     new = case != "existing"
     steps = []
     expected = copy.deepcopy(initial)
     if new:
-        steps.append(("create_app", dict(draft=0, **{k: initial[k] for k in ("width", "height", "files")})))
+        steps.append(
+            (
+                "create_app",
+                dict(draft=0, **{k: initial[k] for k in ("width", "height", "files")}),
+            )
+        )
+
+    def change(operations):
+        edits = []
+        for file, old, replacement in operations:
+            assert expected["files"][file].count(old) == 1
+            edits.append(dict(file=file, find=old, replace=replacement))
+            expected["files"][file] = expected["files"][file].replace(old, replacement)
+        steps.append(("edit_app", dict(draft=len(steps), edits=edits)))
+
     if case in ("notebook", "existing"):
-        for old, replacement in [("15px", "24px"), ("4px; background", "24px; background")]:
-            steps.append(("edit_app", dict(draft=len(steps), edits=[dict(file="style.css", find=old, replace=replacement)])))
-            expected["files"]["style.css"] = expected["files"]["style.css"].replace(old, replacement)
-    steps.append(("submit_change", dict(draft=len(steps), message=FINISHED, conflict=None)))
+        change(
+            [
+                ("style.css", "15px", "24px"),
+                ("style.css", "4px; background", "24px; background"),
+            ]
+        )
+        if case == "notebook":
+            change(
+                [
+                    (
+                        "app.ui",
+                        "</object></child></object></interface>",
+                        '<child><object class="GtkLabel" id="words"><property name="label">0 words</property>'
+                        '<property name="halign">end</property></object></child></object></child></object></interface>',
+                    ),
+                    (
+                        "app.py",
+                        "    return builder.get_object('window')",
+                        "    words = builder.get_object('words')\n"
+                        "    def update(buffer):\n"
+                        "        text = buffer.get_text(*buffer.get_bounds(), True)\n"
+                        "        words.set_text(f'{len(text.split())} words')\n"
+                        "    editor.get_buffer().connect('changed', update)\n    return builder.get_object('window')",
+                    ),
+                ]
+            )
+    steps.append(
+        ("submit_change", dict(draft=len(steps), message=FINISHED, conflict=None))
+    )
     server.steps, server.exchanges = steps, 0
     start = []
+    viewer_args = []
+
+    def open_view(data, project, environment):
+        viewer_args.extend((data, project, environment))
+        obs.open(data, project, environment)
+
+    def wait_for(name):
+        end = time.monotonic() + 15
+        while not (out / name).exists():
+            if time.monotonic() > end:
+                raise AssertionError("Missing lifecycle witness " + name)
+            time.sleep(0.04)
+
+    def lifecycle():
+        if case == "switch":
+            wait_for("switched")
+        elif case == "reconnect":
+            wait_for("disconnected")
+            obs.close()
+            (out / "ready").unlink()
+            obs.open(*viewer_args)
+            wait_for("fresh")
+
+    server.lifecycle = lifecycle if case in ("switch", "reconnect") else None
     success = case not in ("stop-before", "stop-after", "final-failure")
+
     def assessed(old, actual, state, unchanged):
         if success:
             return actual == expected and state["revision"] == 2
         marker = "native check" if case == "final-failure" else "stopped"
-        return unchanged and state["revision"] == 1 and any(marker in m["text"].lower() for m in state["messages"])
+        return (
+            unchanged
+            and state["revision"] == 1
+            and any(marker in m["text"].lower() for m in state["messages"])
+        )
 
     def finish():
         try:
             if case != "stop-before" and (out / "paints.jsonl").is_file():
                 end = time.monotonic() + 8
                 while not (out / "settled").exists() and time.monotonic() < end:
-                    time.sleep(.05)
+                    time.sleep(0.05)
         finally:
             obs.close()
-    fixture = dict(text=BRIEF, state={"creationPending": True} if new else {}, noSavedSource=new,
-                   on_submit=start.append, on_open=obs.open, on_finish=finish, assess=assessed)
+
+    fixture = dict(
+        text=BRIEF,
+        state={"creationPending": True} if new else {},
+        noSavedSource=new,
+        on_submit=start.append,
+        on_open=open_view,
+        on_finish=finish,
+        assess=assessed,
+    )
     if case == "stop-before":
         fixture["stopAt"] = "validating"
     os.environ["CENTAUR_AGENT_TOOLS"] = "" if new else "iterative"
     os.environ["CENTAUR_AGENT_DRAFT_CHECKER"] = str(args.checker.resolve())
     if case == "final-failure":
         wrapper = root / "reject-final"
-        wrapper.write_text("#!/bin/sh\ncase \"$1\" in */.centaur/candidate.gtk.json) exit 24;; esac\nexec "
-                           + shlex.quote(str(args.checker.resolve())) + ' "$@"\n')
+        wrapper.write_text(
+            '#!/bin/sh\ncase "$1" in */.centaur/candidate.gtk.json) exit 24;; esac\nexec '
+            + shlex.quote(str(args.checker.resolve()))
+            + ' "$@"\n'
+        )
         wrapper.chmod(0o700)
         os.environ["CENTAUR_AGENT_DRAFT_CHECKER"] = str(wrapper)
     result = sample(args, root, case, fixture, replay_direct=False, timeout_seconds=75)
     print(case, result, flush=True)
     assert result["verified"], result
     log = out / "paints.jsonl"
-    paints = [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
-    assert len(paints) == (0 if case == "stop-before" else len(steps)-1), paints
-    assert not paints or (out / "settled").exists(), "Canvas did not restore or hand off"
+    paints = (
+        [json.loads(line) for line in log.read_text().splitlines()]
+        if log.exists()
+        else []
+    )
+    assert len(paints) == (0 if case == "stop-before" else len(steps) - 1), paints
+    assert not paints or (out / "settled").exists(), (
+        "Canvas did not restore or hand off"
+    )
     for row in paints:
         with Image.open(out / f"canvas-{row['draft']}.png") as screenshot:
             # The fixture's title background must be present on the actual canvas.
-            assert screenshot.convert("RGB").getcolors(screenshot.width * screenshot.height)
-            assert sum(count for count, color in screenshot.convert("RGB").getcolors(screenshot.width * screenshot.height)
-                       if color == (220, 234, 242)) > 50, "Draft content was not painted"
+            assert (
+                sum(
+                    count
+                    for count, color in screenshot.convert("RGB").getcolors(
+                        screenshot.width * screenshot.height
+                    )
+                    if color == (220, 234, 242)
+                )
+                > 50
+            ), "Draft content was not painted"
     project = next((root / case / "data/projects").iterdir())
-    count = int(subprocess.check_output(["git", "-C", project, "rev-list", "--count", "HEAD"]))
+    count = int(
+        subprocess.check_output(["git", "-C", project, "rev-list", "--count", "HEAD"])
+    )
     assert count == (2 if success else 1)
     state = (project / ".centaur/state.json").read_text()
     assert '"localDraftFrame"' not in state and '"png"' not in state
     times = [round((p["monotonic"] - start[0]) * 1000) for p in paints]
-    return dict(case=case, firstUsefulMs=times[0] if times else None, paintedMs=times,
-                intervalsMs=[b-a for a,b in zip(times,times[1:])], completionMs=result["coordinatorMs"],
-                providerExchanges=server.exchanges, gtkMaxRssKiB=max((p["gtkMaxRssKiB"] for p in paints), default=None),
-                commits=count)
+    return dict(
+        case=case,
+        firstUsefulMs=times[0] if times else None,
+        paintedMs=times,
+        intervalsMs=[b - a for a, b in zip(times, times[1:])],
+        completionMs=result["coordinatorMs"],
+        providerExchanges=server.exchanges,
+        gtkMaxRssKiB=max((p["gtkMaxRssKiB"] for p in paints), default=None),
+        commits=count,
+    )
 
 
 def main():
@@ -129,25 +259,68 @@ def main():
     args.out.mkdir(parents=True)
     args.model, args.omp = "fixture/notebook", str(args.omp.resolve())
     args.runner = args.bin_dir / "centaur-gtk4-preview"
-    initial = notebook(json.loads((HERE.parents[1] / "tests/fixtures/prompts/editor.json").read_bytes()))
-    with tempfile.TemporaryDirectory() as temp, ThreadingHTTPServer(("127.0.0.1", 0), Provider) as server:
+    initial = notebook(
+        json.loads(
+            (HERE.parents[1] / "tests/fixtures/prompts/editor.json").read_bytes()
+        )
+    )
+    with (
+        tempfile.TemporaryDirectory() as temp,
+        ThreadingHTTPServer(("127.0.0.1", 0), Provider) as server,
+    ):
         root = Path(temp)
         args.editor = root / "editor.json"
         args.editor.write_text(json.dumps(initial))
         (root / "observer").symlink_to(args.omp)
         private = root / "agent"
         private.mkdir()
-        (private / "models.yml").write_text(json.dumps({"providers": {"fixture": {
-            "baseUrl": f"http://127.0.0.1:{server.server_port}/v1", "api": "openai-completions", "apiKey": "synthetic",
-            "models": [{"id": "notebook", "name": "Notebook", "input": ["text"], "contextWindow": 65536, "maxTokens": 8192}]}}}))
-        os.environ.update(HOME=temp, XDG_CONFIG_HOME=str(root / "config"), XDG_STATE_HOME=str(root / "state"),
-                          XDG_CACHE_HOME=str(root / "cache"), XDG_DATA_HOME=str(root / "data"),
-                          PI_CODING_AGENT_DIR=str(private), PI_OFFLINE="1", DISABLE_AUTOUPDATER="1",
-                          CENTAUR_LIVE_DRAFT_CANVAS="1", QT_QPA_PLATFORM="offscreen")
+        (private / "models.yml").write_text(
+            json.dumps(
+                {
+                    "providers": {
+                        "fixture": {
+                            "baseUrl": f"http://127.0.0.1:{server.server_port}/v1",
+                            "api": "openai-completions",
+                            "apiKey": "synthetic",
+                            "models": [
+                                {
+                                    "id": "notebook",
+                                    "name": "Notebook",
+                                    "input": ["text"],
+                                    "contextWindow": 65536,
+                                    "maxTokens": 8192,
+                                }
+                            ],
+                        }
+                    }
+                }
+            )
+        )
+        os.environ.update(
+            HOME=temp,
+            XDG_CONFIG_HOME=str(root / "config"),
+            XDG_STATE_HOME=str(root / "state"),
+            XDG_CACHE_HOME=str(root / "cache"),
+            XDG_DATA_HOME=str(root / "data"),
+            PI_CODING_AGENT_DIR=str(private),
+            PI_OFFLINE="1",
+            DISABLE_AUTOUPDATER="1",
+            CENTAUR_LIVE_DRAFT_CANVAS="1",
+            QT_QPA_PLATFORM="offscreen",
+        )
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             rows = []
-            for case in ("simple", "notebook", "existing", "stop-before", "stop-after", "final-failure"):
+            for case in (
+                "simple",
+                "notebook",
+                "existing",
+                "switch",
+                "reconnect",
+                "stop-before",
+                "stop-after",
+                "final-failure",
+            ):
                 rows.append(run(args, root, server, initial, case))
                 (args.out / "measurements.json").write_text(json.dumps(rows, indent=2))
         finally:

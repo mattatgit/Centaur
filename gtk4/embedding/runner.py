@@ -55,7 +55,7 @@ def main():
             window.present()
             def report():
                 filename = os.environ.get('CENTAUR_GTK4_PROBE_REPORT')
-                if filename:
+                if filename and window.get_mapped() and window.get_surface() and window.get_surface().get_mapped():
                     data = {'pid': os.getpid(), 'ready': True, 'width': window.get_width(), 'height': window.get_height(),
                             'title': window.get_title(), 'format': bundle['format']}
                     target = Path(filename)

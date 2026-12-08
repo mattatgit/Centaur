@@ -271,6 +271,50 @@ emit(dict(type="agent_end"))
         tools.checked(0);
         QVERIFY(invoke("see_app", {{"draft", 1}})["isError"].toBool());
     }
+    void creationCanvasRequiresCheckedIdentityWithoutModelImagePermission() {
+        const QJsonObject state{
+            {"revision", 1}, {"id", "project"}, {"logicalRequestId", "request"}, {"creationPending", true}};
+        AgentTools tools("run", state, {}, AgentPrompt::Contract::Iterative);
+        QVERIFY(tools.names().contains("create_app"));
+        QVERIFY(!tools.names().contains("see_app"));
+        tools.prompted = true;
+        int seq = 0;
+        auto invoke = [&](const QString &name, QJsonObject args) {
+            auto frame = call(QString::number(++seq), args);
+            frame["toolName"] = name;
+            return tools.dispatch(frame, "run");
+        };
+        const QJsonObject files{{"app.py", "python"}, {"app.ui", "xml"}, {"style.css", "style"}};
+        const QJsonObject create{{"draft", 0}, {"width", 160}, {"height", 180}, {"files", files}};
+        QVERIFY(invoke("create_app", create).isEmpty());
+        QCOMPARE(tools.draft()["designSystem"].toString(), "centaur-basic-v1");
+        const auto digest = QCryptographicHash::hash(
+            QJsonDocument(tools.draft()).toJson(QJsonDocument::Compact), QCryptographicHash::Sha256);
+        QImage image(160, 180, QImage::Format_RGB32);
+        image.fill(Qt::blue);
+        QBuffer encoded;
+        encoded.open(QIODevice::WriteOnly);
+        QVERIFY(image.save(&encoded, "PNG"));
+        QVERIFY(tools.canvasFrame(encoded.data(), digest).isEmpty());
+        QVERIFY(tools.checked(24)["isError"].toBool());
+        QVERIFY(tools.canvasFrame(encoded.data(), digest).isEmpty());
+        QVERIFY(invoke("create_app", create)["isError"].toBool());
+        QVERIFY(invoke("check_app", {{"draft", 1}}).isEmpty());
+        QVERIFY(!tools.checked(0)["isError"].toBool());
+        QVERIFY(tools.canvasFrame("invalid", digest).isEmpty());
+        QVERIFY(tools.canvasFrame(encoded.data(), "obsolete").isEmpty());
+        const auto frame = tools.canvasFrame(encoded.data(), digest);
+        QCOMPARE(frame["request"].toString(), "request");
+        QCOMPARE(frame["draft"].toInt(), 1);
+        QVERIFY(frame.contains("png"));
+        QCOMPARE(tools.metrics()["imageBytes"].toInt(), 0);
+        QVERIFY(invoke("see_app", {{"draft", 1}})["isError"].toBool());
+        QVERIFY(invoke("edit_app",
+                       {{"draft", 1}, {"edits", QJsonArray{}}, {"windowSize", QJsonObject{{"width", 192}}}})
+                    .isEmpty());
+        QVERIFY(!tools.checked(0)["isError"].toBool());
+        QVERIFY(tools.canvasFrame(encoded.data(), digest).isEmpty());
+    }
     void hybridDirectSubmissionRequiresAnUntouchedDraft() {
         const QJsonObject bundle{
             {"format", "gtk4-v1"},

@@ -129,8 +129,12 @@ def sample(args, root, task, fixture=None, *, replay_direct=True, timeout_second
                CENTAUR_ACTIVITY_TIMING_DIR=str(sandbox))
     if args.runner:
         env['CENTAUR_GTK_RUNNER'] = str(args.runner.resolve())
-    for command in (['init', '-q'], (['add', '--', 'App.gtk.json'] if not missing_source else ['config', 'user.name', 'Benchmark']),
-                    ['-c', 'user.name=Benchmark', '-c', 'user.email=bench@invalid', 'commit', '--allow-empty', '-qm', 'Start editor']):
+    commands = [['init', '-q']]
+    if not missing_source:
+        commands.append(['add', '--', 'App.gtk.json'])
+    commands.append(['-c', 'user.name=Benchmark', '-c', 'user.email=bench@invalid',
+                     'commit', '--allow-empty', '-qm', 'Start editor'])
+    for command in commands:
         subprocess.run(['git', '-C', str(project), *command], check=True, stdout=subprocess.DEVNULL)
     fields = {}
     if fixture and fixture.get("inspectDraft"):

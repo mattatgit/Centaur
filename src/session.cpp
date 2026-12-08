@@ -198,7 +198,10 @@ Session::Session(const QString &root, QObject *parent, int agentDeadlineMs, int 
             m_inspectionClient->state()!=QLocalSocket::ConnectedState || m_inspectionProject!=m_agentProject ||
             m_inspectionMessage!=active["messageId"].toString())) return false;
         return !active["id"].toString().isEmpty() && active["id"]==m_activeRequest["id"] &&
-               sameRecoveryBase(m_agentProject,state);
+               (sameRecoveryBase(m_agentProject,state) ||
+                (state["creationPending"].toBool() && qEnvironmentVariableIntValue("CENTAUR_LIVE_DRAFT_CANVAS")==1 &&
+                 state["revision"].toInt()==m_requestRevision && state["epoch"].toInt()==m_agentEpoch &&
+                 !m_requestDigest.isEmpty() && m_requestDigest==appDigest(m_agentProject)));
     };
     m_agent.canvasVisible = [this] {
         m_captureRecipients.clear();
@@ -1550,11 +1553,15 @@ void Session::nextRequest() {
         m_agent.setModel(preferences.value("agent/model").toString());
         const QString source=pendingImport ? QString() : m_workspace.source(id);
         const bool newDraft=qEnvironmentVariableIntValue("CENTAUR_LIVE_DRAFT_CANVAS")==1 &&
-            state["creationPending"].toBool() && source.isEmpty() && appDigest(id)=="absent";
-        if (state["appFormat"]=="gtk4-v1" && ((!source.isEmpty() && !state["creationPending"].toBool()) || newDraft)) {
+            state["creationPending"].toBool() && source.isEmpty() && state["appFormat"]=="gtk4-v1";
+        if (newDraft) {
+            m_requestRevision=state["revision"].toInt();
+            m_requestDigest=appDigest(id); // Missing file and an existing empty file are distinct bases.
+        }
+        if (!source.isEmpty() && state["appFormat"]=="gtk4-v1" && !state["creationPending"].toBool()) {
             m_requestClock.start(); m_requiredAuthors.clear(); m_correctionNeedsVote=false; m_recoveryProject=id; m_corrections=0; m_validationTrace={};
             m_requestContext=request; m_requestImage=image; m_requestRevision=state["revision"].toInt();
-            m_requestDigest=newDraft ? QByteArray("absent") : QCryptographicHash::hash(source.toUtf8(),QCryptographicHash::Sha256);
+            m_requestDigest= QCryptographicHash::hash(source.toUtf8(),QCryptographicHash::Sha256);
         }
         activityTiming("contextReady",m_expectedAgentRun);
         m_agent.ask(m_workspace.projectPath(id),request,source,image,m_expectedAgentRun);

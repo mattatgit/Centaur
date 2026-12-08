@@ -1,6 +1,6 @@
 """Observe the real experimental canvas within the disposable test display."""
+
 import json
-import os
 import resource
 import sys
 import time
@@ -13,12 +13,24 @@ from shell import Centaur, GLib, Gtk
 
 
 class CanvasView(Centaur):
+    def receive(self, event):
+        if event.get("type") == "localDraftFrame":
+            self.last_event = event
+        super().receive(event)
+        if (
+            event.get("code") == "local_service_disconnected"
+            and self.test_case == "reconnect"
+        ):
+            assert not self.draft_canvas.active
+            (out / "disconnected").touch()
+
     def do_activate(self):
         super().do_activate()
         self.updates.next_check = float("inf")
         self.shown = set()
         self.opening = False
         self.test_case = out.name
+        self.restarted = (out / "disconnected").exists()
         self.window.get_frame_clock().connect("after-paint", self.painted)
 
         def open_project():
@@ -36,14 +48,30 @@ class CanvasView(Centaur):
             if not self.opening and self.canvas_subscription == project:
                 self.opening = True
                 self.zoom.set_selected(1)
+                if self.restarted:
+                    assert (
+                        self.project.get("creationPending")
+                        and not self.draft_canvas.active
+                    )
+                    (out / "fresh").touch()
                 (out / "ready").touch()
-            if self.shown and not self.data.get("busy") and not self.project.get("agentActivity"):
-                if self.project.get("creationPending") or (self.backend and self.child_report.exists()):
+            if (
+                (self.shown or self.restarted)
+                and not self.data.get("busy")
+                and not self.project.get("agentActivity")
+            ):
+                if self.project.get("creationPending") or (
+                    self.backend and self.child_report.exists()
+                ):
                     (out / "settled").touch()
             return
         canvas = self.draft_canvas
         number = canvas.frame["draft"]
-        if number in self.shown or not canvas.picture.get_mapped() or not canvas.picture.get_width():
+        if (
+            number in self.shown
+            or not canvas.picture.get_mapped()
+            or not canvas.picture.get_width()
+        ):
             return
         # Capture the GTK canvas only, after painting, from its own widget tree.
         painted_at = time.monotonic()
@@ -59,15 +87,49 @@ class CanvasView(Centaur):
         self.shown.add(number)
         geometry = canvas.viewport.describe()
         assert self.canvas_snapshot() is None and not self.build_tools.get_sensitive()
-        assert geometry["mode"] == "75%" and self.project["revision"] == canvas.frame["revision"]
+        assert (
+            geometry["mode"] == "75%"
+            and self.project["revision"] == canvas.frame["revision"]
+        )
         if self.project.get("creationPending"):
             assert self.backend is None
         with (out / "paints.jsonl").open("a") as log:
-            print(json.dumps(dict(draft=number, monotonic=painted_at, geometry=geometry,
-                                 sourceSha256=canvas.frame["sourceSha256"],
-                                 gtkMaxRssKiB=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)), file=log)
-        if self.test_case == "stop-after":
+            print(
+                json.dumps(
+                    dict(
+                        draft=number,
+                        monotonic=painted_at,
+                        geometry=geometry,
+                        sourceSha256=canvas.frame["sourceSha256"],
+                        gtkMaxRssKiB=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
+                    )
+                ),
+                file=log,
+            )
+        if self.test_case == "switch":
+            GLib.idle_add(self.switch_away)
+        elif self.test_case == "reconnect":
+            self.service.process.terminate()
+        elif self.test_case == "stop-after":
             GLib.idle_add(self.stop_request)
+
+    def switch_away(self):
+        frame = self.draft_canvas.frame
+        delayed = dict(self.last_event)
+        for change in (
+            {"revision": frame["revision"] + 1},
+            {"run": "old-run"},
+            {"draft": frame["draft"]},
+        ):
+            self.receive(dict(delayed, **change))
+            assert self.draft_canvas.frame is frame
+        self.navigate("projects")
+        assert not self.draft_canvas.active
+        self.navigate("workspace")
+        self.receive(delayed)
+        assert not self.draft_canvas.active
+        (out / "switched").touch()
+        return False
 
 
 CanvasView(Path(data)).run([])

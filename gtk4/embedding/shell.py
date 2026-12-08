@@ -1742,10 +1742,13 @@ class Centaur(Gtk.Application):
                     self.viewport.set_zoom(ZOOM_MODES[self.zoom.get_selected()])
                     backend.start(AppSpec((os.environ['CENTAUR_GTK_RUNNER'],str(path)),bundle['width'],bundle['height']),runtime,self.child_report)
                     self.preview_status='Connecting native app…'
-                except Exception as error: self.preview_status='Could not launch app: '+str(error)
+                except Exception as error:
+                    if self.draft_canvas.ready_for(key): self.clear_canvas_draft()
+                    self.preview_status='Could not launch app: '+str(error)
                 return False
             GLib.timeout_add(16,launch)
         except Exception as error:
+            if self.draft_canvas.ready_for(key): self.clear_canvas_draft()
             self.preview_status='Could not open app: '+str(error)
         return False
 
@@ -1866,7 +1869,7 @@ class Centaur(Gtk.Application):
             self.invite_create.set_sensitive(not self.data.get('inviting',False)); button_text(self.invite_create,'Preparing invitation…' if self.data.get('inviting') else 'Create invitation')
         if self.backend and self.backend.process:
             if self.backend.process.poll() is not None:
-                self.clear_canvas_draft()
+                if self.draft_canvas.ready_for(self.preview_key): self.clear_canvas_draft()
                 self.preview_status='App stopped · Restart app to try again'
             elif self.child_report.exists():
                 if self.reports and 'started' in self.preview_timing and 'readyObservedMs' not in self.preview_timing:
