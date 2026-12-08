@@ -129,12 +129,15 @@ def observe(argv):
         "XDG_CACHE_HOME",
         "XDG_STATE_HOME",
     ):
-        if "--trusted-extension" in argv and (
+        if "--config" in argv and (
             name == "XDG_STATE_HOME"
             or (
                 name == "HOME"
                 and os.environ.get("PI_CODING_AGENT_DIR")
-                and not os.environ.get("PI_PROFILE")
+                and os.environ.get(
+                    "OMP_PROFILE", os.environ.get("PI_PROFILE", "")
+                ).strip()
+                in ("", "default")
             )
         ):
             continue

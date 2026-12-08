@@ -51,7 +51,6 @@ let
     destination = "/bin/centaur-check-draft";
     checkPhase = ''
       mkdir -p "$out/share/centaur"
-      cp ${./private-frame-context.ts} "$out/share/centaur/private-frame-context.ts"
       cp ${./private-frame-settings.yml} "$out/share/centaur/private-frame-settings.yml"
     '';
 
@@ -251,7 +250,8 @@ PY
         #!${pkgs.runtimeShell}
         if [ "$1" = "--private-display" ]; then
           shift
-          exec ${pkgs.xvfb-run}/bin/xvfb-run -a -s '-screen 0 1440x1024x24 -nolisten tcp'             ${pkgs.dbus}/bin/dbus-run-session -- ${pkgs.coreutils}/bin/env GDK_BACKEND=x11 GTK_A11Y=none "$0" "$@"
+          exec ${pkgs.xvfb-run}/bin/xvfb-run -a -s '-screen 0 1440x1024x24 -nolisten tcp' \
+            ${pkgs.dbus}/bin/dbus-run-session -- ${pkgs.coreutils}/bin/env GDK_BACKEND=x11 GTK_A11Y=none "$0" "$@"
         fi
         export CENTAUR_GTK_PACKAGE="$1" CENTAUR_GTK_BRIDGE="$1/bin/centaur-gtk4-bridge"
         exec ${python}/bin/python3 -I ${../scripts/controlled-tools/inspection_view.py} "$@"

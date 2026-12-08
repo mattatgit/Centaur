@@ -47,10 +47,29 @@ class Provider(gate["Provider"]):
             return
         body = json.loads(self.rfile.read(size))
         finish, delta = "stop", {"content": "Available."}
-        if fixture["BRIEF"] in str(body["messages"]):
+        messages = body["messages"]
+        urls = list(png_url(messages))
+        if "Inspect this single private GTK draft image" in str(messages):
+            assert not body.get("tools") and len(urls) == 1
+            assert fixture["BRIEF"] in str(messages)
+            assert urls[0].startswith("data:image/png;base64,")
+            png = base64.b64decode(urls[0].split(",", 1)[1], validate=True)
+            assert 0 < len(png) <= 192 * 1024
+            image = Image.open(io.BytesIO(png)).convert("RGB")
+            assert image.size == (520, 460)
+            # Measure the title in the actual pixels supplied to this model.
+            left = next(x for x in range(image.width) if image.getpixel((x, 1)) == (220, 234, 242))
+            self.server.edges.append(left)
+            (self.server.out / f"draft-{len(self.server.edges)}.png").write_bytes(png)
+            self.server.images.append(hashlib.sha256(png).hexdigest())
+            delta = {"content": f"The title begins at {left} px. The editor starts at 24 px."}
+        elif fixture["BRIEF"] in str(messages):
+            assert not urls, "Pixels entered the editing conversation"
             calls = [m for m in body["messages"] if m["role"] == "tool"]
             n = len(calls)
-            assert "see_app" in [t["function"]["name"] for t in body["tools"]]
+            assert {t["function"]["name"] for t in body["tools"]} == {
+                "edit_app", "see_app", "submit_change", "check_app", "app_history", "read_app_files",
+            }
             steps = [
                 ("edit_app", edit(0, "font-size: 15px", "font-size: 21px")),
                 ("see_app", {"draft": 1}),
@@ -65,28 +84,10 @@ class Provider(gate["Provider"]):
                     },
                 ),
             ]
-            if n not in (2, 4):
-                assert not list(png_url(body["messages"])), (
-                    "Stale pixels reached a later model exchange"
-                )
             if n in (2, 4):
-                urls = list(png_url(body["messages"]))
-                assert len(urls) == 1 and urls[-1].startswith(
-                    "data:image/png;base64,"
-                ), "Missing provider image"
-                png = base64.b64decode(urls[-1].split(",", 1)[1], validate=True)
-                image = Image.open(io.BytesIO(png)).convert("RGB")
-                assert image.size == (520, 460)
-                # Read the observed left edge of the title background, independently of source.
-                left = next(
-                    x
-                    for x in range(image.width)
-                    if image.getpixel((x, 1)) == (220, 234, 242)
-                )
-                assert left == (4 if n == 2 else 24), (left, n)
-                self.server.edges.append(left)
-                (self.server.out / f"draft-{n // 2}.png").write_bytes(png)
-                self.server.images.append(hashlib.sha256(png).hexdigest())
+                expected = 4 if n == 2 else 24
+                assert f"title begins at {expected} px" in str(calls[-1])
+                assert "sourceSha256" in str(calls[-1])
             if n < len(steps):
                 tool, args = steps[n]
                 finish = "tool_calls"

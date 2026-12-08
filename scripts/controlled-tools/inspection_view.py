@@ -19,6 +19,7 @@ class ActivityView(Centaur):
         super().do_activate()
         self.updates.next_check = float("inf")
         self.previous = None
+        self.ready = False
 
         def open_fixture():
             if not self.data.get("snapshotReady"):
@@ -33,7 +34,9 @@ class ActivityView(Centaur):
         if self.page != "workspace" or self.project.get("id") != project:
             return
         if not self.busy_text.get_mapped():
-            Path(destination, "ready").touch()
+            if not self.ready:
+                Path(destination, "ready").touch()
+                self.ready = True
             return
         visible, bounds = self.busy_text.compute_bounds(self.chat_scroll)
         if (

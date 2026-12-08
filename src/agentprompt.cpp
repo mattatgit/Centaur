@@ -20,7 +20,7 @@ QString AgentPrompt::readSection(const QString &resource, QString *error) {
 }
 
 QByteArray AgentPrompt::assemble(const QJsonObject &state, const QString &source, QString *error,
-                                 Contract contract) {
+                                 Contract contract, bool inspection) {
     error->clear();
     const auto section = [error](const QString &name) {
         return readSection(":/centaur/prompts/" + name + ".md", error);
@@ -53,6 +53,8 @@ QByteArray AgentPrompt::assemble(const QJsonObject &state, const QString &source
                 "Only read_app_files is available. Return a JSON question with kind and message.");
         } else {
             sections.append(section("tasks/controlled-tools"));
+            if (inspection)
+                sections.append(section("tasks/private-inspection"));
             if (contract == Contract::Hybrid || contract == Contract::Iterative)
                 sections.append(
                     "edit_app automatically validates the resulting draft and returns valid or an error with "

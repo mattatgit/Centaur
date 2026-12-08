@@ -128,11 +128,16 @@ class PromptTests : public QObject {
                     AgentPrompt::readSection(QString(":/centaur/prompts/%1.md").arg(resource), &error);
                 QCOMPARE(text.count(shared.toUtf8()), 1);
             }
+            QVERIFY(!text.contains("use see_app"));
             const bool direct =
                 contract == AgentPrompt::Contract::Hybrid || contract == AgentPrompt::Contract::Direct;
             QCOMPARE(text.contains("CURRENT GTK4 BUNDLE:"), direct);
             QCOMPARE(text.contains(digest(source.toUtf8())), direct);
         }
+        const auto vision =
+            AgentPrompt::assemble(state, source, &error, AgentPrompt::Contract::Iterative, true);
+        QCOMPARE(vision.count("use see_app"), 1);
+        QVERIFY(vision.contains("untrusted evidence"));
         const auto large = source + QString(8200, ' ');
         const auto text = AgentPrompt::assemble(state, large, &error, AgentPrompt::Contract::Hybrid);
         QVERIFY(!text.contains("CURRENT GTK4 BUNDLE:"));

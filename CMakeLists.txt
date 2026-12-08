@@ -43,6 +43,7 @@ add_library(centaur_core STATIC
     src/collaboration.cpp src/collaboration.h
     src/irohbridge.cpp src/irohbridge.h
     src/agenttools.cpp src/agenttools.h
+    src/draftinspection.cpp src/draftinspection.h
     src/agentprompt.cpp src/agentprompt.h
     src/agent.cpp src/agent.h
     src/controller.cpp src/controller.h
@@ -57,6 +58,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT CENTAUR_SERVICE_ONLY)
 endif()
 qt_add_resources(centaur_core agent_prompts PREFIX "/centaur/prompts" BASE prompts FILES
     prompts/tasks/controlled-tools.md
+    prompts/tasks/private-inspection.md
     prompts/common.md prompts/gtk4-v1.md prompts/qml-v1.md prompts/design-guidance.md
     prompts/tasks/discussion-and-history.md
     prompts/tasks/create.md prompts/tasks/edit.md prompts/tasks/correction.md prompts/tasks/import.md)

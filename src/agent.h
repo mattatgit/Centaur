@@ -11,6 +11,7 @@
 #include <memory>
 #include <functional>
 #include "agenttools.h"
+#include "draftinspection.h"
 
 // Only host-authored fields may leave the validation boundary.
 struct EditIssue {
@@ -59,6 +60,9 @@ private:
     bool readToolEvent(const QJsonObject &event);
     void startToolCheck();
     void cancelToolCheck();
+    void inspectFrame(QJsonObject frame);
+    DraftInspection *m_inspection = nullptr;
+    QString m_inspectionBrief;
     QProcess *m_checker = nullptr;
     QString m_checkerPath;
     void writeToolFrame(const QJsonObject &frame);

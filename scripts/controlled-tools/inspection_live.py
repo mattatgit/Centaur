@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import runpy
+import signal
 import subprocess
 import sys
 import tempfile
@@ -25,7 +26,7 @@ class ActivityObserver:
 
     def open(self, data, project, environment):
         self.process = subprocess.Popen(
-            [*self.command, data, project, self.directory], env=environment
+            [*self.command, data, project, self.directory], env=environment, start_new_session=True
         )
         until = time.monotonic() + 25
         while not (self.directory / "ready").exists():
@@ -35,11 +36,11 @@ class ActivityObserver:
 
     def close(self):
         if self.process and self.process.poll() is None:
-            self.process.terminate()
+            os.killpg(self.process.pid, signal.SIGTERM)
             try:
                 self.process.wait(timeout=3)
             except subprocess.TimeoutExpired:
-                self.process.kill()
+                os.killpg(self.process.pid, signal.SIGKILL)
                 self.process.wait()
 
 
