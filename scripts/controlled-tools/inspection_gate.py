@@ -215,7 +215,15 @@ def main():
             observer = Observer(
                 [args.view, "--private-display", args.bin_dir.resolve().parent], root
             )
-            spec.update(on_open=observer.open, on_finish=observer.close)
+            # A fresh console need not have Centaur's fonts. The packaged test
+            # window must establish its own font configuration.
+            empty_config = root / "empty-fonts.conf"
+            empty_config.write_text("<fontconfig/>")
+
+            def open_view(data, project, environment):
+                observer.open(data, project, dict(environment, FONTCONFIG_FILE=str(empty_config)))
+
+            spec.update(on_open=open_view, on_finish=observer.close)
             result = gate["sample"](
                 args, root, "refine", spec, replay_direct=False, timeout_seconds=70
             )
@@ -238,12 +246,16 @@ def main():
                 for line in (root / "painted.jsonl").read_text().splitlines()
             ]
             fonts = json.loads((root / "caption-fonts.json").read_bytes())
-            font_file = HERE.parents[1] / "assets/fonts/inter-tight/InterTight-Variable.ttf"
-            assert fonts and all(
-                face["family"] == "Inter Tight" and face["weight"] == 400
-                and face["sha256"] == hashlib.sha256(font_file.read_bytes()).hexdigest()
-                for face in fonts
-            ), fonts
+            for widget, family, filename in (
+                ("activity", "Inter Tight", "inter-tight/InterTight-Variable.ttf"),
+                ("modelBadge", "Inter", "inter/Inter-Regular.ttf"),
+            ):
+                file = HERE.parents[1] / "assets/fonts" / filename
+                assert fonts[widget] and all(
+                    face["family"] == family and face["weight"] == 400
+                    and face["sha256"] == hashlib.sha256(file.read_bytes()).hexdigest()
+                    for face in fonts[widget]
+                ), fonts
             (args.out / "caption-fonts.json").write_text(json.dumps(fonts, indent=2))
             assert painted, "The GTK tile never painted any activity"
             (args.out / "painted-captions.json").write_text(json.dumps(painted))

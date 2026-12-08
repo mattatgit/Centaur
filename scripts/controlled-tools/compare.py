@@ -144,19 +144,22 @@ class InvocationActivity:
                 self.timings.setdefault(command, ms)
         if kind in ("agent_start", "turn_start"):
             self.timings.setdefault(kind, ms)
-        if kind == "message_update" or (
-            kind == "message_start" and message.get("role") == "assistant"
-        ):
+        assistant_message = message.get("role") == "assistant"
+        assistant_update = kind == "message_update" and (
+            assistant_message or bool(event.get("assistantMessageEvent"))
+        )
+        provider, model = message.get("provider"), message.get("model")
+        if (assistant_message and kind in ("message_start", "message_update", "message_end")
+                and provider and model and self.expected and f"{provider}/{model}" != self.expected):
+            self.identity = "mismatch"
+        if assistant_update or (kind == "message_start" and assistant_message):
             self.pending = True
             self.timings.setdefault("firstAssistantEvent", ms)
-        if kind != "message_end" or message.get("role") != "assistant":
+        if kind != "message_end" or not assistant_message:
             return
         self.timings.setdefault("firstAssistantEvent", ms)
         self.pending = False
-        provider, model = message.get("provider"), message.get("model")
-        if provider and model and self.expected and f"{provider}/{model}" != self.expected:
-            self.identity = "mismatch"
-        elif self.identity != "mismatch":
+        if self.identity != "mismatch":
             if not (provider and model and self.expected):
                 self.identity = "unconfirmed"
             elif self.identity == "no_assistant":

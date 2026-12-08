@@ -49,8 +49,8 @@ class ActivityView(Centaur):
         if self.measure_fonts:
             sys.path.insert(0, str(Path(__file__).parent))
             from painted_fonts import painted_fonts
-            faces = painted_fonts(self.busy_text)
-            if faces:
+            faces = {"activity": painted_fonts(self.busy_text), "modelBadge": painted_fonts(self.model_caption)}
+            if all(faces.values()):
                 Path(destination, "caption-fonts.json").write_text(json.dumps(faces))
                 self.measure_fonts = False
         text = self.busy_text.get_text()

@@ -75,11 +75,14 @@ def main():
             directory.mkdir(exist_ok=True)
             witness = Path(tmp) / "witness.json"
             result = results[name] = {}
-            if name in names:
-                subprocess.run([args.render, "--source", archive / name / "bundle.json", "--out", directory],
-                               check=True, timeout=30)
-                result["changedPixels"] = {frame: difference(archive / name / frame, directory / frame)
-                                           for frame in ("initial.png", "typed.png")}
+            reference = archive / ("before" if name == "new-fixture" else name)
+            source = reference / "bundle.json"
+            if name == "new-fixture":
+                source = Path(tmp) / "explicit-font-notebook.json"
+                source.write_text(json.dumps(new))
+            subprocess.run([args.render, "--source", source, "--out", directory], check=True, timeout=30)
+            result["changedPixels"] = {frame: difference(reference / frame, directory / frame)
+                                       for frame in ("initial.png", "typed.png")}
             bundle["files"]["app.py"] += "\n" + probe + WITNESS
             witness.write_text(json.dumps(bundle))
             paths = {"preview": [args.preview, witness]}
