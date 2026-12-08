@@ -1,0 +1,402 @@
+[
+  {
+    "bundleBytes": 9201,
+    "candidate": "Centaur GTK4 0.4.2+1a115e2",
+    "case": "correction",
+    "changedFiles": [
+      "style.css"
+    ],
+    "completionMs": 10426,
+    "expectedPath": true,
+    "firstActivityMs": 2006,
+    "firstMeaningfulMs": 2012,
+    "fixture": "large",
+    "mode": "baseline",
+    "model": "openai-codex/gpt-6.2-sol",
+    "peakOmpKiB": 286584,
+    "precision": {
+      "changedFiles": [
+        "style.css"
+      ],
+      "cssAgainstRequestedResult": {
+        "comparable": true,
+        "differentPropertyNames": [
+          "font-size"
+        ],
+        "orderedDeclarationsMatch": false,
+        "selectorsMatch": true
+      },
+      "differentPixelsFromExpected": {
+        "initial_accepted": 3714,
+        "initial_original": 0,
+        "typed_accepted": 5029,
+        "typed_original": 0
+      },
+      "exactSource": false,
+      "fontChangeVisibleInControl": false,
+      "metadataChanged": [],
+      "rendered": "different",
+      "typingChangedCanvas": true
+    },
+    "precisionPassed": true,
+    "processes": 2,
+    "providerExchangesObserved": 2,
+    "providerUsage": [
+      [
+        {
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "input": 6552,
+          "output": 156
+        }
+      ],
+      [
+        {
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "input": 6514,
+          "output": 203
+        }
+      ]
+    ],
+    "rejectionInjected": true,
+    "requestBytes": [
+      17271,
+      17097
+    ],
+    "revision": 2,
+    "rpc": false,
+    "selectedModelObserved": true,
+    "sourceUnchanged": false,
+    "stagesMs": {
+      "clientToHost": [
+        0
+      ],
+      "context": [
+        1
+      ],
+      "nativeValidation": [
+        66,
+        353
+      ],
+      "save": [
+        11
+      ]
+    },
+    "system": "x86_64-linux",
+    "tools": {},
+    "verified": false
+  },
+  {
+    "bundleBytes": 9201,
+    "candidate": "Centaur GTK4 0.4.2+1a115e2",
+    "case": "correction",
+    "changedFiles": [
+      "style.css"
+    ],
+    "completionMs": 13751,
+    "expectedPath": true,
+    "firstActivityMs": 13167,
+    "firstMeaningfulMs": 1821,
+    "fixture": "large",
+    "mode": "candidate",
+    "model": "openai-codex/gpt-6.2-sol",
+    "peakOmpKiB": 290060,
+    "precision": {
+      "changedFiles": [
+        "style.css"
+      ],
+      "cssAgainstRequestedResult": {
+        "comparable": true,
+        "differentPropertyNames": [
+          "font-size"
+        ],
+        "orderedDeclarationsMatch": false,
+        "selectorsMatch": true
+      },
+      "differentPixelsFromExpected": {
+        "initial_accepted": 3714,
+        "initial_original": 0,
+        "typed_accepted": 5029,
+        "typed_original": 0
+      },
+      "exactSource": false,
+      "fontChangeVisibleInControl": false,
+      "metadataChanged": [],
+      "rendered": "different",
+      "typingChangedCanvas": true
+    },
+    "precisionPassed": true,
+    "processes": 1,
+    "providerExchangesObserved": 6,
+    "providerUsage": [
+      [
+        {
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "input": 4230,
+          "output": 30
+        },
+        {
+          "cacheRead": 4096,
+          "cacheWrite": 0,
+          "input": 273,
+          "output": 71
+        },
+        {
+          "cacheRead": 4096,
+          "cacheWrite": 0,
+          "input": 369,
+          "output": 30
+        },
+        {
+          "cacheRead": 4352,
+          "cacheWrite": 0,
+          "input": 252,
+          "output": 18
+        },
+        {
+          "cacheRead": 4352,
+          "cacheWrite": 0,
+          "input": 290,
+          "output": 48
+        },
+        {
+          "cacheRead": 4352,
+          "cacheWrite": 0,
+          "input": 358,
+          "output": 9
+        }
+      ]
+    ],
+    "rejectionInjected": true,
+    "requestBytes": [
+      6670
+    ],
+    "revision": 2,
+    "rpc": true,
+    "selectedModelObserved": true,
+    "sourceUnchanged": false,
+    "stagesMs": {
+      "clientToHost": [
+        0
+      ],
+      "context": [
+        1
+      ],
+      "nativeValidation": [
+        456
+      ],
+      "save": [
+        12
+      ]
+    },
+    "system": "x86_64-linux",
+    "tools": {
+      "argumentBytes": 351,
+      "calls": 5,
+      "checks": 2,
+      "draft": 1,
+      "editAttempts": 1,
+      "resultBytes": 1275
+    },
+    "verified": false
+  },
+  {
+    "bundleBytes": 565,
+    "candidate": "Centaur GTK4 0.4.2+1a115e2",
+    "case": "correction",
+    "changedFiles": [
+      "style.css"
+    ],
+    "completionMs": 13598,
+    "expectedPath": true,
+    "firstActivityMs": 2394,
+    "firstMeaningfulMs": 2401,
+    "fixture": "small",
+    "mode": "baseline",
+    "model": "openai-codex/gpt-6.2-sol",
+    "peakOmpKiB": 354984,
+    "precision": {
+      "changedFiles": [
+        "style.css"
+      ],
+      "cssAgainstRequestedResult": {
+        "comparable": true,
+        "differentPropertyNames": [
+          "font-size"
+        ],
+        "orderedDeclarationsMatch": false,
+        "selectorsMatch": true
+      },
+      "differentPixelsFromExpected": {
+        "initial_accepted": 3714,
+        "initial_original": 0,
+        "typed_accepted": 5029,
+        "typed_original": 0
+      },
+      "exactSource": false,
+      "fontChangeVisibleInControl": false,
+      "metadataChanged": [],
+      "rendered": "different",
+      "typingChangedCanvas": true
+    },
+    "precisionPassed": true,
+    "processes": 2,
+    "providerExchangesObserved": 2,
+    "providerUsage": [
+      [
+        {
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "input": 4584,
+          "output": 153
+        }
+      ],
+      [
+        {
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "input": 4545,
+          "output": 202
+        }
+      ]
+    ],
+    "rejectionInjected": true,
+    "requestBytes": [
+      8635,
+      8461
+    ],
+    "revision": 2,
+    "rpc": false,
+    "selectedModelObserved": true,
+    "sourceUnchanged": false,
+    "stagesMs": {
+      "clientToHost": [
+        0
+      ],
+      "context": [
+        2
+      ],
+      "nativeValidation": [
+        68,
+        406
+      ],
+      "save": [
+        13
+      ]
+    },
+    "system": "x86_64-linux",
+    "tools": {},
+    "verified": false
+  },
+  {
+    "bundleBytes": 565,
+    "candidate": "Centaur GTK4 0.4.2+1a115e2",
+    "case": "correction",
+    "changedFiles": [
+      "style.css"
+    ],
+    "completionMs": 12787,
+    "expectedPath": true,
+    "firstActivityMs": 12373,
+    "firstMeaningfulMs": 2449,
+    "fixture": "small",
+    "mode": "candidate",
+    "model": "openai-codex/gpt-6.2-sol",
+    "peakOmpKiB": 294372,
+    "precision": {
+      "changedFiles": [
+        "style.css"
+      ],
+      "cssAgainstRequestedResult": {
+        "comparable": true,
+        "differentPropertyNames": [
+          "font-size"
+        ],
+        "orderedDeclarationsMatch": false,
+        "selectorsMatch": true
+      },
+      "differentPixelsFromExpected": {
+        "initial_accepted": 3714,
+        "initial_original": 0,
+        "typed_accepted": 5029,
+        "typed_original": 0
+      },
+      "exactSource": false,
+      "fontChangeVisibleInControl": false,
+      "metadataChanged": [],
+      "rendered": "different",
+      "typingChangedCanvas": true
+    },
+    "precisionPassed": true,
+    "processes": 1,
+    "providerExchangesObserved": 5,
+    "providerUsage": [
+      [
+        {
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "input": 4389,
+          "output": 53
+        },
+        {
+          "cacheRead": 4096,
+          "cacheWrite": 0,
+          "input": 371,
+          "output": 30
+        },
+        {
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "input": 4563,
+          "output": 18
+        },
+        {
+          "cacheRead": 4352,
+          "cacheWrite": 0,
+          "input": 249,
+          "output": 49
+        },
+        {
+          "cacheRead": 4352,
+          "cacheWrite": 0,
+          "input": 318,
+          "output": 9
+        }
+      ]
+    ],
+    "rejectionInjected": true,
+    "requestBytes": [
+      7259
+    ],
+    "revision": 2,
+    "rpc": true,
+    "selectedModelObserved": true,
+    "sourceUnchanged": false,
+    "stagesMs": {
+      "clientToHost": [
+        0
+      ],
+      "context": [
+        1
+      ],
+      "nativeValidation": [
+        362
+      ],
+      "save": [
+        12
+      ]
+    },
+    "system": "x86_64-linux",
+    "tools": {
+      "argumentBytes": 260,
+      "calls": 4,
+      "checks": 2,
+      "draft": 1,
+      "editAttempts": 1,
+      "resultBytes": 763
+    },
+    "verified": false
+  }
+]

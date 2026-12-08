@@ -1,0 +1,265 @@
+{
+  "testedRevision": "1a115e2719aee6593e2f2eb4d4be64d04f42bf64",
+  "ownerReportSha256": "5ce3494fc107c1c7c4070bddfc8bc10b2f9c30f78995bb9f645d8faf02e1d87b",
+  "ownerCaptureArchiveSha256": "0fa7ba0be26f40b6d972f295c94ebde4a520becee3b8fba4a3bf8818d76763f3",
+  "referenceZipSha256": "sha256:1abbeb59022415095757699da4e1e19821709c72f901ccbd9c395702300b6f24",
+  "system": "x86_64-linux",
+  "fixtureFrameDimensions": [
+    800,
+    900
+  ],
+  "trials": [
+    {
+      "fixture": "large",
+      "mode": "baseline",
+      "exactRequestedSource": true,
+      "revision": 2,
+      "bundleSha256": {
+        "original": "4186cc57e44b45e6089fc77a49e769efd0c913b120fe2978fa16737f8d4973f6",
+        "expected": "ef016493ebef9d97a5ae56a524cd4bb4c1f446d18d4f473c4edf581f92eb0749",
+        "accepted": "7ab702fbe0eb804a682e38cabfcd38b73d5e4a9c0748d01a64fc2c4708c539b9"
+      },
+      "frames": {
+        "initial": {
+          "pixelsDifferent": {
+            "originalVs14pxReference": 0,
+            "mistakenControlVsOriginal": 0,
+            "acceptedVs16pxReference": 0,
+            "acceptedVsOriginal": 3714
+          },
+          "receivedPngSha256": {
+            "original": "965d8acae094e5949776f29dfdbde42d46a201633cbabbedd3d9e9c4b22ef843",
+            "expected": "965d8acae094e5949776f29dfdbde42d46a201633cbabbedd3d9e9c4b22ef843",
+            "accepted": "3b33ee5aaf40334ed2a2c825185d72dc981125fd59bc0ef6913802b7ded7e60d"
+          }
+        },
+        "typed": {
+          "pixelsDifferent": {
+            "originalVs14pxReference": 0,
+            "mistakenControlVsOriginal": 0,
+            "acceptedVs16pxReference": 0,
+            "acceptedVsOriginal": 5029
+          },
+          "receivedPngSha256": {
+            "original": "16d40f92ae065f8b5b57af63e77125fcf58f9819c13f5b8f83120422c92c5516",
+            "expected": "16d40f92ae065f8b5b57af63e77125fcf58f9819c13f5b8f83120422c92c5516",
+            "accepted": "75f0ed271ade22adbd6fdfe525b7fb9050216db37e721a10cae5608c729989de"
+          }
+        }
+      },
+      "correctedVerification": true,
+      "originalPrecisionReproduced": true,
+      "correctedPrecision": {
+        "changedFiles": [
+          "style.css"
+        ],
+        "metadataChanged": [],
+        "exactSource": true,
+        "cssAgainstRequestedResult": {
+          "comparable": true,
+          "orderedDeclarationsMatch": true,
+          "selectorsMatch": true,
+          "differentPropertyNames": []
+        },
+        "differentPixelsFromExpected": {
+          "initial_original": 3714,
+          "initial_accepted": 0,
+          "typed_original": 5029,
+          "typed_accepted": 0
+        },
+        "rendered": "matched",
+        "fontChangeVisibleInControl": true,
+        "typingChangedCanvas": true
+      }
+    },
+    {
+      "fixture": "large",
+      "mode": "candidate",
+      "exactRequestedSource": true,
+      "revision": 2,
+      "bundleSha256": {
+        "original": "4186cc57e44b45e6089fc77a49e769efd0c913b120fe2978fa16737f8d4973f6",
+        "expected": "ef016493ebef9d97a5ae56a524cd4bb4c1f446d18d4f473c4edf581f92eb0749",
+        "accepted": "7ab702fbe0eb804a682e38cabfcd38b73d5e4a9c0748d01a64fc2c4708c539b9"
+      },
+      "frames": {
+        "initial": {
+          "pixelsDifferent": {
+            "originalVs14pxReference": 0,
+            "mistakenControlVsOriginal": 0,
+            "acceptedVs16pxReference": 0,
+            "acceptedVsOriginal": 3714
+          },
+          "receivedPngSha256": {
+            "original": "965d8acae094e5949776f29dfdbde42d46a201633cbabbedd3d9e9c4b22ef843",
+            "expected": "965d8acae094e5949776f29dfdbde42d46a201633cbabbedd3d9e9c4b22ef843",
+            "accepted": "3b33ee5aaf40334ed2a2c825185d72dc981125fd59bc0ef6913802b7ded7e60d"
+          }
+        },
+        "typed": {
+          "pixelsDifferent": {
+            "originalVs14pxReference": 0,
+            "mistakenControlVsOriginal": 0,
+            "acceptedVs16pxReference": 0,
+            "acceptedVsOriginal": 5029
+          },
+          "receivedPngSha256": {
+            "original": "16d40f92ae065f8b5b57af63e77125fcf58f9819c13f5b8f83120422c92c5516",
+            "expected": "16d40f92ae065f8b5b57af63e77125fcf58f9819c13f5b8f83120422c92c5516",
+            "accepted": "75f0ed271ade22adbd6fdfe525b7fb9050216db37e721a10cae5608c729989de"
+          }
+        }
+      },
+      "correctedVerification": true,
+      "originalPrecisionReproduced": true,
+      "correctedPrecision": {
+        "changedFiles": [
+          "style.css"
+        ],
+        "metadataChanged": [],
+        "exactSource": true,
+        "cssAgainstRequestedResult": {
+          "comparable": true,
+          "orderedDeclarationsMatch": true,
+          "selectorsMatch": true,
+          "differentPropertyNames": []
+        },
+        "differentPixelsFromExpected": {
+          "initial_original": 3714,
+          "initial_accepted": 0,
+          "typed_original": 5029,
+          "typed_accepted": 0
+        },
+        "rendered": "matched",
+        "fontChangeVisibleInControl": true,
+        "typingChangedCanvas": true
+      }
+    },
+    {
+      "fixture": "small",
+      "mode": "baseline",
+      "exactRequestedSource": true,
+      "revision": 2,
+      "bundleSha256": {
+        "original": "2b66f58c93beb72d50a90322e7477b4fdc6d6db5456e46fd4de7c82b4565a33e",
+        "expected": "36625a66885c025228747fd1c401ab56b6ecdd862020c0113acf8237844e60fb",
+        "accepted": "e5723b8c2ac462bc30f4b09c3d72039f0c56a2139de4c63943f0f91c523ad3e3"
+      },
+      "frames": {
+        "initial": {
+          "pixelsDifferent": {
+            "originalVs14pxReference": 0,
+            "mistakenControlVsOriginal": 0,
+            "acceptedVs16pxReference": 0,
+            "acceptedVsOriginal": 3714
+          },
+          "receivedPngSha256": {
+            "original": "615c0fc5552ad35c933d220f20f1f9d4458005b05e7d291e0339ac701bfdc4a6",
+            "expected": "615c0fc5552ad35c933d220f20f1f9d4458005b05e7d291e0339ac701bfdc4a6",
+            "accepted": "506cb68a14bdad0ddae15165de4c7e0f969ddc82e5b73bca2ec55851bf2e816a"
+          }
+        },
+        "typed": {
+          "pixelsDifferent": {
+            "originalVs14pxReference": 0,
+            "mistakenControlVsOriginal": 0,
+            "acceptedVs16pxReference": 0,
+            "acceptedVsOriginal": 5029
+          },
+          "receivedPngSha256": {
+            "original": "0e5c68567963a32772e1c83a37959e80fbe1c2a104317fb7a50b4c61110d6b6f",
+            "expected": "0e5c68567963a32772e1c83a37959e80fbe1c2a104317fb7a50b4c61110d6b6f",
+            "accepted": "5bd4b234951d064bc55665c7d367b42c43a9ae15df4c87488d380e2e84f4baa2"
+          }
+        }
+      },
+      "correctedVerification": true,
+      "originalPrecisionReproduced": true,
+      "correctedPrecision": {
+        "changedFiles": [
+          "style.css"
+        ],
+        "metadataChanged": [],
+        "exactSource": true,
+        "cssAgainstRequestedResult": {
+          "comparable": true,
+          "orderedDeclarationsMatch": true,
+          "selectorsMatch": true,
+          "differentPropertyNames": []
+        },
+        "differentPixelsFromExpected": {
+          "initial_original": 3714,
+          "initial_accepted": 0,
+          "typed_original": 5029,
+          "typed_accepted": 0
+        },
+        "rendered": "matched",
+        "fontChangeVisibleInControl": true,
+        "typingChangedCanvas": true
+      }
+    },
+    {
+      "fixture": "small",
+      "mode": "candidate",
+      "exactRequestedSource": true,
+      "revision": 2,
+      "bundleSha256": {
+        "original": "2b66f58c93beb72d50a90322e7477b4fdc6d6db5456e46fd4de7c82b4565a33e",
+        "expected": "36625a66885c025228747fd1c401ab56b6ecdd862020c0113acf8237844e60fb",
+        "accepted": "e5723b8c2ac462bc30f4b09c3d72039f0c56a2139de4c63943f0f91c523ad3e3"
+      },
+      "frames": {
+        "initial": {
+          "pixelsDifferent": {
+            "originalVs14pxReference": 0,
+            "mistakenControlVsOriginal": 0,
+            "acceptedVs16pxReference": 0,
+            "acceptedVsOriginal": 3714
+          },
+          "receivedPngSha256": {
+            "original": "615c0fc5552ad35c933d220f20f1f9d4458005b05e7d291e0339ac701bfdc4a6",
+            "expected": "615c0fc5552ad35c933d220f20f1f9d4458005b05e7d291e0339ac701bfdc4a6",
+            "accepted": "506cb68a14bdad0ddae15165de4c7e0f969ddc82e5b73bca2ec55851bf2e816a"
+          }
+        },
+        "typed": {
+          "pixelsDifferent": {
+            "originalVs14pxReference": 0,
+            "mistakenControlVsOriginal": 0,
+            "acceptedVs16pxReference": 0,
+            "acceptedVsOriginal": 5029
+          },
+          "receivedPngSha256": {
+            "original": "0e5c68567963a32772e1c83a37959e80fbe1c2a104317fb7a50b4c61110d6b6f",
+            "expected": "0e5c68567963a32772e1c83a37959e80fbe1c2a104317fb7a50b4c61110d6b6f",
+            "accepted": "5bd4b234951d064bc55665c7d367b42c43a9ae15df4c87488d380e2e84f4baa2"
+          }
+        }
+      },
+      "correctedVerification": true,
+      "originalPrecisionReproduced": true,
+      "correctedPrecision": {
+        "changedFiles": [
+          "style.css"
+        ],
+        "metadataChanged": [],
+        "exactSource": true,
+        "cssAgainstRequestedResult": {
+          "comparable": true,
+          "orderedDeclarationsMatch": true,
+          "selectorsMatch": true,
+          "differentPropertyNames": []
+        },
+        "differentPixelsFromExpected": {
+          "initial_original": 3714,
+          "initial_accepted": 0,
+          "typed_original": 5029,
+          "typed_accepted": 0
+        },
+        "rendered": "matched",
+        "fontChangeVisibleInControl": true,
+        "typingChangedCanvas": true
+      }
+    }
+  ]
+}
