@@ -120,6 +120,8 @@ def compare(probe, directory, before, expected, accepted, *, retain_sources=Fals
     result["fontChangeVisibleInControl"] = all(
         deltas[s + "_original"] > 0 for s in ("initial", "typed")
     )
+    if not result["fontChangeVisibleInControl"]:
+        result["rendered"] = "invalid control"
     result["typingChangedCanvas"] = (
         True  # Each capture requires a stable changed frame after keyboard input.
     )

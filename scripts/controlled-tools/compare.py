@@ -22,11 +22,11 @@ CASES = ("create", "visual", "behaviour", "correction", "question", "import-edit
 SAMPLE = runpy.run_path(str(ROOT / "scripts/benchmark-agent-response.py"))["sample"]
 
 
-def first_meaningful(phases):
-    return next(
+def activity_metrics(result):
+    phase, elapsed = next(
         (
-            ms
-            for phase, ms in phases
+            (phase, ms)
+            for phase, ms in result["phases"]
             if phase.startswith("reading_")
             or phase
             in {
@@ -38,8 +38,15 @@ def first_meaningful(phases):
                 "correcting",
             }
         ),
-        None,
+        (None, None),
     )
+    stream = result["firstObservedMs"].get("firstProvider")
+    return {
+        "firstMeaningfulPhase": phase,
+        "firstMeaningfulMs": elapsed,
+        "firstTextOrThinkingMs": stream,
+        "firstActivityMs": stream,  # Historical report field.
+    }
 
 
 def native_check():
@@ -594,7 +601,7 @@ def main():
                                 "fixture": args.refinement or "original",
                                 "batchedReads": bool(server.batched_reads and rpc),
                                 "bundleBytes": args.editor.stat().st_size,
-                                "firstMeaningfulMs": first_meaningful(result["phases"]),
+                                **activity_metrics(result),
                                 "initialRequestBytes": result["requestBytes"]
                                 if rpc
                                 else [r["filePromptBytes"] for r in runtime],
@@ -606,9 +613,6 @@ def main():
                                 ),
                                 "draftChecks": result["controlledTools"].get(
                                     "checks", 0
-                                ),
-                                "firstActivityMs": result["firstObservedMs"].get(
-                                    "firstProvider"
                                 ),
                                 "completionMs": result["coordinatorMs"],
                                 "peakOmpKiB": max(r["peakOmpKiB"] for r in runtime),

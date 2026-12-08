@@ -93,6 +93,27 @@ def assessment(name, details):
     return assess
 
 
+def live_fixture(name, row, editor, details):
+    fixture, _, _ = harness["scenario"](name, row, editor, "")
+    fixture.update(text=PROMPTS[name], assess=assessment(name, details))
+    if name in ("visual", "correction", "import-edit"):
+        # The scripted correction changes wrapping. The live request changes
+        # only the editor font, including when the Host rejects its first edit.
+        css = editor["files"]["style.css"]
+        if css.count("font-size: 14px;") != 1:
+            raise ValueError(
+                "Expected one 14px font-size declaration in the editor fixture"
+            )
+        fixture["expected"] = {
+            **editor,
+            "files": {
+                **editor["files"],
+                "style.css": css.replace("font-size: 14px;", "font-size: 16px;"),
+            },
+        }
+    return fixture
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--candidate", required=True, type=Path)
@@ -152,6 +173,11 @@ def main():
         )
     args.omp = package.root + "/bin/omp"
     args.editor = ROOT / "tests/fixtures/prompts/editor.json"
+    small_editor = json.loads(args.editor.read_bytes())
+    rows = {
+        r["name"]: r
+        for r in json.loads((args.editor.parent / "requests.json").read_bytes())
+    }
     print(
         "Checking reads, cancellation and two corrections with the local test provider.",
         flush=True,
@@ -230,15 +256,13 @@ def main():
                     timeout=300,
                     check=True,
                 )
-            small = json.loads(args.editor.read_bytes())
-            expected = json.loads(args.editor.read_bytes())
-            expected["files"]["style.css"] = expected["files"]["style.css"].replace(
-                "14px", "16px"
-            )
+            expected = live_fixture("correction", rows["correction"], small_editor, {})[
+                "expected"
+            ]
             result = runpy.run_path(str(HERE.with_name("precision.py")))["compare"](
                 args.refinement_probe,
                 Path(empty) / "render-preflight",
-                small,
+                small_editor,
                 expected,
                 expected,
             )
@@ -253,11 +277,6 @@ def main():
         sys.exit(
             "The local tool check failed before the live comparison. Please share the final output."
         )
-    small_editor = json.loads(args.editor.read_bytes())
-    rows = {
-        r["name"]: r
-        for r in json.loads((args.editor.parent / "requests.json").read_bytes())
-    }
     version = subprocess.check_output(
         [args.candidate / "bin/centaur-gtk4", "--version"], text=True
     ).strip()
@@ -311,7 +330,6 @@ def main():
                 )
                 if size and mode == "candidate":
                     os.environ["CENTAUR_AGENT_TOOLS"] = "iterative"
-                fixture, _, _ = harness["scenario"](name, rows[name], editor, "")
                 detail = {
                     "case": name,
                     "mode": mode,
@@ -319,7 +337,7 @@ def main():
                     "candidate": version,
                     "system": "x86_64-linux",
                 }
-                fixture.update(text=PROMPTS[name], assess=assessment(name, detail))
+                fixture = live_fixture(name, rows[name], editor, detail)
                 if size:
                     detail.update(fixture=size, bundleBytes=args.editor.stat().st_size)
                 print("Running", key, flush=True)
@@ -353,13 +371,12 @@ def main():
                         )
                         if (work / name / "invocations").exists()
                         else 0,
-                        firstMeaningfulMs=harness["first_meaningful"](result["phases"]),
+                        **harness["activity_metrics"](result),
                         rpc=rpc,
                         completionMs=result["coordinatorMs"],
                         requestBytes=result["requestBytes"]
                         if rpc
                         else [r["filePromptBytes"] for r in runtime],
-                        firstActivityMs=result["firstObservedMs"].get("firstProvider"),
                         tools=result["controlledTools"],
                         stagesMs=result["spansMs"],
                         rejectionInjected=(work / "rejected").exists(),
