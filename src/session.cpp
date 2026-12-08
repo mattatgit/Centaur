@@ -200,6 +200,23 @@ Session::Session(const QString &root, QObject *parent, int agentDeadlineMs, int 
         return !active["id"].toString().isEmpty() && active["id"]==m_activeRequest["id"] &&
                sameRecoveryBase(m_agentProject,state);
     };
+    m_agent.canvasVisible = [this] {
+        m_captureRecipients.clear();
+        if (qEnvironmentVariableIntValue("CENTAUR_LIVE_DRAFT_CANVAS")!=1 || m_agentProject.isEmpty()) return false;
+        for (auto *peer : m_canvasViews.keys(m_agentProject)) m_captureRecipients[peer]=m_canvasTokens.value(peer);
+        return !m_captureRecipients.isEmpty();
+    };
+    connect(&m_agent, &Agent::localDraftFrame, this, [this](const QJsonObject &frame) {
+        if (!m_agent.toolBaseCurrent(frame["run"].toString()) || frame["project"]!=m_agentProject ||
+            frame["request"]!=m_activities.value(m_agentProject)["requestId"]) return;
+        for (auto *peer : m_canvasViews.keys(m_agentProject))
+            if (m_captureRecipients.contains(peer) && m_captureRecipients.value(peer)==m_canvasTokens.value(peer)
+                    && peer->bytesToWrite()<512*1024) {
+                auto local=frame;
+                local["subscription"]=m_canvasTokens.value(peer);
+                reply(peer,local);
+            }
+    });
     m_agent.admitToolPrompt = [this](const QString &run) {
         if (!m_agent.toolBaseCurrent(run)) return false;
         const auto id=m_agentProject;
@@ -364,7 +381,13 @@ Session::Session(const QString &root, QObject *parent, int agentDeadlineMs, int 
             }
             const auto finishedRun=m_activities.value(id)["runId"].toString();
             endActivity(id);
-            persist(id, state);
+            if (persist(id, state) && committedHere && candidate.contains("controlledBase")) {
+                const auto bytes=QJsonDocument(candidate["gtk"].toObject()).toJson(QJsonDocument::Compact);
+                const QJsonObject event{{"type","localDraftCommitted"},{"run",finishedRun},{"project",id},
+                    {"revision",state["revision"]},{"sourceSha256",QString::fromLatin1(
+                        QCryptographicHash::hash(bytes,QCryptographicHash::Sha256).toHex())}};
+                for (auto *peer : m_canvasViews.keys(id)) reply(peer,event);
+            }
             activityTiming("validationSettled",finishedRun);
             publish(id);
             QTimer::singleShot(0, this, &Session::nextRequest);
@@ -518,6 +541,7 @@ void Session::acceptConnection() {
                     agentError("The private inspection request ended when its author disconnected.", "inspection_disconnected");
                 }
             }
+            m_canvasViews.remove(peer); m_canvasTokens.remove(peer); m_captureRecipients.remove(peer);
             m_peers.remove(peer); m_buffers.remove(peer); peer->deleteLater();
             publish(); // Refresh the updater's other-window gate immediately.
         });
@@ -632,6 +656,19 @@ void Session::handle(const QJsonObject &command, QIODevice *sender) {
         reply(sender, {{"type", strokeId.isEmpty() ? "error" : "annotationRejected"}, {"message", message}, {"annotationId", strokeId}});
     };
     if (type=="message") activityTiming("hostReceived",command["clientId"].toString());
+    if (type=="watchDraftCanvas") {
+        auto *peer=qobject_cast<QLocalSocket *>(sender);
+        if (!peer || !m_peers.contains(peer) || qEnvironmentVariableIntValue("CENTAUR_LIVE_DRAFT_CANVAS")!=1) return;
+        const auto id=command["projectId"].toString();
+        m_canvasViews.remove(peer);
+        const auto token=command["subscription"].toString();
+        m_canvasTokens.remove(peer);
+        if (!id.isEmpty() && !QUuid(token).isNull() && !m_workspace.load(id).isEmpty()) {
+            m_canvasViews.insert(peer,id);
+            m_canvasTokens.insert(peer,token);
+        }
+        return;
+    }
     if (type=="refreshAgentRuntime") {
         if (sender && !m_peers.contains(qobject_cast<QLocalSocket *>(sender))) return;
         m_agent.refreshRuntime(); publish(); return;
@@ -1512,10 +1549,12 @@ void Session::nextRequest() {
         const QSettings preferences(m_workspace.root() + "/preferences.ini", QSettings::IniFormat);
         m_agent.setModel(preferences.value("agent/model").toString());
         const QString source=pendingImport ? QString() : m_workspace.source(id);
-        if (!source.isEmpty() && state["appFormat"]=="gtk4-v1" && !state["creationPending"].toBool()) {
+        const bool newDraft=qEnvironmentVariableIntValue("CENTAUR_LIVE_DRAFT_CANVAS")==1 &&
+            state["creationPending"].toBool() && source.isEmpty() && appDigest(id)=="absent";
+        if (state["appFormat"]=="gtk4-v1" && ((!source.isEmpty() && !state["creationPending"].toBool()) || newDraft)) {
             m_requestClock.start(); m_requiredAuthors.clear(); m_correctionNeedsVote=false; m_recoveryProject=id; m_corrections=0; m_validationTrace={};
             m_requestContext=request; m_requestImage=image; m_requestRevision=state["revision"].toInt();
-            m_requestDigest=QCryptographicHash::hash(source.toUtf8(),QCryptographicHash::Sha256);
+            m_requestDigest=newDraft ? QByteArray("absent") : QCryptographicHash::hash(source.toUtf8(),QCryptographicHash::Sha256);
         }
         activityTiming("contextReady",m_expectedAgentRun);
         m_agent.ask(m_workspace.projectPath(id),request,source,image,m_expectedAgentRun);

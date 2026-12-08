@@ -627,13 +627,16 @@ void Agent::startPrepared(const QString &projectPath,const QJsonObject &state,co
     const auto mode=qEnvironmentVariable("CENTAUR_AGENT_TOOLS");
     m_checkerPath=qEnvironmentVariable("CENTAUR_AGENT_DRAFT_CHECKER");
     const QFileInfo checker(m_checkerPath);
-    const bool hybrid=mode=="hybrid";
-    const bool autoCheck=hybrid || mode=="iterative";
+    m_lastCanvasDigest.clear();
+    const bool liveCreation=qEnvironmentVariableIntValue("CENTAUR_LIVE_DRAFT_CANVAS")==1 &&
+        state["creationPending"].toBool() && source.isEmpty();
+    const bool hybrid=mode=="hybrid" && !liveCreation;
+    const bool autoCheck=hybrid || mode=="iterative" || liveCreation;
     const bool editable=(mode=="draft" || autoCheck) && checker.isAbsolute() && checker.isFile() && checker.isExecutable();
     qint64 imageBytes=0;
     for (const auto &image:images) imageBytes+=QFileInfo(image).size();
     const bool controlled = (mode=="read-only" || editable) && toolBaseCurrent && admitToolPrompt &&
-        selected["version"]=="19.3.0" && state["appFormat"]=="gtk4-v1" && !state["creationPending"].toBool() &&
+        selected["version"]=="19.3.0" && state["appFormat"]=="gtk4-v1" && (!state["creationPending"].toBool() || liveCreation) &&
         state["import"].toObject().isEmpty() && !state.contains("editCorrection") && !state.contains("approvedResolution") &&
         (images.isEmpty() || (editable && imageBytes<=200*1024)) && toolBaseCurrent(m_runId);
     const bool inspect=state.contains("inspectionModel");
@@ -643,7 +646,7 @@ void Agent::startPrepared(const QString &projectPath,const QJsonObject &state,co
     QByteArray promptBytes;
     if (controlled) {
         const auto bundle=QJsonDocument::fromJson(source.toUtf8()).object();
-        if (bundle["format"]!="gtk4-v1" || bundle["files"].toObject().size()!=3) {
+        if (!liveCreation && (bundle["format"]!="gtk4-v1" || bundle["files"].toObject().size()!=3)) {
             failRun("tool_invalid_base","The current application revision could not be read."); return;
         }
         const bool inlineBundle=hybrid && AgentPrompt::canInlineBundle(source);
@@ -851,12 +854,13 @@ void Agent::cancelToolCheck() {
     m_checker=nullptr;
 }
 
-void Agent::startToolCheck() {
+void Agent::startToolCheck(const QJsonObject &validatedReply) {
     auto directory=std::make_shared<QTemporaryDir>();
     QFile candidate(directory->filePath("App.gtk.json"));
     const auto bytes=QJsonDocument(m_tools->draft()).toJson(QJsonDocument::Compact);
     if (!directory->isValid() || !candidate.open(QIODevice::WriteOnly|QIODevice::NewOnly) ||
             candidate.write(bytes)!=bytes.size() || !candidate.flush()) {
+        if (!validatedReply.isEmpty()) { m_tools->displayingCanvas=false; writeToolFrame(validatedReply); return; }
         failRun("tool_check_prepare","Could not prepare the private draft for testing."); return;
     }
     candidate.close();
@@ -865,10 +869,11 @@ void Agent::startToolCheck() {
     m_checker=process;
     const auto run=m_runId;
     const bool capture=m_tools->capturing();
-    if (!capture) process->setStandardOutputFile(QProcess::nullDevice());
+    const bool local=!validatedReply.isEmpty();
+    if (!capture && !local) process->setStandardOutputFile(QProcess::nullDevice());
     process->setStandardErrorFile(QProcess::nullDevice());
     const auto digest=QCryptographicHash::hash(bytes,QCryptographicHash::Sha256);
-    auto done=[this,process,run,directory,capture,digest](int code) {
+    auto done=[this,process,run,directory,capture,local,digest,validatedReply](int code) {
         process->deleteLater();
         if (m_checker!=process || !m_tools || m_cancelled || run!=m_runId) return;
         m_checker=nullptr;
@@ -876,11 +881,22 @@ void Agent::startToolCheck() {
             failRun("tool_stale_base","The project changed during validation. The draft was discarded."); return;
         }
         QByteArray png;
-        if (capture && code==0) png=process->read(AgentTools::maxPngBytes+1);
+        if ((capture || local) && code==0) png=process->read(AgentTools::maxPngBytes+1);
+        if (local) {
+            m_tools->displayingCanvas=false;
+            const auto frame=m_tools->canvasFrame(png,digest);
+            if (!frame.isEmpty()) emit localDraftFrame(frame);
+            writeToolFrame(validatedReply);
+            return;
+        }
         const auto response=capture ? m_tools->captured(png,digest) : m_tools->checked(code);
         if (response.isEmpty()) failRun("tool_check_limit","The controlled request exceeded its result limit.");
         else if (capture && response["result"].toObject()["content"].toArray().size()==2) inspectFrame(response);
-        else writeToolFrame(response);
+        else if (!capture && code==0 && canvasVisible && canvasVisible() && digest!=m_lastCanvasDigest) {
+            m_tools->displayingCanvas=true;
+            m_lastCanvasDigest=digest;
+            startToolCheck(response);
+        } else writeToolFrame(response);
     };
     connect(process,&QProcess::errorOccurred,this,[done](QProcess::ProcessError error) {
         if (error==QProcess::FailedToStart) done(1);
@@ -889,11 +905,12 @@ void Agent::startToolCheck() {
             [done](int code,QProcess::ExitStatus status) { done(status==QProcess::NormalExit ? code : 1); });
     process->setWorkingDirectory(directory->path());
     QStringList arguments{candidate.fileName()};
-    if (capture) arguments << "--capture";
+    if (capture || local) arguments << "--capture";
     process->start(m_checkerPath,arguments);
-    QTimer::singleShot(10000,process,[this,process,run] {
+    QTimer::singleShot(10000,process,[this,process,run,local,validatedReply] {
         if (m_checker==process && run==m_runId) {
             cancelToolCheck();
+            if (local) { m_tools->displayingCanvas=false; writeToolFrame(validatedReply); return; }
             failRun("tool_check_deadline","The private app check exceeded its time limit.");
         }
     });

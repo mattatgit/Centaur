@@ -57,6 +57,7 @@ int main(int argc, char **argv) {
     };
     QObject::connect(&controller, &Controller::changed, &app, snapshot);
     QObject::connect(&controller, &Controller::preferencesChanged, &app, snapshot);
+    QObject::connect(&controller, &Controller::localCanvasEvent, &app, output);
     QString reportedJoinError;
     QObject::connect(&controller, &Controller::error, &app, [&](const QString &error) {
         if (!reportedJoinError.isEmpty() && reportedJoinError == error) { reportedJoinError.clear(); return; }
@@ -88,6 +89,7 @@ int main(int argc, char **argv) {
             else if (type == "importProject") controller.importGtkProject(command);
             else if (type == "retryImport" || type == "runImport") controller.importAction(type,command["source"].toObject());
             else if (type == "open") controller.openProject(id);
+            else if (type == "watchDraftCanvas") controller.watchDraftCanvas(id,command["subscription"].toString());
             else if (type == "close") controller.closeProject();
             else if (type == "author") controller.setAuthor(command["name"].toString());
             else if (type == "agentDefaults") settingsValid = command["model"].isString() && controller.setSelectedModel(command["model"].toString());

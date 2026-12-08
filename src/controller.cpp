@@ -311,7 +311,17 @@ void Controller::setGridColor(const QColor &value) {
 }
 void Controller::revealData() { QDesktopServices::openUrl(QUrl::fromLocalFile(dataRoot())); }
 
+void Controller::watchDraftCanvas(const QString &project,const QString &token) {
+    if (!project.isEmpty() && (project!=m_projectId || remoteProject())) return;
+    m_session.send({{"type","watchDraftCanvas"},{"projectId",project},{"subscription",token}});
+}
+
 void Controller::receive(const QJsonObject &data) {
+    if (data["type"]=="localDraftFrame" || data["type"]=="localDraftCommitted") {
+        if (!remoteProject() && !m_projectId.isEmpty() && data["project"]==m_projectId)
+            emit localCanvasEvent(data);
+        return;
+    }
     if (data["type"] == "created" || data["type"] == "opened") {
         openProject(data["projectId"].toString()); return;
     }

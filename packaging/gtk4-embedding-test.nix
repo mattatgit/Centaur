@@ -255,6 +255,11 @@ PY
           shift
           exec ${python}/bin/python3 -I ${../scripts/controlled-tools}/embedded_font_view.py "$@"
         fi
+        if [ "$1" = "--canvas" ]; then
+          shift
+          export CENTAUR_GTK_PACKAGE="$1" CENTAUR_GTK_BRIDGE="$1/bin/centaur-gtk4-bridge"
+          exec ${python}/bin/python3 -I ${../scripts/controlled-tools}/canvas_view.py "$@"
+        fi
         export CENTAUR_GTK_PACKAGE="$1" CENTAUR_GTK_BRIDGE="$1/bin/centaur-gtk4-bridge"
         exec ${python}/bin/python3 -I ${../scripts/controlled-tools}/inspection_view.py "$@"
         EOF

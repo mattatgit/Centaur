@@ -115,7 +115,9 @@ def sample(args, root, task, fixture=None, *, replay_direct=True, timeout_second
     private.mkdir(parents=True)
     before = args.editor.read_bytes()
     source = project / 'App.gtk.json'
-    source.write_bytes(b"" if fixture and fixture["state"].get("creationPending") else before)
+    missing_source = bool(fixture and fixture.get("noSavedSource"))
+    if not missing_source:
+        source.write_bytes(b"" if fixture and fixture["state"].get("creationPending") else before)
     state = dict(id=pid, name='Timing editor', agentName='centaur', appFormat='gtk4-v1',
                  revision=1, epoch=0, messages=[], annotations=[], decisions=[], proposal={})
     if fixture:
@@ -127,8 +129,8 @@ def sample(args, root, task, fixture=None, *, replay_direct=True, timeout_second
                CENTAUR_ACTIVITY_TIMING_DIR=str(sandbox))
     if args.runner:
         env['CENTAUR_GTK_RUNNER'] = str(args.runner.resolve())
-    for command in (['init', '-q'], ['add', 'App.gtk.json'],
-                    ['-c', 'user.name=Benchmark', '-c', 'user.email=bench@invalid', 'commit', '-qm', 'Start editor']):
+    for command in (['init', '-q'], (['add', '--', 'App.gtk.json'] if not missing_source else ['config', 'user.name', 'Benchmark']),
+                    ['-c', 'user.name=Benchmark', '-c', 'user.email=bench@invalid', 'commit', '--allow-empty', '-qm', 'Start editor']):
         subprocess.run(['git', '-C', str(project), *command], check=True, stdout=subprocess.DEVNULL)
     fields = {}
     if fixture and fixture.get("inspectDraft"):
@@ -212,19 +214,21 @@ def sample(args, root, task, fixture=None, *, replay_direct=True, timeout_second
         result = receive(completed, timeout_seconds)
         total = milliseconds(start)
         messages = result['project']['messages']
-        new = json.loads(source.read_bytes() or b"null")
+        saved = source.read_bytes() if source.is_file() else None
+        unchanged = saved is None if missing_source else saved == before
+        new = json.loads(saved or b"null")
         expected = dict(json.loads(before), width=612)
         valid = (new==expected if task=='edit' else
-                 source.read_bytes()==before and any(expect in m.get('text','').lower() for m in messages if m.get('kind')=='agent'))
+                 unchanged and any(expect in m.get('text','').lower() for m in messages if m.get('kind')=='agent'))
         if fixture and "assess" in fixture:
-            valid = fixture["assess"](json.loads(before), new, result["project"], source.read_bytes() == before)
+            valid = fixture["assess"](json.loads(before), new, result["project"], unchanged)
         elif fixture:
             valid = (new == fixture['expected'] and result['project'].get('revision') == fixture['revision']
-                     and (task != 'question' or source.read_bytes() == before)
+                     and (task != 'question' or unchanged)
                      and any(m.get('text', '') == fixture['message'] for m in messages if m.get('kind') == 'agent'))
         if fixture and fixture.get('stopAt'):
             cancellations = [m for m in messages if m.get('kind') == 'system' and 'stopped' in m.get('text', '')]
-            valid = (requested_stop and len(cancellations) == 1 and source.read_bytes() == before
+            valid = (requested_stop and len(cancellations) == 1 and unchanged
                      and result['project'].get('revision') == state['revision']
                      and not any(m.get('kind') == 'agent' for m in messages))
     finally:

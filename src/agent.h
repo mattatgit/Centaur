@@ -36,6 +36,7 @@ public:
              const QString &imagePath = {}, const QString &runId = {});
     void cancel();
     std::function<bool(const QString &)> toolBaseCurrent, admitToolPrompt;
+    std::function<bool()> canvasVisible;
     void setModel(const QString &model) { m_selectedModel = model; }
     static QJsonObject parseReply(const QByteArray &text, QString *error, EditIssue *issue = nullptr, QJsonValue *conflict = nullptr);
     QJsonValue reportedConflict() const { return m_reportedConflict; }
@@ -46,6 +47,7 @@ signals:
     void idle();
     void completed(const QJsonObject &reply);
     void failed(const QString &message);
+    void localDraftFrame(const QJsonObject &frame);
     void modelReported(const QString &model);
     void progress(const QJsonObject &event);
     void resultReady(const QString &runId, const QJsonObject &reply);
@@ -58,7 +60,8 @@ private:
     QLocalSocket *m_designSocket = nullptr;
     std::unique_ptr<QTemporaryDir> m_visualDir;
     bool readToolEvent(const QJsonObject &event);
-    void startToolCheck();
+    void startToolCheck(const QJsonObject &validatedReply = {});
+    QByteArray m_lastCanvasDigest;
     void cancelToolCheck();
     void inspectFrame(QJsonObject frame);
     DraftInspection *m_inspection = nullptr;

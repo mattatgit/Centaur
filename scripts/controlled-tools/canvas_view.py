@@ -1,0 +1,73 @@
+"""Observe the real experimental canvas within the disposable test display."""
+import json
+import os
+import resource
+import sys
+import time
+from pathlib import Path
+
+package, data, project, directory = sys.argv[1:]
+out = Path(directory)
+sys.path.insert(0, package + "/share/centaur-gtk4-test")
+from shell import Centaur, GLib, Gtk
+
+
+class CanvasView(Centaur):
+    def do_activate(self):
+        super().do_activate()
+        self.updates.next_check = float("inf")
+        self.shown = set()
+        self.opening = False
+        self.test_case = out.name
+        self.window.get_frame_clock().connect("after-paint", self.painted)
+
+        def open_project():
+            if not self.data.get("snapshotReady"):
+                return True
+            self.open_project(project)
+            return False
+
+        GLib.timeout_add(50, open_project)
+
+    def painted(self, clock):
+        if self.page != "workspace" or self.project.get("id") != project:
+            return
+        if not self.draft_canvas.active:
+            if not self.opening and self.canvas_subscription == project:
+                self.opening = True
+                self.zoom.set_selected(1)
+                (out / "ready").touch()
+            if self.shown and not self.data.get("busy") and not self.project.get("agentActivity"):
+                if self.project.get("creationPending") or (self.backend and self.child_report.exists()):
+                    (out / "settled").touch()
+            return
+        canvas = self.draft_canvas
+        number = canvas.frame["draft"]
+        if number in self.shown or not canvas.picture.get_mapped() or not canvas.picture.get_width():
+            return
+        # Capture the GTK canvas only, after painting, from its own widget tree.
+        painted_at = time.monotonic()
+        snapshot = Gtk.Snapshot.new()
+        width, height = self.overlay.get_width(), self.overlay.get_height()
+        Gtk.WidgetPaintable.new(self.overlay).snapshot(snapshot, width, height)
+        node = snapshot.to_node()
+        if node is None:
+            return
+        image = self.window.get_renderer().render_texture(node, None)
+        if not image.save_to_png(str(out / f"canvas-{number}.png")):
+            raise RuntimeError("Canvas evidence was not saved")
+        self.shown.add(number)
+        geometry = canvas.viewport.describe()
+        assert self.canvas_snapshot() is None and not self.build_tools.get_sensitive()
+        assert geometry["mode"] == "75%" and self.project["revision"] == canvas.frame["revision"]
+        if self.project.get("creationPending"):
+            assert self.backend is None
+        with (out / "paints.jsonl").open("a") as log:
+            print(json.dumps(dict(draft=number, monotonic=painted_at, geometry=geometry,
+                                 sourceSha256=canvas.frame["sourceSha256"],
+                                 gtkMaxRssKiB=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)), file=log)
+        if self.test_case == "stop-after":
+            GLib.idle_add(self.stop_request)
+
+
+CanvasView(Path(data)).run([])

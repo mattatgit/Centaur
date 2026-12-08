@@ -40,6 +40,7 @@ class Controller : public QObject {
 public:
     explicit Controller(QString root, QObject *parent = nullptr);
     ~Controller() override;
+    void watchDraftCanvas(const QString &project,const QString &token);
     void start(bool background = false);
     void openStarterProject();
     QVariantList projects() const { return m_projects; }
@@ -133,6 +134,7 @@ public:
     Q_INVOKABLE void revealProject();
     Q_INVOKABLE void revealData();
 signals:
+    void localCanvasEvent(const QJsonObject &event);
     void joined();
     void preferencesChanged();
     void changed();

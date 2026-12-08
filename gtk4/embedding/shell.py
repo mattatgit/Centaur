@@ -28,6 +28,7 @@ from backend import AppSpec, CasildaBackend
 from bundle import load_bundle
 from service import Service
 from viewport import PreviewViewport
+from draft_canvas import DraftCanvas
 from viewport_model import ZOOM_MODES
 from annotations import AnnotationSpace, position as annotation_position
 from comment_pointer import CommentPointer,paint_arrow
@@ -53,6 +54,9 @@ class Centaur(Gtk.Application):
         self.data = {}
         self.project = {}
         self.backend = self.viewport = None
+        self.draft_canvas = None
+        self.canvas_subscription = None
+        self.canvas_token = None
         self.preview_key = None
         self.preview_status = 'Open a project to begin'
         self.mode = 'Interact'
@@ -287,6 +291,7 @@ class Centaur(Gtk.Application):
         self.overlay=Gtk.Overlay(hexpand=True,vexpand=True); self.overlay.add_css_class('canvas-panel'); self.overlay.set_overflow(Gtk.Overflow.HIDDEN)
         self.preview_holder=box(True,0); self.preview_holder.set_hexpand(True); self.preview_holder.set_vexpand(True)
         self.overlay.set_child(self.preview_holder); self.targets['canvas']=self.overlay
+        self.draft_canvas=DraftCanvas(self.overlay)
         self.ink=Gtk.DrawingArea(hexpand=True,vexpand=True); self.ink.set_draw_func(self.draw_ink); self.overlay.add_overlay(self.ink)
         draw=Gtk.GestureDrag(button=1); draw.connect('drag-begin',self.ink_begin); draw.connect('drag-update',self.ink_update); draw.connect('drag-end',self.ink_end); self.ink.add_controller(draw)
         pan=Gtk.GestureDrag(button=2)
@@ -500,6 +505,7 @@ class Centaur(Gtk.Application):
         if page!='workspace': self.cancel_comment()
         opened_settings=page=='settings' and self.page!='settings'
         self.page=page
+        self.sync_draft_subscription()
         self.composer_input.refresh_notice()
         if opened_settings and hasattr(self,'settings'):
             self.settings.opened()
@@ -602,7 +608,7 @@ class Centaur(Gtk.Application):
 
     def set_tool(self,tool):
         self.tool=tool
-        if tool=='comment' and self.viewport and self.data.get('connected'):
+        if tool=='comment' and not self.draft_canvas.active and self.viewport and self.data.get('connected'):
             bounds=self.tool_buttons['comment'].compute_bounds(self.root_overlay)[1]
             self.comment.start(self.project.get('id'),self.project.get('revision'),
                                self.pointer_position or (bounds.get_x()+16,bounds.get_y()+16))
@@ -701,7 +707,44 @@ class Centaur(Gtk.Application):
         self.error_label.set_text(text)
         self.error_toast.set_visible(True)
 
+    def sync_draft_subscription(self):
+        if os.environ.get('CENTAUR_LIVE_DRAFT_CANVAS')!='1' or not self.draft_canvas or not hasattr(self,'service'): return
+        project=(self.project.get('id') or '') if (self.page=='workspace' and self.data.get('connected') and not self.data.get('remote')) else ''
+        if self.canvas_subscription==project: return
+        self.clear_canvas_draft()
+        self.canvas_subscription=project
+        self.canvas_token=str(uuid4())
+        self.service.send('watchDraftCanvas',projectId=project,subscription=self.canvas_token)
+
+    def clear_canvas_draft(self):
+        if not self.draft_canvas or not self.draft_canvas.active: return
+        self.draft_canvas.clear(self.viewport)
+        self.preview_holder.set_opacity(1)
+        self.preview_holder.set_sensitive(True)
+        self.build_tools.set_sensitive(True)
+        self.ink.set_visible(True)
+
     def receive(self,data):
+        if data.get('type')=='localDraftCommitted':
+            if self.draft_canvas: self.draft_canvas.committed(data)
+            return
+        if data.get('type')=='localDraftFrame':
+            activity=self.project.get('agentActivity') or {}
+            if (self.draft_canvas and self.page=='workspace' and not self.stopping_request
+                    and self.data.get('connected') and not self.data.get('remote')
+                    and data.get('subscription')==self.canvas_token
+                    and data.get('project')==self.canvas_subscription==self.project.get('id')
+                    and self.draft_canvas.show_frame(data,activity,self.project.get('revision'),self.viewport,
+                                                     ZOOM_MODES[self.zoom.get_selected()])):
+                self.cancel_comment()
+                self.points=[]
+                self.build_tools.set_sensitive(False)
+                self.preview_holder.set_opacity(0)
+                self.preview_holder.set_sensitive(False)
+                self.ink.set_visible(False)
+                self.empty_canvas.set_visible(False)
+                self.import_working.set_visible(False)
+            return
         if data.get('type') in ('joined','joinFailed'):
             if self.active_form and self.active_form is getattr(self,'join_dialog',None):
                 self.join_submitted=False
@@ -732,6 +775,7 @@ class Centaur(Gtk.Application):
                 return
             if data.get('code')=='local_service_disconnected':
                 self.data['connected']=False
+                self.sync_draft_subscription()
                 if self.data.get('remote'):
                     self.data['peerConnection']='offline'
                     self.update_chat_header()
@@ -751,6 +795,10 @@ class Centaur(Gtk.Application):
         if getattr(self,'requested_grid',None)==data.get('grid'): self.requested_grid=None
         new_id=self.project.get('id')
         revision=self.project.get('revision')
+        self.sync_draft_subscription()
+        if self.draft_canvas and self.draft_canvas.active and not self.draft_canvas.current(
+                self.project.get('agentActivity') or {},revision,self.project.get('proposal') or {}):
+            self.clear_canvas_draft()
         saved={mark.get('id') for mark in self.project.get('annotations',[])}
         projects={item['id'] for item in data.get('projects',[])}
         self.pending_strokes={key:mark for key,mark in self.pending_strokes.items()
@@ -819,8 +867,8 @@ class Centaur(Gtk.Application):
             creating=bool(self.project.get('creationPending'))
             active=bool(activity or data.get('busy') or self.project.get('queueCount'))
             working=(bool(imported) and not imported.get('previewReady') and (active or phase in ('fetching','inspecting'))) or (creating and active)
-            self.import_working.set_visible(working)
-            self.empty_canvas.set_visible(creating and not working)
+            self.import_working.set_visible(working and not self.draft_canvas.active)
+            self.empty_canvas.set_visible(creating and not working and not self.draft_canvas.active)
             self.import_working.update(phase,'create' if creating else 'import')
             self.working_mark.set_working(bool(activity))
             if self.page=='workspace': GLib.idle_add(self.start_preview)
@@ -883,7 +931,7 @@ class Centaur(Gtk.Application):
         return self.root/('shared' if project.get('remote') else 'projects')/project['id']/'.centaur/thumbnail.png'
 
     def capture_thumbnail(self):
-        if not self.backend or not self.viewport or self.preview_key==getattr(self,'thumbnail_key',None): return
+        if self.draft_canvas.active or not self.backend or not self.viewport or self.preview_key==getattr(self,'thumbnail_key',None): return
         if not self.child_report.exists() or self.backend.process.poll() is not None: return
         try:
             width,height=self.viewport.model.app_width,self.viewport.model.app_height
@@ -1050,6 +1098,7 @@ class Centaur(Gtk.Application):
         activity=self.current_activity()
         target=activity.get('requestId')
         if not target: return
+        self.clear_canvas_draft()
         self.stopping_request=target
         self.update_activity_caption(activity)
         if not self.service.send('cancel',projectId=self.project['id'],requestId=target):
@@ -1323,6 +1372,7 @@ class Centaur(Gtk.Application):
             GLib.timeout_add(250 if clock else 0,submit)
 
     def canvas_snapshot(self):
+        if self.draft_canvas.active: return None
         # Capture only the canvas, including aligned annotations;
         # the conversation and other application windows stay out.
         snapshot=Gtk.Snapshot.new()
@@ -1655,6 +1705,7 @@ class Centaur(Gtk.Application):
         done=button('Done',lambda:self.dismiss_dialog(dialog),tone='plain'); done.set_halign(Gtk.Align.END); content.append(done); dialog.present()
 
     def zoom_changed(self):
+        if self.draft_canvas and self.draft_canvas.active: self.draft_canvas.viewport.set_zoom(ZOOM_MODES[self.zoom.get_selected()])
         if self.viewport: self.viewport.set_zoom(ZOOM_MODES[self.zoom.get_selected()])
         self.ink.queue_draw()
 
@@ -1705,7 +1756,7 @@ class Centaur(Gtk.Application):
         self.backend=self.viewport=None; self.preview_key=None
 
     def ink_begin(self,gesture,x,y):
-        if self.tool!='draw' or self.mode!='Build' or not self.data.get('connected') or not self.viewport:
+        if self.draft_canvas.active or self.tool!='draw' or self.mode!='Build' or not self.data.get('connected') or not self.viewport:
             gesture.set_state(Gtk.EventSequenceState.DENIED); return
         self.stroke_space=AnnotationSpace.capture(self.viewport.describe(),self.ink.get_width(),self.ink.get_height())
         self.stroke_project=self.project.get('id')
@@ -1814,12 +1865,16 @@ class Centaur(Gtk.Application):
         if hasattr(self,'invite_create'):
             self.invite_create.set_sensitive(not self.data.get('inviting',False)); button_text(self.invite_create,'Preparing invitation…' if self.data.get('inviting') else 'Create invitation')
         if self.backend and self.backend.process:
-            if self.backend.process.poll() is not None: self.preview_status='App stopped · Restart app to try again'
+            if self.backend.process.poll() is not None:
+                self.clear_canvas_draft()
+                self.preview_status='App stopped · Restart app to try again'
             elif self.child_report.exists():
                 if self.reports and 'started' in self.preview_timing and 'readyObservedMs' not in self.preview_timing:
                     self.preview_timing['readyObservedMs']=round((time.monotonic()-self.preview_timing['started'])*1000)
+                if self.draft_canvas.ready_for(self.preview_key):
+                    self.clear_canvas_draft()
                 self.preview_status=''; self.capture_thumbnail()
-        self.preview_label.set_text('' if self.import_working.get_visible() else self.preview_status)
+        self.preview_label.set_text('' if self.import_working.get_visible() or self.draft_canvas.active else self.preview_status)
         geometry=self.viewport.describe() if self.viewport else None
         if geometry != getattr(self,'ink_geometry',None):
             self.ink_geometry=geometry; self.ink.queue_draw()

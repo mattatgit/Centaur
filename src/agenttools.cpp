@@ -23,7 +23,8 @@ AgentTools::AgentTools(QString run, const QJsonObject &state, const QJsonObject 
       m_autoCheck(contract == AgentPrompt::Contract::Iterative || contract == AgentPrompt::Contract::Hybrid),
       m_directPatch(contract == AgentPrompt::Contract::Hybrid), m_bundle(bundle),
       m_project(state["id"].toString()), m_request(state["logicalRequestId"].toString()),
-      m_inspection(inspection && !m_project.isEmpty() && !m_request.isEmpty() && m_autoCheck) {
+      m_inspection(inspection && !m_project.isEmpty() && !m_request.isEmpty() && m_autoCheck),
+      m_creation(m_autoCheck && state["creationPending"].toBool() && bundle.isEmpty()) {
     for (const auto &item : state["appHistory"].toArray()) {
         if (m_history.size() == 12)
             break;
@@ -79,6 +80,13 @@ QJsonArray AgentTools::definitions() const {
     const auto conflict =
         schema({{"reason", string}, {"authors", QJsonObject{{"type", "array"}, {"items", string}}}},
                {"reason", "authors"});
+    if (m_creation) {
+        const auto files = schema({{"app.py", string}, {"app.ui", string}, {"style.css", string}},
+                                  {"app.py", "app.ui", "style.css"});
+        add("create_app", "Establish the first private GTK4 draft and validate it.",
+            schema({{"draft", version}, {"width", number}, {"height", number}, {"files", files}},
+                   {"draft", "width", "height", "files"}));
+    }
     add("app_history", "List up to twelve accepted checkpoints.", schema({}, {}));
     add("edit_app",
         m_autoCheck ? "Apply exact edits to this draft and return its native "
@@ -156,13 +164,14 @@ QJsonObject AgentTools::dispatch(const QJsonObject &frame, const QString &active
     const auto args = frame["arguments"];
     const auto name = frame["toolName"].toString();
     const auto bytes = QJsonDocument(args.toObject()).toJson(QJsonDocument::Compact).size();
-    if (!args.isObject() || bytes > (m_editable && name == "edit_app" ? 64000 : 2048))
+    if (!args.isObject() ||
+        bytes > (m_editable && (name == "edit_app" || name == "create_app") ? 64000 : 2048))
         return {};
     m_argumentBytes += bytes;
     if (!m_submission.isEmpty())
         return {};
     const auto a = args.toObject();
-    if (checking() || capturing())
+    if (checking() || capturing() || displayingCanvas)
         return response(id, failure("check_in_progress"));
     if (name == "read_app_files") {
         const auto data = read(a);
@@ -184,6 +193,28 @@ QJsonObject AgentTools::dispatch(const QJsonObject &frame, const QString &active
         ++m_captures;
         m_captureId = id;
         caption = "inspecting_draft";
+        return {};
+    }
+    if (name == "create_app" && m_creation) {
+        if (m_version || a.size() != 4 || ++m_edits > 6)
+            return response(id, failure("first_draft_required"));
+        const QJsonObject bundle{{"format", "gtk4-v1"},
+                                 {"width", a["width"]},
+                                 {"height", a["height"]},
+                                 {"designSystem", "centaur-basic-v1"},
+                                 {"files", a["files"]}};
+        const QJsonObject proposal{{"kind", "proposal"},
+                                   {"message", "Private creation draft"},
+                                   {"conflict", QJsonValue::Null},
+                                   {"gtk", bundle}};
+        QString error;
+        if (Agent::parseReply(QJsonDocument(proposal).toJson(QJsonDocument::Compact), &error).isEmpty())
+            return response(id, failure("invalid_bundle"));
+        m_bundle = bundle;
+        ++m_version;
+        ++m_checks;
+        m_checkId = id;
+        caption = "validating";
         return {};
     }
     if (name == "edit_app") {
@@ -306,6 +337,31 @@ QJsonObject AgentTools::captured(const QByteArray &png, const QByteArray &source
     m_imageBytes += png.size();
     m_lastCaptured = m_version;
     return reply;
+}
+
+QJsonObject AgentTools::canvasFrame(const QByteArray &png, const QByteArray &digest) const {
+    if (m_version < 1 || m_version != m_checked || png.isEmpty() || png.size() > maxPngBytes ||
+        digest != QCryptographicHash::hash(QJsonDocument(m_bundle).toJson(QJsonDocument::Compact),
+                                           QCryptographicHash::Sha256))
+        return {};
+    QBuffer buffer;
+    buffer.setData(png);
+    buffer.open(QIODevice::ReadOnly);
+    QImageReader reader(&buffer, "png");
+    const auto size = reader.size();
+    if (size != QSize(m_bundle["width"].toInt(), m_bundle["height"].toInt()) || size.width() > 1280 ||
+        size.height() > 1024 || reader.read().isNull())
+        return {};
+    return {{"type", "localDraftFrame"},
+            {"project", m_project},
+            {"request", m_request},
+            {"run", m_run},
+            {"revision", m_revision},
+            {"draft", m_version},
+            {"sourceSha256", QString::fromLatin1(digest.toHex())},
+            {"width", size.width()},
+            {"height", size.height()},
+            {"png", QString::fromLatin1(png.toBase64())}};
 }
 
 QJsonObject AgentTools::submit(const QJsonObject &args) {

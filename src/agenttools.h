@@ -11,6 +11,7 @@ class AgentTools {
                AgentPrompt::Contract contract = AgentPrompt::Contract::ReadOnly, bool inspection = false);
     QJsonArray definitions() const;
     QJsonObject dispatch(const QJsonObject &frame, const QString &activeRun);
+    QJsonObject canvasFrame(const QByteArray &png, const QByteArray &digest) const;
     bool editable() const { return m_editable; }
     QJsonObject draft() const { return m_bundle; }
     bool checking() const { return !m_checkId.isEmpty(); }
@@ -27,6 +28,7 @@ class AgentTools {
     int streamedMessages = 0;
     bool lastAssistantStopped = false, negotiated = false;
     bool registered = false, prompted = false, admitted = false, ended = false, settled = false;
+    bool displayingCanvas = false;
     QString caption;
     QJsonObject prompt;
 
@@ -43,6 +45,7 @@ class AgentTools {
     int m_version = 0, m_checked = -1, m_checks = 0, m_edits = 0;
     QString m_checkId, m_captureId, m_project, m_request;
     bool m_inspection;
+    bool m_creation;
     int m_captures = 0, m_imageBytes = 0, m_lastCaptured = -1;
     QSet<QString> m_frames, m_calls;
     int m_count = 0, m_bytes = 0, m_argumentBytes = 0;

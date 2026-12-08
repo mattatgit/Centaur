@@ -53,6 +53,12 @@ QByteArray AgentPrompt::assemble(const QJsonObject &state, const QString &source
                 "Only read_app_files is available. Return a JSON question with kind and message.");
         } else {
             sections.append(section("tasks/controlled-tools"));
+            if (state["creationPending"].toBool())
+                sections.append(
+                    "This project has no application source. Use create_app on draft 0 with the "
+                    "three real application files and logical dimensions. Establish the requested "
+                    "application's useful main screen early. Refine it with edit_app as needed. "
+                    "A complete small app can be submitted after its first successful check.");
             if (inspection)
                 sections.append(section("tasks/private-inspection"));
             if (contract == Contract::Hybrid || contract == Contract::Iterative)

@@ -131,6 +131,13 @@
               --candidate "${candidate}" --checker "${candidate.draftChecker}/bin/centaur-check-draft" \
               --refinement-probe "${candidate.precisionProbe}/bin/centaur-fixture-render" "$@"
           '';
+          live-draft-canvas = let
+            candidate = self.packages.${system}.gtk4-preview;
+          in pkgs.writeShellScriptBin "live-draft-canvas" ''
+            export CENTAUR_LIVE_DRAFT_CANVAS=1
+            export CENTAUR_AGENT_DRAFT_CHECKER="${candidate.draftChecker}/bin/centaur-check-draft"
+            exec "${candidate}/bin/centaur-gtk4" --data-dir "''${XDG_STATE_HOME:-$HOME/.local/state}/centaur-acceptance/live-draft-canvas"
+          '';
           private-inspection-pair = let
             candidate = self.packages.${system}.gtk4-preview;
           in pkgs.writeShellScriptBin "private-inspection-pair" ''

@@ -87,6 +87,8 @@ private:
     Workspace m_workspace;
     QLocalServer m_server;
     QLocalSocket m_client;
+    QHash<QLocalSocket *, QString> m_canvasViews;
+    QHash<QLocalSocket *, QString> m_canvasTokens, m_captureRecipients;
     QSet<QLocalSocket *> m_peers;
     QHash<QLocalSocket *, QByteArray> m_buffers;
     // Ephemeral permission from the connected local client for one Host request.
