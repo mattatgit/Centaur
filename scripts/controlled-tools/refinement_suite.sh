@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -eu -o pipefail
 python=$1 scripts=$2 candidate=$3 omp=$4 checker=$5 baseline=$6 checks=$7 render=$8 output=$9
-"$python" -I "$scripts/inspection_gate.py" --bin-dir "$candidate" --omp "$omp" --checker "$checker" --out "$output/private-inspection"
+"$python" -I "$scripts/inspection_gate.py" --bin-dir "$candidate" --omp "$omp" --checker "$checker" --view "${10}" --out "$output/private-inspection"
 "$checks" --out "$output/isolation-and-timing.json"
 for fixture in small large; do
     "$python" -I "$scripts/compare.py" --refinement "$fixture" --baseline "$baseline" \

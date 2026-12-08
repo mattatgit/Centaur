@@ -162,7 +162,11 @@ def sample(args, root, task, fixture=None, *, replay_direct=True, timeout_second
         receive(lambda e:e.get('snapshotReady'), 20)
         send('open', projectId=pid)
         receive(lambda e:e.get('project', {}).get('id')==pid, 20)
+        if fixture and fixture.get("on_open"):
+            fixture["on_open"](data, pid, env)
         start = time.monotonic()
+        if fixture and fixture.get("on_submit"):
+            fixture["on_submit"](start)
         send('message', text='@centaur '+text, projectId=pid, clientId=str(uuid.uuid4()), **fields)
         phases, observed, first_observed, snapshots = [], {}, {}, 0
         controlled, request_metrics = {}, {}
@@ -213,6 +217,8 @@ def sample(args, root, task, fixture=None, *, replay_direct=True, timeout_second
                      and result['project'].get('revision') == state['revision']
                      and not any(m.get('kind') == 'agent' for m in messages))
     finally:
+        if fixture and fixture.get("on_finish"):
+            fixture["on_finish"]()
         proc.stdin.close()
         proc.wait(timeout=10)
         subprocess.run([str(bindir/'centaur-host'), '--data-dir',str(data),'--stop'],env=env,

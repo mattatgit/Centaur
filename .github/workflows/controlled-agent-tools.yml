@@ -81,6 +81,7 @@ jobs:
           python=$(nix build --no-link --print-out-paths .#gtk4-preview.refinementPython)
           xvfb=$(nix build --no-link --print-out-paths --inputs-from . nixpkgs#xvfb-run)
           checks=$(nix build --no-link --print-out-paths .#gtk4-preview.refinementCheck)
+          viewer=$(nix build --no-link --print-out-paths .#gtk4-preview.inspectionView)
           render=$(nix build --no-link --print-out-paths .#gtk4-preview.precisionProbe)
           sudo systemctl start "user@$(id -u).service"
           mkdir "$RUNNER_TEMP/measured"
@@ -90,12 +91,12 @@ jobs:
             runuser -u "$user" -- "$python" -I "$scripts/check.py" --bin-dir "$candidate" --omp "$omp" --checker "$checker"
             runuser -u "$user" -- "$python" -I "$scripts/compare.py" --verify-live-validator \
               --candidate "$candidate" --omp "$omp" --checker "$checker" --baseline "$baseline" --out "$(dirname "$out")/validator-preflight.jsonl"
-            runuser -u "$user" -- bash "$scripts/refinement_suite.sh" "$python" "$scripts" "$candidate" "$omp" "$checker" "$baseline" "${10}" "${11}" "$(dirname "$out")"
+            runuser -u "$user" -- bash "$scripts/refinement_suite.sh" "$python" "$scripts" "$candidate" "$omp" "$checker" "$baseline" "${10}" "${11}" "$(dirname "$out")" "${12}"
             exec runuser -u "$user" -- "$xvfb" -a "$python" -I "$scripts/compare.py" \
               --candidate "$candidate" --omp "$omp" --checker "$checker" --baseline "$baseline" --out "$out"
           ' sh "$(id -un)" "$python/bin/python3" "$PWD/scripts/controlled-tools" "$PWD/candidate/bin" \
             "$OMP" "$PWD/checker/bin/centaur-check-draft" "$xvfb/bin/xvfb-run" "$BASELINE/bin" "$RUNNER_TEMP/measured/comparison.jsonl" \
-            "$checks/bin/centaur-refinement-check" "$render/bin/centaur-fixture-render"
+            "$checks/bin/centaur-refinement-check" "$render/bin/centaur-fixture-render" "$viewer/bin/centaur-inspection-view"
       - name: Save measured results
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

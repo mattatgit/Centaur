@@ -131,6 +131,15 @@
               --candidate "${candidate}" --checker "${candidate.draftChecker}/bin/centaur-check-draft" \
               --refinement-probe "${candidate.precisionProbe}/bin/centaur-fixture-render" "$@"
           '';
+          private-inspection-pair = let
+            candidate = self.packages.${system}.gtk4-preview;
+          in pkgs.writeShellScriptBin "private-inspection-pair" ''
+            export PATH="${pkgs.git}/bin:$PATH"
+            exec ${candidate.refinementPython}/bin/python3 -I ${self}/scripts/controlled-tools/inspection_live.py \
+              --candidate "${candidate}" --checker "${candidate.draftChecker}/bin/centaur-check-draft" \
+              --probe "${candidate.precisionProbe}/bin/centaur-fixture-render" \
+              --view "${candidate.inspectionView}/bin/centaur-inspection-view" "$@"
+          '';
           composer-peer-check = pkgs.writeShellScriptBin "composer-peer-check" ''
             exec ${self.packages.${system}.gtk4-preview}/bin/centaur-gtk4-integration-check --composer-peer "$@"
           '';

@@ -49,6 +49,12 @@ let
     name = "centaur-private-draft-check";
     executable = true;
     destination = "/bin/centaur-check-draft";
+    checkPhase = ''
+      mkdir -p "$out/share/centaur"
+      cp ${./private-frame-context.ts} "$out/share/centaur/private-frame-context.ts"
+      cp ${./private-frame-settings.yml} "$out/share/centaur/private-frame-settings.yml"
+    '';
+
     text = ''
       #!${pkgs.python3}/bin/python3 -I
       import os, select, subprocess, sys, uuid
@@ -234,6 +240,25 @@ PY
   '';
   passthru = {
     inherit python services importSandbox standalone draftChecker precisionProbe;
+    inspectionView = pkgs.stdenvNoCC.mkDerivation {
+      name = "centaur-inspection-activity-view";
+      dontUnpack = true;
+      nativeBuildInputs = [ pkgs.wrapGAppsHook4 pkgs.gobject-introspection ];
+      buildInputs = [ pkgs.gtk4 pkgs.librsvg casilda ];
+      installPhase = ''
+        mkdir -p "$out/bin"
+        cat >"$out/bin/centaur-inspection-view" <<'EOF'
+        #!${pkgs.runtimeShell}
+        if [ "$1" = "--private-display" ]; then
+          shift
+          exec ${pkgs.xvfb-run}/bin/xvfb-run -a -s '-screen 0 1440x1024x24 -nolisten tcp'             ${pkgs.dbus}/bin/dbus-run-session -- ${pkgs.coreutils}/bin/env GDK_BACKEND=x11 GTK_A11Y=none "$0" "$@"
+        fi
+        export CENTAUR_GTK_PACKAGE="$1" CENTAUR_GTK_BRIDGE="$1/bin/centaur-gtk4-bridge"
+        exec ${python}/bin/python3 -I ${../scripts/controlled-tools/inspection_view.py} "$@"
+        EOF
+        chmod +x "$out/bin/centaur-inspection-view"
+      '';
+    };
     refinementPython = pkgs.python3.withPackages (p: [ p.pillow p.tinycss2 ]);
     refinementCheck = pkgs.writeShellScriptBin "centaur-refinement-check" ''
       export PATH="${pkgs.lib.makeBinPath [ pkgs.coreutils pkgs.xauth pkgs.xorg-server pkgs.util-linux ]}:$PATH"

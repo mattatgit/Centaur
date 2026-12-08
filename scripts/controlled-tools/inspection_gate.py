@@ -8,7 +8,6 @@ import io
 import json
 import os
 import runpy
-import subprocess
 import tempfile
 import threading
 from http.server import ThreadingHTTPServer
@@ -66,11 +65,15 @@ class Provider(gate["Provider"]):
                     },
                 ),
             ]
+            if n not in (2, 4):
+                assert not list(png_url(body["messages"])), (
+                    "Stale pixels reached a later model exchange"
+                )
             if n in (2, 4):
                 urls = list(png_url(body["messages"]))
-                assert urls and urls[-1].startswith("data:image/png;base64,"), (
-                    "Missing provider image"
-                )
+                assert len(urls) == 1 and urls[-1].startswith(
+                    "data:image/png;base64,"
+                ), "Missing provider image"
                 png = base64.b64decode(urls[-1].split(",", 1)[1], validate=True)
                 image = Image.open(io.BytesIO(png)).convert("RGB")
                 assert image.size == (520, 460)
@@ -120,6 +123,7 @@ def main():
     p = argparse.ArgumentParser()
     for key in ("bin-dir", "omp", "checker", "out"):
         p.add_argument("--" + key, type=Path, required=True)
+    p.add_argument("--view", required=True, type=Path)
     args = p.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     args.omp = str(args.omp.resolve())
@@ -192,6 +196,13 @@ def main():
                 "message": "Aligned the notebook heading.",
                 "inspectDraft": True,
             }
+            Observer = runpy.run_path(str(HERE / "inspection_live.py"))[
+                "ActivityObserver"
+            ]
+            observer = Observer(
+                [args.view, "--private-display", args.bin_dir.resolve().parent], root
+            )
+            spec.update(on_open=observer.open, on_finish=observer.close)
             result = gate["sample"](
                 args, root, "refine", spec, replay_direct=False, timeout_seconds=70
             )
@@ -207,6 +218,14 @@ def main():
             )
             assert any(phase == "inspecting_draft" for phase, _ in result["phases"])
             # Stop while the worker is starting. A late image cannot reach the provider.
+            spec.pop("on_open")
+            spec.pop("on_finish")
+            painted = [
+                json.loads(line)["caption"]
+                for line in (root / "painted.jsonl").read_text().splitlines()
+            ]
+            assert painted, "The GTK tile never painted any activity"
+            (args.out / "painted-captions.json").write_text(json.dumps(painted))
             stopped = gate["sample"](
                 args,
                 root,

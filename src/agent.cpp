@@ -673,6 +673,15 @@ void Agent::startPrepared(const QString &projectPath,const QJsonObject &state,co
         }
         m_tools->prompt["images"]=parts;
     }
+    if (inspect) {
+        const QDir bin=QFileInfo(checker.canonicalFilePath()).absoluteDir();
+        const QString policy=bin.absoluteFilePath("../share/centaur/private-frame-context.ts");
+        const QString config=bin.absoluteFilePath("../share/centaur/private-frame-settings.yml");
+        if (!QFileInfo(policy).isFile() || !QFileInfo(config).isFile()) {
+            failRun("inspection_policy_unavailable","The private image policy is unavailable."); return;
+        }
+        args << "--trusted-extension" << policy << "--config" << config;
+    }
     if (!model.isEmpty()) args << "--model" << model;
     if (!controlled) for (const auto &path : images) args << ("@" + path);
     // Large conversations/sketch geometry exceed Linux's per-argument limit.
@@ -697,6 +706,33 @@ void Agent::startPrepared(const QString &projectPath,const QJsonObject &state,co
     auto environment=QProcessEnvironment::systemEnvironment();
     for (const auto &key:environment.keys())
         if (key.startsWith("FIGMA_") || key=="CREDENTIALS_DIRECTORY") environment.remove(key);
+    if (inspect) {
+        // OMP 19.3.0 can write rejected HTTP request bodies under its state logs.
+        // Give this run a private state root and make its log directory unwritable.
+        const auto privateState=m_visualDir->filePath("state");
+        const auto profile=environment.value("PI_PROFILE");
+        if ((!profile.isEmpty() && !QRegularExpression("^[a-zA-Z0-9_-]{1,64}$").match(profile).hasMatch()) ||
+            environment.contains("PI_CONFIG_DIR")) {
+            failRun("inspection_profile","Private inspection cannot isolate this OMP profile."); return;
+        }
+        const auto suffix=profile.isEmpty() ? QString() : "/profiles/"+profile;
+        auto denyLogs=[](const QString &root) {
+            return QDir().mkpath(root) && QFile::link("/dev/null",root+"/logs");
+        };
+        if (!denyLogs(privateState+"/omp"+suffix)) {
+            failRun("inspection_storage","Private inspection storage could not be prepared."); return;
+        }
+        environment.insert("XDG_STATE_HOME",privateState);
+        if (!environment.value("PI_CODING_AGENT_DIR").isEmpty() && profile.isEmpty()) {
+            if (!QFileInfo(environment.value("PI_CODING_AGENT_DIR")).isAbsolute() ||
+                !denyLogs(m_visualDir->filePath("home/.omp"))) {
+                failRun("inspection_profile","Private inspection requires an absolute OMP profile."); return;
+            }
+            environment.insert("HOME",m_visualDir->filePath("home"));
+        }
+        environment.remove("PI_REQ_DEBUG");
+        environment.insert("CENTAUR_INSPECTION_MODEL",model);
+    }
     m_process.setProcessEnvironment(environment);
     m_timings["promptReady"]=m_clock.elapsed();
     m_process.start(executable(), args);
@@ -731,8 +767,21 @@ bool Agent::readToolEvent(const QJsonObject &event) {
         } else if (event["id"]==m_tools->registrationId()) {
             if (!m_tools->negotiated || m_tools->registered || event["command"]!="set_host_tools" || event["success"]!=true ||
                 event["data"].toObject()["toolNames"].toArray()!=QJsonArray::fromStringList(m_tools->names())) return invalid();
-            if (!admitToolPrompt(m_runId)) return invalid();
             m_tools->registered=true;
+            if (m_tools->inspectionAllowed()) {
+                writeToolFrame({{"id",m_runId+"/vision"},{"type","get_state"}});
+                return true;
+            }
+            if (!admitToolPrompt(m_runId)) return invalid();
+            m_tools->prompted=true;
+            writeToolFrame(m_tools->prompt);
+            m_tools->prompt={};
+        } else if (event["id"]==m_runId+"/vision") {
+            const auto selected=event["data"].toObject()["model"].toObject();
+            if (!m_tools->inspectionAllowed() || !m_tools->registered || m_tools->prompted ||
+                event["command"]!="get_state" || event["success"]!=true ||
+                selected["provider"].toString()+"/"+selected["id"].toString()!=m_requestedModel ||
+                !selected["input"].toArray().contains("image") || !admitToolPrompt(m_runId)) return invalid();
             m_tools->prompted=true;
             writeToolFrame(m_tools->prompt);
             m_tools->prompt={};
@@ -745,6 +794,7 @@ bool Agent::readToolEvent(const QJsonObject &event) {
     }
     if (type=="host_tool_call") {
         if (!toolBaseCurrent(m_runId)) return invalid();
+        if (event["toolName"]=="see_app" && m_reportedModel!=m_requestedModel) return invalid();
         const bool wasChecking=m_tools->checking() || m_tools->capturing();
         const auto result=m_tools->dispatch(event,m_runId);
         if (!m_tools->caption.isEmpty()) observe(m_tools->caption,true);

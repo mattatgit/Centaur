@@ -129,6 +129,15 @@ def observe(argv):
         "XDG_CACHE_HOME",
         "XDG_STATE_HOME",
     ):
+        if "--trusted-extension" in argv and (
+            name == "XDG_STATE_HOME"
+            or (
+                name == "HOME"
+                and os.environ.get("PI_CODING_AGENT_DIR")
+                and not os.environ.get("PI_PROFILE")
+            )
+        ):
+            continue
         if "BENCH_OWNER_" + name in os.environ:
             value = os.environ["BENCH_OWNER_" + name]
             if value:

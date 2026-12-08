@@ -1,0 +1,13 @@
+# Per-invocation overlay. A private frame can go only to the granted model.
+images:
+  urls:
+    enabled: false
+  describeForTextModels: false
+retry:
+  modelFallback: false
+contextPromotion:
+  enabled: false
+compaction:
+  enabled: false
+  asyncEnabled: false
+  midTurnEnabled: false

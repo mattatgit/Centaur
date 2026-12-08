@@ -17,7 +17,7 @@ let
     mkdir /tmp/refinement
     bash ${centaur}/scripts/controlled-tools/refinement_suite.sh ${candidate.refinementPython}/bin/python3 ${centaur}/scripts/controlled-tools \
       ${candidate}/bin ${omp}/bin/omp ${checker}/bin/centaur-check-draft ${baseline}/bin \
-      ${candidate.refinementCheck}/bin/centaur-refinement-check ${candidate.precisionProbe}/bin/centaur-fixture-render /tmp/refinement
+      ${candidate.refinementCheck}/bin/centaur-refinement-check ${candidate.precisionProbe}/bin/centaur-fixture-render /tmp/refinement ${candidate.inspectionView}/bin/centaur-inspection-view
     xvfb-run -a python3 ${centaur}/scripts/controlled-tools/compare.py --baseline ${baseline}/bin \
       --candidate ${candidate}/bin --omp ${omp}/bin/omp --checker ${checker}/bin/centaur-check-draft \
       --out /tmp/comparison.jsonl
