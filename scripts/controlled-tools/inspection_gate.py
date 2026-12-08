@@ -235,11 +235,32 @@ def main():
                 timeout_seconds=70,
             )
             assert stopped["verified"] and server.edges == [4, 24]
+            disconnected = gate["sample"](
+                args,
+                root,
+                "disconnect",
+                dict(
+                    spec,
+                    disconnectAt="inspecting_draft",
+                    assess=lambda old, new, state, unchanged: (
+                        unchanged
+                        and state.get("revision") == 1
+                        and not state.get("activeRequest")
+                    ),
+                ),
+                replay_direct=False,
+                timeout_seconds=70,
+            )
+            assert disconnected["verified"] and disconnected["termination"][
+                "codes"
+            ] == ["inspection_disconnected"]
+            assert server.edges == [4, 24]
             (args.out / "result.json").write_text(
                 json.dumps(
                     {
                         "accepted": result,
                         "cancelled": stopped,
+                        "disconnected": disconnected,
                         "edges": server.edges,
                         "pngSha256": server.images,
                     },

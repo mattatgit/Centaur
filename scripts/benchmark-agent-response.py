@@ -185,6 +185,17 @@ def sample(args, root, task, fixture=None, *, replay_direct=True, timeout_second
             controlled.update(diagnostics.get('controlledTools', {}))
             if diagnostics.get('runId') and diagnostics.get('promptBytes',0):
                 request_metrics[diagnostics['runId']]=diagnostics['promptBytes']
+            if phase and fixture and fixture.get('disconnectAt') == phase:
+                # Drop the granting local client while capture is in flight.
+                proc.stdin.close()
+                deadline=time.monotonic()+12
+                while time.monotonic()<deadline:
+                    journal=json.loads((private/'state.json').read_bytes())
+                    if any(m.get('agentDiagnostics',{}).get('code')=='inspection_disconnected' for m in journal.get('messages',[])):
+                        e['project']=journal
+                        return True
+                    time.sleep(.05)
+                raise RuntimeError('Disconnected request did not settle')
             if fixture and fixture.get('stopAt') == phase and phase and not requested_stop:
                 send('cancel', projectId=pid, requestId=activity['requestId'])
                 requested_stop = True

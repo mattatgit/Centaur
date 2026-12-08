@@ -264,7 +264,7 @@ PY
       export PATH="${pkgs.lib.makeBinPath [ pkgs.coreutils pkgs.xauth pkgs.xorg-server pkgs.util-linux ]}:$PATH"
       exec ${pkgs.python3}/bin/python3 -I ${../scripts/controlled-tools/refinement_checks.py} \
         --source ${../.} --systemd ${pkgs.systemd}/bin/systemd-run --systemctl ${pkgs.systemd}/bin/systemctl \
-        --runtime ${privateRuntime draftRuntime} --xvfb ${pkgs.xorg-server}/bin/Xvfb \
+        --capture-runtime ${captureObserver} --runtime ${privateRuntime draftRuntime} --xvfb ${pkgs.xorg-server}/bin/Xvfb \
         --old-display ${pkgs.xvfb-run}/bin/xvfb-run --xdotool ${pkgs.xdotool}/bin/xdotool --sentinel ${pkgs.writeText "centaur-unrelated-test-sentinel" "synthetic"} "$@"
     '';
     dbusConfig = "${pkgs.dbus}/share/dbus-1/session.conf";

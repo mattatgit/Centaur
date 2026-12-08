@@ -1,0 +1,25 @@
+# Phase 3A private rendered-app inspection
+
+This experiment starts at the accepted [Phase 2 checkpoint](AGENT_TOOL_REFINEMENT.md). V0.4.2 remains the production release. Direct patches remain the default for well-specified edits, including large apps. A private iteration can use a visual check when the result can inform the next design decision.
+
+## What the Host authorises
+
+The local Host client can attach an explicit `inspectionModel` to an addressed message for the open project during an experimental iterative or hybrid request. The value must match the active provider/model. The ordinary composer sends no grant. The Host binds permission to the local socket, project, message, request, run, accepted revision and checked draft. OMP must confirm image input support. Disconnecting the granting client ends an in-flight request. Persistent records cannot restore permission. The existing final Host check and conflict policy still govern submission.
+
+The only additional model tool is `see_app({draft})`. It accepts no coordinates, display names, file names or commands. A capture needs a successful GTK check for the exact draft. The Host allows two attempts per request and one successful frame per draft. An edit invalidates its check. Draft zero can be explicitly validated and inspected. Inspection, validation and submission are separate operations.
+
+## Where the pixels go
+
+Each capture constructs the immutable bundle in the restricted GTK worker. A separate trusted observer starts an authenticated Xvfb instance and reads only a single, mapped app window on it. The private screen is 1280 × 1024, with X11, GTK4, Cairo, scale 1 and disabled toolkit animations. The observer requires a stable frame and rejects ambiguous windows, unsupported dimensions or frames over 192 KiB. It emits PNG bytes through a pipe. The Host verifies the decoded dimensions and attaches the project, request, run, revision, draft and SHA-256 of the checked source.
+
+The worker has a read-only app bundle and reviewed runtime closure, fresh temporary home, private process, mount, user, network and IPC namespaces, and no desktop session or credential environment. The whole capture runs in a user scope limited to 768 MiB, 96 tasks and one CPU. The Host allows ten seconds per operation. Input EOF cancels the worker. The private display is separate from technical validation and the shared app preview.
+
+An immutable, explicitly loaded OMP context filter removes historical inspection image blocks before the next model exchange. Only the most recent inspection tool result can carry pixels, and only to the granted vision model. The invocation disables image URL publication, secondary vision descriptions, model fallback, context promotion and automatic compaction. Ambient extensions and native agent tools remain disabled. Previously delivered bytes are subject to the provider’s retention policy. The tool stores no images in the project, chat or deployment records. Only the evaluation harness retains disposable review frames.
+
+## Evaluation
+
+The offline gate uses the packaged OMP and Host. Its provider reads the actual first frame, measures the header background’s left edge and requests the alignment correction. A second frame, source comparison, revision check and independent Host validation verify submission. Additional checks cover the provider image roster on later exchanges, Stop, client disconnection, restart, bounds and isolated capture teardown. The GTK observer records captions after the actual tile paints within the chat viewport. It leaves app execution to the private renderer.
+
+The paired Framework harness gives the same notebook, brief, model and iterative editing contract to both arms. Only the second arm grants inspection. After explicit owner authorisation, the flake command `private-inspection-pair -- --authorise-pair` runs one request per arm. Each submission is reserved before it starts. A restart can run only an unattempted arm. The saved report includes revision, source scope, preserved metadata, a real typing check, measured Host phases, painted captions, tool counts, provider exchanges, usage and elapsed time. The tested renderer retains the original and both accepted notebooks in initial and typed states.
+
+Architecture can compare the three renderings for title hierarchy, shared left alignment, spacing below the subtitle, legibility and unwanted changes. These design judgements are separate from source, geometry, typing and revision checks. One pair can show whether inspection informed this edit. It cannot establish a general advantage in design quality, speed or cost.

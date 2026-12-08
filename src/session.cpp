@@ -459,7 +459,8 @@ void Session::start(bool background) {
                 persist(id,state);
             }
             if (!state["activeRequest"].toObject().isEmpty()) {
-                if (state["activeRequest"].toObject()["recovering"].toBool() || state["activeRequest"].toObject()["controlledStarted"].toBool()) {
+                if (state["activeRequest"].toObject()["recovering"].toBool() || state["activeRequest"].toObject()["controlledStarted"].toBool() ||
+                    state["activeRequest"].toObject()["privateInspection"].toBool()) {
                     addMessage(state,state["agentName"].toString(),"Centaur restarted before the change could be completed.","system");
                 } else {
                     auto queue=state["agentQueue"].toArray(); queue.prepend(state["activeRequest"]); state["agentQueue"]=queue;
@@ -852,7 +853,10 @@ void Session::handle(const QJsonObject &command, QIODevice *sender) {
             state["agentQueue"] = queue;
             state.remove("directions"); // Obsolete per-author cache on older projects.
         }
-        if (!persist(id, state)) return;
+        if (!persist(id, state)) {
+            if (inspect) { m_inspectionClient.clear(); m_inspectionMessage.clear(); m_inspectionProject.clear(); m_inspectionModel.clear(); }
+            return;
+        }
         nextRequest();
     } else if (type == "annotation") {
         if (command.contains("baseRevision") && command["baseRevision"] != state["revision"]) {

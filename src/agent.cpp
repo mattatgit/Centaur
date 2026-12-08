@@ -18,6 +18,9 @@
 #include <QScopeGuard>
 #include <QCryptographicHash>
 #include <algorithm>
+#ifdef Q_OS_LINUX
+#include <sys/prctl.h>
+#endif
 #ifdef Q_OS_UNIX
 #include <signal.h>
 #include <unistd.h>
@@ -733,6 +736,14 @@ void Agent::startPrepared(const QString &projectPath,const QJsonObject &state,co
         environment.remove("PI_REQ_DEBUG");
         environment.insert("CENTAUR_INSPECTION_MODEL",model);
     }
+#ifdef Q_OS_LINUX
+    if (inspect) {
+        const auto host=getpid();
+        m_process.setChildProcessModifier([host] {
+            if (prctl(PR_SET_PDEATHSIG,SIGKILL)<0 || getppid()!=host) _exit(125);
+        });
+    } else m_process.setChildProcessModifier({});
+#endif
     m_process.setProcessEnvironment(environment);
     m_timings["promptReady"]=m_clock.elapsed();
     m_process.start(executable(), args);

@@ -299,6 +299,24 @@ private slots:
         QTcpServer port; QVERIFY(port.listen(QHostAddress::LocalHost, 0));
         qputenv("CENTAUR_PORT", QByteArray::number(port.serverPort()));
     }
+    void restartDoesNotReplayPrivateInspection() {
+        QTemporaryDir root;
+        Workspace workspace(root.path());
+        QString error;
+        const auto id=workspace.createProject("Private notebook","",&error,"gtk4-v1");
+        QVERIFY(!id.isEmpty());
+        const auto before=workspace.source(id);
+        auto state=workspace.load(id);
+        state["activeRequest"]=QJsonObject{{"id","interrupted"},{"messageId","grant"},{"privateInspection",true}};
+        QVERIFY(workspace.save(id,state,&error));
+        Session session(root.path());
+        session.start();
+        QTRY_VERIFY(!workspace.load(id).contains("activeRequest"));
+        const auto recovered=workspace.load(id);
+        QVERIFY(recovered["agentQueue"].toArray().isEmpty());
+        QCOMPARE(workspace.source(id),before);
+        QVERIFY(recovered["messages"].toArray().last().toObject()["text"].toString().contains("restarted"));
+    }
     void guestControlledDraft_data() {
         QTest::addColumn<QString>("mode");
         for (auto mode : {"draft-vote", "draft-stop-edit", "draft-stop-check", "draft-crash"})
@@ -338,6 +356,7 @@ private slots:
         host.invitePeople("127.0.0.1");
         Controller guest(guestRoot.path()); guest.start(); guest.joinProject(host.invitationCode(),"Saori");
         QTRY_VERIFY_WITH_TIMEOUT(guest.canContribute() && guest.projectId()==id,6000);
+        QVERIFY(!guest.sendMessage("@centaur Inspect the private draft",{},0,{},{},"guest-request","fixture/notebook"));
         if (mode=="draft-vote") {
             QVERIFY(host.sendMessage("Use a width of 610."));
             QVERIFY(guest.sendMessage("Use a width of 614."));

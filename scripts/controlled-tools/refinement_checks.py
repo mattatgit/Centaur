@@ -1,6 +1,7 @@
 """Measure validation without a provider and probe containment with synthetic sentinels."""
 
 import argparse
+import hashlib
 import json
 import os
 import socket
@@ -60,6 +61,10 @@ def check_cancel(args, config, root, bundle, identity, validate):
             return False
         if not any(b"/libexec/window.py" in name for name in names):
             return False
+        assert (group / "memory.max").read_text().strip() == str(768 * 1024 * 1024)
+        assert (group / "pids.max").read_text().strip() == "96"
+        quota, period = (group / "cpu.max").read_text().split()
+        assert quota == period
         pids.update(members)
         return True
 
@@ -171,6 +176,21 @@ def run(args, root):
         assert args.sentinel.is_file()
         for _ in range(32):
             check_fixture(config, identity, bundle)
+        # Run the same canaries during presentation, through the actual capture worker.
+        # The observer is outside the draft namespace and reports only its PNG.
+        capture_config = dict(
+            config, privateDisplay=[], runtime=args.capture_runtime, stopScope=True
+        )
+        before = hashlib.sha256(bundle.read_bytes()).hexdigest()
+        with tempfile.TemporaryFile() as frame:
+            check_fixture(capture_config, identity, bundle, worker_stdout=frame)
+            byte_count = frame.tell()
+            frame.seek(0)
+            assert (
+                frame.read(8) == b"\x89PNG\r\n\x1a\n" and 0 < byte_count <= 192 * 1024
+            )
+        assert before == hashlib.sha256(bundle.read_bytes()).hexdigest()
+
     with private_display(args.xvfb) as first, private_display(args.xvfb) as second:
         assert first["DISPLAY"] != second["DISPLAY"]
         for env, allowed in (
@@ -193,7 +213,16 @@ def run(args, root):
     )
     bundle.write_text(json.dumps(editor))
     cancellation = check_cancel(args, config, root, bundle, identity, check_fixture)
+    with tempfile.TemporaryDirectory(dir=root) as separate:
+        capture_cleanup = check_cancel(
+            args, capture_config, Path(separate), bundle, identity, check_fixture
+        )
     return {
+        "captureContainment": {
+            "encodedBytes": byte_count,
+            "sourcePreserved": True,
+            "cancellation": capture_cleanup,
+        },
         "validationMs": timings,
         "consecutiveIsolatedChecks": 32,
         "separateAuthenticatedDisplays": True,
@@ -217,7 +246,15 @@ def run(args, root):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    for key in ("xvfb", "systemctl", "systemd", "runtime", "old-display", "xdotool"):
+    for key in (
+        "xvfb",
+        "systemctl",
+        "systemd",
+        "runtime",
+        "capture-runtime",
+        "old-display",
+        "xdotool",
+    ):
         p.add_argument("--" + key, required=True)
     for key in ("source", "sentinel", "out"):
         p.add_argument("--" + key, type=Path, required=True)
