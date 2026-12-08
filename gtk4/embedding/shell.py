@@ -604,7 +604,7 @@ class Centaur(Gtk.Application):
         self.mode=mode
         self.mode_switch.select(mode)
         self.build_tools.set_visible(mode=='Build')
-        self.ink.set_can_target(mode=='Build')
+        self.ink.set_can_target(mode=='Build' and not self.draft_canvas.active)
 
     def set_tool(self,tool):
         self.tool=tool
@@ -722,7 +722,9 @@ class Centaur(Gtk.Application):
         self.preview_holder.set_opacity(1)
         self.preview_holder.set_sensitive(True)
         self.build_tools.set_sensitive(True)
-        self.ink.set_visible(True)
+        self.ink.set_can_target(self.mode=='Build')
+        self.ink.queue_draw()
+        self.comment_overlay.queue_draw()
 
     def receive(self,data):
         if data.get('type')=='localDraftCommitted':
@@ -741,7 +743,8 @@ class Centaur(Gtk.Application):
                 self.build_tools.set_sensitive(False)
                 self.preview_holder.set_opacity(0)
                 self.preview_holder.set_sensitive(False)
-                self.ink.set_visible(False)
+                self.ink.set_can_target(False)
+                self.ink.queue_draw()
                 self.empty_canvas.set_visible(False)
                 self.import_working.set_visible(False)
             return
@@ -1789,8 +1792,9 @@ class Centaur(Gtk.Application):
             self.points=[]; self.ink.queue_draw()
 
     def draw_ink(self,area,cr,width,height):
-        if not self.viewport: return
-        g=self.viewport.describe(); scale=g['scale']
+        viewport=self.draft_canvas.viewport if self.draft_canvas.active else self.viewport
+        if not viewport: return
+        g=viewport.describe(); scale=g['scale']
         grid=self.data.get('grid',{})
         if grid.get('enabled'):
             colour=Gdk.RGBA(); colour.parse(grid.get('color','#BAE6FF'))
@@ -1800,6 +1804,7 @@ class Centaur(Gtk.Application):
             y=g['app_y']%step
             while y<height: cr.move_to(0,y); cr.line_to(width,y); y+=step
             cr.stroke()
+        if self.draft_canvas.active: return
         marks=[a for a in self.project.get('annotations',[]) if a.get('revision')==self.project.get('revision')]
         marks.extend(mark for mark in self.pending_strokes.values() if mark['project']==self.project.get('id') and mark['revision']==self.project.get('revision'))
         if self.points: marks.append({'points':self.points,'tool':self.tool,'frame':self.stroke_space.frame,'color':self.stroke_color})

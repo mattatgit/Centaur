@@ -69,13 +69,20 @@ class CanvasView(Centaur):
                 (self.shown or self.restarted)
                 and not self.data.get("busy")
                 and not self.project.get("agentActivity")
+            ) and (
+                self.project.get("creationPending")
+                or (self.backend and self.child_report.exists())
             ):
-                if self.project.get("creationPending") or (
-                    self.backend and self.child_report.exists()
+                if self.test_case == "existing":
+                    assert self.viewport.describe()["pan_x"] == 42
+                if (out / "settled").exists():
+                    return
+                painted_at = time.monotonic()
+                if not self.project.get("creationPending") and not self.save_canvas(
+                    "accepted"
                 ):
-                    if self.test_case == "existing":
-                        assert self.viewport.describe()["pan_x"] == 42
-                    (out / "settled").touch()
+                    return
+                (out / "settled").write_text(str(painted_at))
             return
         canvas = self.draft_canvas
         number = canvas.frame["draft"]
@@ -87,15 +94,8 @@ class CanvasView(Centaur):
             return
         # Capture the GTK canvas only, after painting, from its own widget tree.
         painted_at = time.monotonic()
-        snapshot = Gtk.Snapshot.new()
-        width, height = self.overlay.get_width(), self.overlay.get_height()
-        Gtk.WidgetPaintable.new(self.overlay).snapshot(snapshot, width, height)
-        node = snapshot.to_node()
-        if node is None:
+        if not self.save_canvas(f"canvas-{number}"):
             return
-        image = self.window.get_renderer().render_texture(node, None)
-        if not image.save_to_png(str(out / f"canvas-{number}.png")):
-            raise RuntimeError("Canvas evidence was not saved")
         self.shown.add(number)
         geometry = canvas.viewport.describe()
         assert self.canvas_snapshot() is None and not self.build_tools.get_sensitive()
@@ -112,13 +112,15 @@ class CanvasView(Centaur):
         with (out / "paints.jsonl").open("a") as log:
             print(
                 json.dumps(
-                    dict(
-                        draft=number,
-                        monotonic=painted_at,
-                        geometry=geometry,
-                        sourceSha256=canvas.frame["sourceSha256"],
-                        gtkMaxRssKiB=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
-                    )
+                    {
+                        "draft": number,
+                        "monotonic": painted_at,
+                        "geometry": geometry,
+                        "sourceSha256": canvas.frame["sourceSha256"],
+                        "gtkMaxRssKiB": resource.getrusage(
+                            resource.RUSAGE_SELF
+                        ).ru_maxrss,
+                    }
                 ),
                 file=log,
             )
@@ -128,6 +130,18 @@ class CanvasView(Centaur):
             self.service.process.terminate()
         elif self.test_case == "stop-after":
             GLib.idle_add(self.stop_request)
+
+    def save_canvas(self, name):
+        snapshot = Gtk.Snapshot.new()
+        width, height = self.overlay.get_width(), self.overlay.get_height()
+        Gtk.WidgetPaintable.new(self.overlay).snapshot(snapshot, width, height)
+        node = snapshot.to_node()
+        if node is None:
+            return False
+        image = self.window.get_renderer().render_texture(node, None)
+        if not image.save_to_png(str(out / f"{name}.png")):
+            raise RuntimeError("Canvas evidence was not saved")
+        return True
 
     def switch_away(self):
         frame = self.draft_canvas.frame

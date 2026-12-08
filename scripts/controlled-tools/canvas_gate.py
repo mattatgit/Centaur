@@ -2,6 +2,7 @@
 
 import argparse
 import copy
+import itertools
 import json
 import os
 import runpy
@@ -51,14 +52,15 @@ class Provider(BaseHTTPRequestHandler):
                     "tool_calls",
                     {
                         "tool_calls": [
-                            dict(
-                                index=0,
-                                id=f"canvas{n}",
-                                type="function",
-                                function=dict(
-                                    name=name, arguments=json.dumps(arguments)
-                                ),
-                            )
+                            {
+                                "index": 0,
+                                "id": f"canvas{n}",
+                                "type": "function",
+                                "function": {
+                                    "name": name,
+                                    "arguments": json.dumps(arguments),
+                                },
+                            }
                         ]
                     },
                 )
@@ -105,9 +107,9 @@ def run(args, root, server, initial, case):
         edits = []
         for file, old, replacement in operations:
             assert expected["files"][file].count(old) == 1
-            edits.append(dict(file=file, find=old, replace=replacement))
+            edits.append({"file": file, "find": old, "replace": replacement})
             expected["files"][file] = expected["files"][file].replace(old, replacement)
-        steps.append(("edit_app", dict(draft=len(steps), edits=edits)))
+        steps.append(("edit_app", {"draft": len(steps), "edits": edits}))
 
     if case == "invalid-first":
         invalid = copy.deepcopy(steps[0][1]["files"])
@@ -116,16 +118,16 @@ def run(args, root, server, initial, case):
         steps.append(
             (
                 "edit_app",
-                dict(
-                    draft=1,
-                    edits=[
-                        dict(
-                            file="style.css",
-                            find="\n.title { invalid-style-property: 2px; }",
-                            replace="",
-                        )
+                {
+                    "draft": 1,
+                    "edits": [
+                        {
+                            "file": "style.css",
+                            "find": "\n.title { invalid-style-property: 2px; }",
+                            "replace": "",
+                        }
                     ],
-                ),
+                },
             )
         )
     if case in ("notebook", "existing"):
@@ -141,22 +143,26 @@ def run(args, root, server, initial, case):
                     (
                         "app.ui",
                         "</object></child></object></interface>",
-                        '<child><object class="GtkLabel" id="words"><property name="label">0 words</property>'
-                        '<property name="halign">end</property></object></child></object></child></object></interface>',
+                        (
+                            '<child><object class="GtkLabel" id="words"><property name="label">0 words</property>'
+                            '<property name="halign">end</property></object></child></object></child></object></interface>'
+                        ),
                     ),
                     (
                         "app.py",
                         "    return builder.get_object('window')",
-                        "    words = builder.get_object('words')\n"
-                        "    def update(buffer):\n"
-                        "        text = buffer.get_text(*buffer.get_bounds(), True)\n"
-                        "        words.set_text(f'{len(text.split())} words')\n"
-                        "    editor.get_buffer().connect('changed', update)\n    return builder.get_object('window')",
+                        (
+                            "    words = builder.get_object('words')\n"
+                            "    def update(buffer):\n"
+                            "        text = buffer.get_text(*buffer.get_bounds(), True)\n"
+                            "        words.set_text(f'{len(text.split())} words')\n"
+                            "    editor.get_buffer().connect('changed', update)\n    return builder.get_object('window')"
+                        ),
                     ),
                 ]
             )
     steps.append(
-        ("submit_change", dict(draft=len(steps), message=FINISHED, conflict=None))
+        ("submit_change", {"draft": len(steps), "message": FINISHED, "conflict": None})
     )
     server.steps, server.exchanges = steps, 0
     start = []
@@ -186,7 +192,9 @@ def run(args, root, server, initial, case):
             obs.open(*viewer_args)
             wait_for("fresh")
 
-    server.lifecycle = lifecycle if case in ("switch", "reconnect", "final-failure") else None
+    server.lifecycle = (
+        lifecycle if case in ("switch", "reconnect", "final-failure") else None
+    )
     success = case not in ("stop-before", "stop-after", "final-failure")
 
     def assessed(old, actual, state, unchanged):
@@ -208,15 +216,15 @@ def run(args, root, server, initial, case):
         finally:
             obs.close()
 
-    fixture = dict(
-        text=BRIEF,
-        state={"creationPending": True} if new else {},
-        noSavedSource=new,
-        on_submit=start.append,
-        on_open=open_view,
-        on_finish=finish,
-        assess=assessed,
-    )
+    fixture = {
+        "text": BRIEF,
+        "state": {"creationPending": True} if new else {},
+        "noSavedSource": new,
+        "on_submit": start.append,
+        "on_open": open_view,
+        "on_finish": finish,
+        "assess": assessed,
+    }
     if case == "stop-before":
         fixture["stopAt"] = "validating"
     os.environ["CENTAUR_AGENT_TOOLS"] = "" if new else "iterative"
@@ -248,8 +256,11 @@ def run(args, root, server, initial, case):
     assert not paints or (out / "settled").exists(), (
         "Canvas did not restore or hand off"
     )
-    for row in paints:
-        with Image.open(out / f"canvas-{row['draft']}.png") as screenshot:
+    evidence = [out / f"canvas-{row['draft']}.png" for row in paints]
+    if success:
+        evidence.append(out / "accepted.png")
+    for path in evidence:
+        with Image.open(path) as screenshot:
             # The fixture's title background must be present on the actual canvas.
             assert (
                 sum(
@@ -260,7 +271,7 @@ def run(args, root, server, initial, case):
                     if color == (220, 234, 242)
                 )
                 > 50
-            ), "Draft content was not painted"
+            ), f"Fixture content was not painted in {path.name}"
     project = next((root / case / "data/projects").iterdir())
     count = int(
         subprocess.check_output(["git", "-C", project, "rev-list", "--count", "HEAD"])
@@ -269,16 +280,21 @@ def run(args, root, server, initial, case):
     state = (project / ".centaur/state.json").read_text()
     assert '"localDraftFrame"' not in state and '"png"' not in state
     times = [round((p["monotonic"] - start[0]) * 1000) for p in paints]
-    return dict(
-        case=case,
-        firstUsefulMs=times[0] if times else None,
-        paintedMs=times,
-        intervalsMs=[b - a for a, b in zip(times, times[1:])],
-        completionMs=result["coordinatorMs"],
-        providerExchanges=server.exchanges,
-        gtkMaxRssKiB=max((p["gtkMaxRssKiB"] for p in paints), default=None),
-        commits=count,
-    )
+    return {
+        "case": case,
+        "firstUsefulMs": times[0] if times else None,
+        "paintedMs": times,
+        "intervalsMs": [b - a for a, b in itertools.pairwise(times)],
+        "completionMs": result["coordinatorMs"],
+        "acceptedPreviewMs": (
+            round(1000 * (float((out / "settled").read_text()) - start[0]))
+            if success
+            else None
+        ),
+        "providerExchanges": server.exchanges,
+        "gtkMaxRssKiB": max((p["gtkMaxRssKiB"] for p in paints), default=None),
+        "commits": count,
+    }
 
 
 def main():

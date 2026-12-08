@@ -380,7 +380,7 @@ QJsonObject AgentTools::submit(const QJsonObject &args) {
 }
 
 QJsonObject AgentTools::finish(const QByteArray &answer) const {
-    if (!settled || checking() || capturing())
+    if (!settled || checking() || capturing() || displayingCanvas)
         return {};
     const auto envelope = QJsonDocument::fromJson(answer).object();
     if (!m_submission.isEmpty())

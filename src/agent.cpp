@@ -629,7 +629,8 @@ void Agent::startPrepared(const QString &projectPath,const QJsonObject &state,co
     const QFileInfo checker(m_checkerPath);
     m_lastCanvasDigest.clear();
     const bool liveCreation=qEnvironmentVariableIntValue("CENTAUR_LIVE_DRAFT_CANVAS")==1 &&
-        state["creationPending"].toBool() && source.isEmpty();
+        state["creationPending"].toBool() && source.isEmpty() &&
+        (mode.isEmpty() || mode=="draft" || mode=="iterative" || mode=="hybrid");
     const bool hybrid=mode=="hybrid" && !liveCreation;
     const bool autoCheck=hybrid || mode=="iterative" || liveCreation;
     const bool editable=(mode=="draft" || autoCheck) && checker.isAbsolute() && checker.isFile() && checker.isExecutable();
