@@ -58,17 +58,28 @@ class Provider(gate["Provider"]):
             image = Image.open(io.BytesIO(png)).convert("RGB")
             assert image.size == (520, 460)
             # Measure the title in the actual pixels supplied to this model.
-            left = next(x for x in range(image.width) if image.getpixel((x, 1)) == (220, 234, 242))
+            left = next(
+                x
+                for x in range(image.width)
+                if image.getpixel((x, 1)) == (220, 234, 242)
+            )
             self.server.edges.append(left)
             (self.server.out / f"draft-{len(self.server.edges)}.png").write_bytes(png)
             self.server.images.append(hashlib.sha256(png).hexdigest())
-            delta = {"content": f"The title begins at {left} px. The editor starts at 24 px."}
+            delta = {
+                "content": f"The title begins at {left} px. The editor starts at 24 px."
+            }
         elif fixture["BRIEF"] in str(messages):
             assert not urls, "Pixels entered the editing conversation"
             calls = [m for m in body["messages"] if m["role"] == "tool"]
             n = len(calls)
             assert {t["function"]["name"] for t in body["tools"]} == {
-                "edit_app", "see_app", "submit_change", "check_app", "app_history", "read_app_files",
+                "edit_app",
+                "see_app",
+                "submit_change",
+                "check_app",
+                "app_history",
+                "read_app_files",
             }
             steps = [
                 ("edit_app", edit(0, "font-size: 15px", "font-size: 21px")),

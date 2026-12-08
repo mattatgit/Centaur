@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -26,7 +27,9 @@ class ActivityObserver:
 
     def open(self, data, project, environment):
         self.process = subprocess.Popen(
-            [*self.command, data, project, self.directory], env=environment, start_new_session=True
+            [*self.command, data, project, self.directory],
+            env=environment,
+            start_new_session=True,
         )
         until = time.monotonic() + 25
         while not (self.directory / "ready").exists():
@@ -248,7 +251,14 @@ def main():
         for arm in ("without-inspection", "with-inspection")
     ]
     (receipt / "report.json").write_text(json.dumps(results, indent=2))
-    print("Review report and before/after renders:", receipt)
+    archive = receipt / "phase3a-design-review.zip"
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as review:
+        review.write(receipt / "report.json", "report.json")
+        for arm in ("before", "without-inspection", "with-inspection"):
+            for filename in ("bundle.json", "initial.png", "typed.png"):
+                path = Path(arm, filename)
+                review.write(receipt / path, str(path))
+    print("Review report, disposable app sources and renderings:", archive)
 
 
 if __name__ == "__main__":

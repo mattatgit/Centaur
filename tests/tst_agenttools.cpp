@@ -79,6 +79,49 @@ class ToolTests : public QObject {
         qunsetenv("CENTAUR_AGENT_TOOLS");
         qunsetenv("CENTAUR_RPC_FIXTURE");
     }
+    void singleTurnVisionAuthority_data() {
+        QTest::addColumn<QString>("mode");
+        for (const char *mode : {"ok", "other-model", "text-only", "revoked", "wrong-reply-model"})
+            QTest::newRow(mode) << QString(mode);
+    }
+    void singleTurnVisionAuthority() {
+        QFETCH(QString, mode);
+        QTemporaryDir dir;
+        const auto python = QStandardPaths::findExecutable("python3");
+        QVERIFY(dir.isValid() && !python.isEmpty());
+        const auto marker = dir.filePath("received");
+        // The synthetic runtime records only whether the image reached its input.
+        const auto script = QStringLiteral(R"PY(
+import json, pathlib, sys
+mode, marker = sys.argv[1:]
+def emit(value):
+    print(json.dumps(value), flush=True)
+state = json.loads(input())
+assert state["type"] == "get_state"
+emit(dict(type="response", id="model", command="get_state", success=True, data=dict(model=dict(
+    provider="other" if mode == "other-model" else "test", id="notebook",
+    input=["text"] if mode == "text-only" else ["text", "image"]))))
+prompt = json.loads(input())
+assert prompt["type"] == "prompt" and len(prompt["images"]) == 1
+pathlib.Path(marker).touch()
+emit(dict(type="message_end", message=dict(role="assistant", provider="other" if mode=="wrong-reply-model" else "test",
+    model="notebook", stopReason="stop", content=[dict(type="text", text="Title inset is 4 px.")])))
+emit(dict(type="agent_end"))
+)PY");
+        DraftInspection inspection(nullptr);
+        bool done = false;
+        QString note;
+        inspection.review(
+            python, {"-c", script, mode, marker}, "test/notebook", "Align the title", {}, {{"type", "image"}},
+            [&] { return mode != "revoked"; },
+            [&](QString result) {
+                note = result;
+                done = true;
+            });
+        QTRY_VERIFY_WITH_TIMEOUT(done, 4000);
+        QCOMPARE(note, mode == "ok" ? QString("Title inset is 4 px.") : QString());
+        QCOMPARE(QFileInfo::exists(marker), mode == "ok" || mode == "wrong-reply-model");
+    }
     void onlyBoundSnapshotAndUniqueFrames() {
         auto session = request();
         const auto f = call("1", {{"file", "style.css"}, {"startLine", 2}, {"endLine", 2}});
