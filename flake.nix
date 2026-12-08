@@ -138,6 +138,7 @@
             exec ${candidate.refinementPython}/bin/python3 -I ${self}/scripts/controlled-tools/inspection_live.py \
               --candidate "${candidate}" --checker "${candidate.draftChecker}/bin/centaur-check-draft" \
               --probe "${candidate.precisionProbe}/bin/centaur-fixture-render" \
+              --systemd-run "${pkgs.systemd}/bin/systemd-run" \
               --view "${candidate.inspectionView}/bin/centaur-inspection-view" "$@"
           '';
           composer-peer-check = pkgs.writeShellScriptBin "composer-peer-check" ''

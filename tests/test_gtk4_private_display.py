@@ -6,9 +6,41 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "gtk4/embedding"))
 from private_display import display_number
+from private_runtime import require_resource_limits
 
 
 class DisplayStartupTests(unittest.TestCase):
+    def test_scope_requires_effective_cpu_memory_and_task_limits(self):
+        values = {
+            "cgroup": "0::/user.slice/private.scope",
+            "memory.max": "805306368",
+            "pids.max": "96",
+            "cpu.max": "100000 100000",
+        }
+
+        def read(path):
+            if path.name not in values:
+                raise FileNotFoundError(path)
+            return values[path.name]
+
+        with patch.object(Path, "read_text", read):
+            require_resource_limits()
+            for key, value in (
+                ("cpu.max", None),
+                ("cpu.max", "max 100000"),
+                ("cpu.max", "200000 100000"),
+                ("memory.max", "max"),
+                ("pids.max", "97"),
+                ("cgroup", "0::/"),
+            ):
+                with self.subTest(key=key, value=value), patch.dict(values):
+                    if value is None:
+                        del values[key]
+                    else:
+                        values[key] = value
+                    with self.assertRaises(ValueError):
+                        require_resource_limits()
+
     def test_digits_and_terminator_can_arrive_in_separate_reads(self):
         read, write = os.pipe()
         real_read = os.read

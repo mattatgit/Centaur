@@ -69,7 +69,7 @@ def render(probe, directory, bundle):
 
 def main():
     p = argparse.ArgumentParser()
-    for key in ("candidate", "checker", "probe", "view"):
+    for key in ("candidate", "checker", "probe", "view", "systemd-run"):
         p.add_argument("--" + key, required=True, type=Path)
     p.add_argument(
         "--authorise-pair",
@@ -84,6 +84,31 @@ def main():
     ):
         sys.exit("The authorised pair runs on the physical NixOS Framework.")
     os.umask(0o077)
+    limits = subprocess.run(
+        [
+            args.systemd_run,
+            "--user",
+            "--scope",
+            "--collect",
+            "--quiet",
+            "-p",
+            "MemoryMax=768M",
+            "-p",
+            "TasksMax=96",
+            "-p",
+            "CPUQuota=100%",
+            sys.executable,
+            "-I",
+            HERE.parents[1] / "gtk4/embedding/private_runtime.py",
+            "--check-limits",
+        ],
+        timeout=15,
+        check=False,
+    )
+    if limits.returncode:
+        sys.exit(
+            "Private rendering is unavailable in this user session. The model comparison has not started."
+        )
     receipt, args.model = live["settings"]()
     receipt = receipt.with_name("private-inspection-phase3a")
     receipt.mkdir(mode=0o700, parents=True, exist_ok=True)

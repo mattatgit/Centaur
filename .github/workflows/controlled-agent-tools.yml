@@ -83,7 +83,13 @@ jobs:
           checks=$(nix build --no-link --print-out-paths .#gtk4-preview.refinementCheck)
           viewer=$(nix build --no-link --print-out-paths .#gtk4-preview.inspectionView)
           render=$(nix build --no-link --print-out-paths .#gtk4-preview.precisionProbe)
-          sudo systemctl start "user@$(id -u).service"
+          # This disposable Ubuntu runner defaults to memory and pids only.
+          # Exercise the real CPU controller used by the private GTK scope.
+          service="user@$(id -u).service"
+          sudo mkdir -p "/run/systemd/system/$service.d"
+          printf '[Service]\nDelegate=cpu memory pids\n' | sudo tee "/run/systemd/system/$service.d/centaur-ci.conf" >/dev/null
+          sudo systemctl daemon-reload
+          sudo systemctl restart "$service"
           mkdir "$RUNNER_TEMP/measured"
           sudo unshare --net -- bash -ec '
             ip link set lo up
