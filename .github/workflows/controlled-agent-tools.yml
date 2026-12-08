@@ -13,7 +13,7 @@ jobs:
         include:
           - runner: ubuntu-24.04
             system: x86_64-linux
-          - runner: ubuntu-22.04-arm
+          - runner: ubuntu-24.04-arm
             system: aarch64-linux
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
@@ -27,13 +27,15 @@ jobs:
           uid=$(id -u)
           service="user@$uid.service"
           sudo systemctl start "$service"
-          # Enable CPU accounting down the disposable runner's user hierarchy.
-          # Keep the running user manager and verify the resulting kernel values.
-          sudo systemctl set-property --runtime "user-$uid.slice" CPUAccounting=yes
-          sudo systemctl set-property --runtime "$service" CPUAccounting=yes
-          group=$(systemctl show "$service" -p ControlGroup --value)
-          test -n "$group"
-          printf '+cpu' | sudo tee "/sys/fs/cgroup$group/cgroup.subtree_control" >/dev/null
+          # Delegate the real controller from the root of this disposable CI machine.
+          # Applying CPUAccounting alone does not enable cpu.max on cgroup v2.
+          for relative in "" /user.slice "/user.slice/user-$uid.slice" "/user.slice/user-$uid.slice/$service"; do
+            directory="/sys/fs/cgroup$relative"
+            cat "$directory/cgroup.controllers" "$directory/cgroup.subtree_control"
+            if ! grep -qw cpu "$directory/cgroup.subtree_control"; then
+              printf '+cpu' | sudo tee "$directory/cgroup.subtree_control" >/dev/null
+            fi
+          done
           export XDG_RUNTIME_DIR="/run/user/$uid"
           export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
           systemd-run --user --scope --quiet -p CPUQuota=100% -p TasksMax=96 -p MemoryMax=768M \
@@ -43,6 +45,14 @@ jobs:
           extra_nix_config: |
             extra-substituters = https://mattatgit-centaur.cachix.org
             extra-trusted-public-keys = mattatgit-centaur.cachix.org-1:ouvsfGud6lFrvNNxpE1S5yGkNFm9J2WKtnIm38OSQ58=
+      - name: Permit user namespaces for the pinned CI bubblewrap executable
+        if: matrix.system == 'aarch64-linux'
+        run: |
+          if test "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)" = 1; then
+            package=$(nix build --no-link --print-out-paths --inputs-from . nixpkgs#bubblewrap)
+            printf 'abi <abi/4.0>,\ninclude <tunables/global>\nprofile centaur-ci-bwrap "%s/bin/bwrap" flags=(unconfined) { userns, }\n' "$package" > "$RUNNER_TEMP/centaur-ci-bwrap"
+            sudo apparmor_parser -r "$RUNNER_TEMP/centaur-ci-bwrap"
+          fi
       - name: Retrieve and verify the exact signed runtime
         env:
           SYSTEM: ${{ matrix.system }}
