@@ -26,6 +26,7 @@ jobs:
         run: |
           uid=$(id -u)
           service="user@$uid.service"
+          sudo loginctl enable-linger "$(id -un)"
           sudo systemctl start "$service"
           # Delegate the real controller from the root of this disposable CI machine.
           # Applying CPUAccounting alone does not enable cpu.max on cgroup v2.
@@ -110,6 +111,7 @@ jobs:
           checks=$(nix build --no-link --print-out-paths .#gtk4-preview.refinementCheck)
           viewer=$(nix build --no-link --print-out-paths .#gtk4-preview.inspectionView)
           render=$(nix build --no-link --print-out-paths .#gtk4-preview.precisionProbe)
+          sudo systemctl start "user@$(id -u).service"
           mkdir "$RUNNER_TEMP/measured"
           sudo unshare --net -- bash -ec '
             ip link set lo up
@@ -123,6 +125,14 @@ jobs:
           ' sh "$(id -un)" "$python/bin/python3" "$PWD/scripts/controlled-tools" "$PWD/candidate/bin" \
             "$OMP" "$PWD/checker/bin/centaur-check-draft" "$xvfb/bin/xvfb-run" "$BASELINE/bin" "$RUNNER_TEMP/measured/comparison.jsonl" \
             "$checks/bin/centaur-refinement-check" "$render/bin/centaur-fixture-render" "$viewer/bin/centaur-inspection-view"
+      - name: Identify the synthetic worker failure on ARM
+        if: failure() && matrix.system == 'aarch64-linux'
+        run: |
+          if test -e checker/bin/centaur-check-draft; then
+            checks=$(nix build --no-link --print-out-paths .#gtk4-preview.refinementCheck)
+            "$checks/bin/centaur-refinement-check" --out "$RUNNER_TEMP/synthetic-worker-check.json" || true
+          fi
+          sudo journalctl -k -b --no-pager --grep='apparmor="DENIED".*(bwrap|userns)' -n 8
       - name: Save measured results
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
