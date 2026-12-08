@@ -65,24 +65,7 @@ class CanvasView(Centaur):
                     )
                     (out / "fresh").touch()
                 (out / "ready").touch()
-            if (
-                (self.shown or self.restarted)
-                and not self.data.get("busy")
-                and not self.project.get("agentActivity")
-            ) and (
-                self.project.get("creationPending")
-                or (self.backend and self.child_report.exists())
-            ):
-                if self.test_case == "existing":
-                    assert self.viewport.describe()["pan_x"] == 42
-                if (out / "settled").exists():
-                    return
-                painted_at = time.monotonic()
-                if not self.project.get("creationPending") and not self.save_canvas(
-                    "accepted"
-                ):
-                    return
-                (out / "settled").write_text(str(painted_at))
+            self.record_settlement()
             return
         canvas = self.draft_canvas
         number = canvas.frame["draft"]
@@ -130,6 +113,36 @@ class CanvasView(Centaur):
             self.service.process.terminate()
         elif self.test_case == "stop-after":
             GLib.idle_add(self.stop_request)
+
+    def record_settlement(self):
+        if (
+            not (self.shown or self.restarted)
+            or not self.data.get("connected")
+            or self.data.get("busy")
+            or self.project.get("agentActivity")
+            or (out / "settled").exists()
+        ):
+            return
+        if self.test_case in ("stop-after", "final-failure"):
+            marker = "stopped" if self.test_case == "stop-after" else "native check"
+            if not self.project.get("creationPending") or not any(
+                marker in message["text"].lower()
+                for message in self.project.get("messages", [])
+            ):
+                return
+        elif (
+            self.project.get("revision") != 2
+            or self.preview_key != (project, 2)
+            or not self.backend
+            or not self.child_report.exists()
+        ):
+            return
+        if self.test_case == "existing":
+            assert self.viewport.describe()["pan_x"] == 42
+        painted_at = time.monotonic()
+        if self.project.get("revision") == 2 and not self.save_canvas("accepted"):
+            return
+        (out / "settled").write_text(str(painted_at))
 
     def save_canvas(self, name):
         snapshot = Gtk.Snapshot.new()
