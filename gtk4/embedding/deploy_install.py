@@ -57,7 +57,7 @@ class NativeCheckError(ValueError):
         self.code = code
 
 
-def validate(config, identity, source, cancelled=None, *, inspect_documents=False, worker_stderr=subprocess.DEVNULL):
+def validate(config, identity, source, cancelled=None, *, inspect_documents=False, worker_stderr=subprocess.DEVNULL, worker_stdout=subprocess.DEVNULL):
     unit = 'centaur-deploy-' + uuid.uuid4().hex + '.scope'
     command = [config.get('systemdRun', '/run/current-system/sw/bin/systemd-run'), '--user', '--scope', '--collect', '--quiet', '--unit', unit,
                '-p', 'MemoryMax=768M', '-p', 'TasksMax=96', '-p', 'CPUQuota=100%', '-p', 'RuntimeMaxSec=30s',
@@ -68,7 +68,7 @@ def validate(config, identity, source, cancelled=None, *, inspect_documents=Fals
         run = f'/run/user/{os.getuid()}'
         env = dict(HOME=temp, TMPDIR=temp, PATH=config['validationPath'], XDG_RUNTIME_DIR=run,
                    DBUS_SESSION_BUS_ADDRESS='unix:path='+run+'/bus')
-        with subprocess.Popen(command, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+        with subprocess.Popen(command, env=env, stdin=subprocess.DEVNULL, stdout=worker_stdout,
                               stderr=worker_stderr, start_new_session=True) as child:
             try:
                 deadline = time.monotonic() + 35
@@ -84,9 +84,11 @@ def validate(config, identity, source, cancelled=None, *, inspect_documents=Fals
                     raise NativeCheckError(child.returncode)
                 return ()
             finally:
-                if child.poll() is None:
+                interrupted = child.poll() is None
+                if interrupted:
                     with contextlib.suppress(ProcessLookupError):
                         os.killpg(child.pid, signal.SIGKILL)
+                if interrupted or config.get('stopScope'):
                     subprocess.run([config.get('systemctl', '/run/current-system/sw/bin/systemctl'), '--user', 'stop', unit],
                                    env=env, timeout=8, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 

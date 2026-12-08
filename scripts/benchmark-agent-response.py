@@ -131,6 +131,8 @@ def sample(args, root, task, fixture=None, *, replay_direct=True, timeout_second
                     ['-c', 'user.name=Benchmark', '-c', 'user.email=bench@invalid', 'commit', '-qm', 'Start editor']):
         subprocess.run(['git', '-C', str(project), *command], check=True, stdout=subprocess.DEVNULL)
     fields = {}
+    if fixture and fixture.get("inspectDraft"):
+        fields["inspectionModel"] = args.model
     if task == 'visual' or (fixture and fixture.get('image')):
         image = reference_png()
         digest = hashlib.sha256(image).hexdigest()

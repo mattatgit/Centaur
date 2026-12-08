@@ -390,8 +390,13 @@ void Controller::renameProject(const QString &id, const QString &name) {
 void Controller::deleteProject(const QString &id) {
     route(id, {{"type", "delete"}});
 }
-bool Controller::sendMessage(const QString &text, const QString &image, int imageRevision, const QJsonObject &comment, const QJsonArray &attachments, const QString &clientId) {
-    return route(m_projectId, {{"type", "message"}, {"text", text}, {"image", image}, {"imageRevision", imageRevision}, {"comment", comment}, {"attachments", attachments}, {"clientId",clientId}});
+bool Controller::sendMessage(const QString &text, const QString &image, int imageRevision, const QJsonObject &comment, const QJsonArray &attachments, const QString &clientId, const QString &inspectionModel) {
+    QJsonObject body{{"type", "message"}, {"text", text}, {"image", image}, {"imageRevision", imageRevision}, {"comment", comment}, {"attachments", attachments}, {"clientId",clientId}};
+    if (!inspectionModel.isEmpty()) {
+        if (remoteProject()) return false;
+        body["inspectionModel"]=inspectionModel;
+    }
+    return route(m_projectId,body);
 }
 void Controller::addAnnotation(const QVariantMap &annotation) { command({{"type", "annotation"}, {"annotation", QJsonObject::fromVariantMap(annotation)}}); }
 bool Controller::submitAnnotation(const QJsonObject &annotation, int revision) {

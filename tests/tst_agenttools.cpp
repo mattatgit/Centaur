@@ -1,5 +1,8 @@
 #include "agent.h"
+#include <QBuffer>
+#include <QCryptographicHash>
 #include <QFile>
+#include <QImage>
 #include <QJsonDocument>
 #include <QSignalSpy>
 #include <QStandardPaths>
@@ -7,213 +10,313 @@
 #include <QtTest>
 
 class ToolTests : public QObject {
-    Q_OBJECT
-    static QJsonObject call(QString id, QJsonObject args) {
-        return {{"type", "host_tool_call"},
-                {"id", id},
-                {"toolCallId", "model-" + id},
-                {"toolName", "read_app_files"},
-                {"arguments", args}};
+  Q_OBJECT
+  static QJsonObject call(QString id, QJsonObject args) {
+    return {{"type", "host_tool_call"},
+            {"id", id},
+            {"toolCallId", "model-" + id},
+            {"toolName", "read_app_files"},
+            {"arguments", args}};
+  }
+  static QJsonObject data(const QJsonObject &reply) {
+    return QJsonDocument::fromJson(reply["result"]
+                                       .toObject()["content"]
+                                       .toArray()[0]
+                                       .toObject()["text"]
+                                       .toString()
+                                       .toUtf8())
+        .object();
+  }
+  static AgentTools request() {
+    QJsonObject files{{"style.css", "one\ntwo\nthree"},
+                      {"app.ui", "window"},
+                      {"app.py", "python"}};
+    return AgentTools("host-run", {{"revision", 7}}, {{"files", files}});
+  }
+private slots:
+  void rpcGate_data() {
+    QTest::addColumn<QString>("mode");
+    for (const auto name :
+         {"normal", "cancel", "second", "duplicate", "length", "incomplete",
+          "unrelated", "failed", "late", "after-end", "fragment"})
+      QTest::newRow(name) << QString(name);
+  }
+  void rpcGate() {
+    QFETCH(QString, mode);
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    const auto program = tmp.filePath("omp");
+    QFile script(":/fixtures/tool-rpc.py"), target(program);
+    QVERIFY(script.open(QFile::ReadOnly));
+    script.readLine();
+    const auto interpreter = QStandardPaths::findExecutable("python3");
+    QVERIFY(!interpreter.isEmpty());
+    QVERIFY(target.open(QFile::WriteOnly));
+    target.write("#!" + interpreter.toUtf8() + '\n' + script.readAll());
+    target.close();
+    QVERIFY(QFile::setPermissions(
+        program, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+    qputenv("CENTAUR_AGENT", program.toUtf8());
+    qputenv("CENTAUR_AGENT_TOOLS", "read-only");
+    qputenv("CENTAUR_RPC_FIXTURE", mode.toUtf8());
+    Agent agent(nullptr, 3000);
+    bool current = true;
+    agent.toolBaseCurrent = [&](const QString &key) {
+      return current && key == "test-run";
+    };
+    agent.admitToolPrompt = agent.toolBaseCurrent;
+    bool read = false;
+    connect(&agent, &Agent::progress, &agent, [&](const QJsonObject &event) {
+      if (event["phase"] != "reading_style.css")
+        return;
+      read = true;
+      if (mode == "second")
+        current = false;
+      if (mode == "cancel")
+        QTimer::singleShot(0, &agent, &Agent::cancel);
+    });
+    QSignalSpy success(&agent, &Agent::resultReady),
+        failed(&agent, &Agent::failureReady);
+    const QJsonObject state{
+        {"id", "owned"}, {"appFormat", "gtk4-v1"}, {"revision", 3}};
+    const QJsonObject files{{"app.ui", "xml"},
+                            {"app.py", "python"},
+                            {"style.css", "original-private-marker"}};
+    const auto source =
+        QJsonDocument(QJsonObject{{"format", "gtk4-v1"}, {"files", files}})
+            .toJson();
+    agent.ask(tmp.path(), state, QString::fromUtf8(source), {}, "test-run");
+    QTRY_VERIFY_WITH_TIMEOUT(!agent.busy(), 5000);
+    QVERIFY(read);
+    QCOMPARE(success.size(), mode == "normal" ? 1 : 0);
+    QCOMPARE(failed.size(), mode == "normal" || mode == "cancel" ? 0 : 1);
+    qunsetenv("CENTAUR_AGENT");
+    qunsetenv("CENTAUR_AGENT_TOOLS");
+    qunsetenv("CENTAUR_RPC_FIXTURE");
+  }
+  void onlyBoundSnapshotAndUniqueFrames() {
+    auto session = request();
+    const auto f =
+        call("1", {{"file", "style.css"}, {"startLine", 2}, {"endLine", 2}});
+    QVERIFY(session.dispatch(f, "host-run").isEmpty());
+    session.prompted = true;
+    QVERIFY(session.dispatch(f, "other-run").isEmpty());
+    const auto result = data(session.dispatch(f, "host-run"));
+    QCOMPARE(result["revision"].toInt(), 7);
+    QCOMPARE(result["text"].toString(), "two");
+    QCOMPARE(result["startLine"].toInt(), 2);
+    QVERIFY(!result["truncated"].toBool());
+    QVERIFY(session.dispatch(f, "host-run").isEmpty());
+    auto replay = f;
+    replay["id"] = "2";
+    QVERIFY(session.dispatch(replay, "host-run").isEmpty());
+    session.ended = true;
+    QVERIFY(session.dispatch(call("3", {{"file", "app.ui"}}), "host-run")
+                .isEmpty());
+  }
+  void invalidArguments() {
+    auto session = request();
+    session.prompted = true;
+    const QList<QJsonObject> invalid{
+        {{"file", "README.md"}},
+        {{"file", "style.css"}, {"project", "different"}},
+        {{"file", "style.css"}, {"revision", 8}},
+        {{"file", "app.py"}, {"startLine", 0}},
+        {{"file", "app.py"}, {"endLine", 161}},
+        {{"file", "style.css"}, {"startLine", 1.25}},
+        {{"file", "style.css"}, {"startLine", "1"}}};
+    int index = 0;
+    for (const auto &args : invalid) {
+      auto result =
+          session.dispatch(call(QString::number(++index), args), "host-run");
+      QVERIFY(result["isError"].toBool());
+      QVERIFY(!data(result).contains("text"));
     }
-    static QJsonObject data(const QJsonObject &reply) {
-        return QJsonDocument::fromJson(
-                   reply["result"].toObject()["content"].toArray()[0].toObject()["text"].toString().toUtf8())
-            .object();
-    }
-    static AgentTools request() {
-        QJsonObject files{{"style.css", "one\ntwo\nthree"}, {"app.ui", "window"}, {"app.py", "python"}};
-        return AgentTools("host-run", {{"revision", 7}}, {{"files", files}});
-    }
-  private slots:
-    void rpcGate_data() {
-        QTest::addColumn<QString>("mode");
-        for (const auto name : {"normal", "cancel", "second", "duplicate", "length", "incomplete",
-                                "unrelated", "failed", "late", "after-end", "fragment"})
-            QTest::newRow(name) << QString(name);
-    }
-    void rpcGate() {
-        QFETCH(QString, mode);
-        QTemporaryDir tmp;
-        QVERIFY(tmp.isValid());
-        const auto program = tmp.filePath("omp");
-        QFile script(":/fixtures/tool-rpc.py"), target(program);
-        QVERIFY(script.open(QFile::ReadOnly));
-        script.readLine();
-        const auto interpreter = QStandardPaths::findExecutable("python3");
-        QVERIFY(!interpreter.isEmpty());
-        QVERIFY(target.open(QFile::WriteOnly));
-        target.write("#!" + interpreter.toUtf8() + '\n' + script.readAll());
-        target.close();
-        QVERIFY(QFile::setPermissions(program, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
-        qputenv("CENTAUR_AGENT", program.toUtf8());
-        qputenv("CENTAUR_AGENT_TOOLS", "read-only");
-        qputenv("CENTAUR_RPC_FIXTURE", mode.toUtf8());
-        Agent agent(nullptr, 3000);
-        bool current = true;
-        agent.toolBaseCurrent = [&](const QString &key) { return current && key == "test-run"; };
-        agent.admitToolPrompt = agent.toolBaseCurrent;
-        bool read = false;
-        connect(&agent, &Agent::progress, &agent, [&](const QJsonObject &event) {
-            if (event["phase"] != "reading_style.css")
-                return;
-            read = true;
-            if (mode == "second")
-                current = false;
-            if (mode == "cancel")
-                QTimer::singleShot(0, &agent, &Agent::cancel);
-        });
-        QSignalSpy success(&agent, &Agent::resultReady), failed(&agent, &Agent::failureReady);
-        const QJsonObject state{{"id", "owned"}, {"appFormat", "gtk4-v1"}, {"revision", 3}};
-        const QJsonObject files{
-            {"app.ui", "xml"}, {"app.py", "python"}, {"style.css", "original-private-marker"}};
-        const auto source = QJsonDocument(QJsonObject{{"format", "gtk4-v1"}, {"files", files}}).toJson();
-        agent.ask(tmp.path(), state, QString::fromUtf8(source), {}, "test-run");
-        QTRY_VERIFY_WITH_TIMEOUT(!agent.busy(), 5000);
-        QVERIFY(read);
-        QCOMPARE(success.size(), mode == "normal" ? 1 : 0);
-        QCOMPARE(failed.size(), mode == "normal" || mode == "cancel" ? 0 : 1);
-        qunsetenv("CENTAUR_AGENT");
-        qunsetenv("CENTAUR_AGENT_TOOLS");
-        qunsetenv("CENTAUR_RPC_FIXTURE");
-    }
-    void onlyBoundSnapshotAndUniqueFrames() {
-        auto session = request();
-        const auto f = call("1", {{"file", "style.css"}, {"startLine", 2}, {"endLine", 2}});
-        QVERIFY(session.dispatch(f, "host-run").isEmpty());
-        session.prompted = true;
-        QVERIFY(session.dispatch(f, "other-run").isEmpty());
-        const auto result = data(session.dispatch(f, "host-run"));
-        QCOMPARE(result["revision"].toInt(), 7);
-        QCOMPARE(result["text"].toString(), "two");
-        QCOMPARE(result["startLine"].toInt(), 2);
-        QVERIFY(!result["truncated"].toBool());
-        QVERIFY(session.dispatch(f, "host-run").isEmpty());
-        auto replay = f;
-        replay["id"] = "2";
-        QVERIFY(session.dispatch(replay, "host-run").isEmpty());
-        session.ended = true;
-        QVERIFY(session.dispatch(call("3", {{"file", "app.ui"}}), "host-run").isEmpty());
-    }
-    void invalidArguments() {
-        auto session = request();
-        session.prompted = true;
-        const QList<QJsonObject> invalid{{{"file", "README.md"}},
-                                         {{"file", "style.css"}, {"project", "different"}},
-                                         {{"file", "style.css"}, {"revision", 8}},
-                                         {{"file", "app.py"}, {"startLine", 0}},
-                                         {{"file", "app.py"}, {"endLine", 161}},
-                                         {{"file", "style.css"}, {"startLine", 1.25}},
-                                         {{"file", "style.css"}, {"startLine", "1"}}};
-        int index = 0;
-        for (const auto &args : invalid) {
-            auto result = session.dispatch(call(QString::number(++index), args), "host-run");
-            QVERIFY(result["isError"].toBool());
-            QVERIFY(!data(result).contains("text"));
-        }
-        QVERIFY(session.dispatch(call("oversize", {{"file", QString(2049, 'x')}}), "host-run").isEmpty());
-        auto malformed = call("malformed", {});
-        malformed["arguments"] = QJsonArray{};
-        QVERIFY(session.dispatch(malformed, "host-run").isEmpty());
-    }
-    void draftHasToMatchTheSuccessfulCheck() {
-        const QJsonObject files{{"app.py", "python"}, {"app.ui", "<interface/>"}, {"style.css", "style"}};
-        const QJsonObject bundle{{"format", "gtk4-v1"},
-                                 {"files", files},
-                                 {"width", 600},
-                                 {"height", 842},
-                                 {"designSystem", "centaur-basic-v1"}};
-        AgentTools draft("run", {{"revision", 5}}, bundle, AgentPrompt::Contract::Draft);
-        draft.prompted = true;
-        int seq = 0;
-        auto invoke = [&](QString name, QJsonObject args) {
-            auto f = call(QString::number(++seq), args);
-            f["toolName"] = name;
-            return draft.dispatch(f, "run");
-        };
-        auto width = [](int version, int pixels) {
-            return QJsonObject{
-                {"draft", version}, {"edits", QJsonArray{}}, {"windowSize", QJsonObject{{"width", pixels}}}};
-        };
-        QJsonObject finish{{"draft", 1}, {"message", "Adjusted width"}, {"conflict", QJsonValue::Null}};
-        QVERIFY(invoke("submit_change", finish)["isError"].toBool());
-        QCOMPARE(data(invoke("edit_app", width(0, 612)))["draft"].toInt(), 1);
-        QVERIFY(invoke("edit_app", width(0, 622))["isError"].toBool());
-        QVERIFY(invoke("submit_change", finish)["isError"].toBool());
-        QVERIFY(invoke("check_app", {{"draft", 1}}).isEmpty());
-        QVERIFY(draft.checking());
-        QVERIFY(invoke("edit_app", width(1, 620))["isError"].toBool());
-        QVERIFY(draft.checked(22)["isError"].toBool());
-        QVERIFY(invoke("submit_change", finish)["isError"].toBool());
-        QVERIFY(invoke("check_app", {{"draft", 1}}).isEmpty());
-        QVERIFY(data(draft.checked(0))["valid"].toBool());
-        QCOMPARE(data(invoke("edit_app", width(1, 620)))["draft"].toInt(), 2);
-        finish["draft"] = 2;
-        QVERIFY(invoke("submit_change", finish)["isError"].toBool());
-        QVERIFY(invoke("check_app", {{"draft", 2}}).isEmpty());
-        QVERIFY(data(draft.checked(0))["valid"].toBool());
-        auto invalidVote = finish;
-        invalidVote.remove("conflict");
-        QVERIFY(invoke("submit_change", invalidVote)["isError"].toBool());
-        finish["conflict"] =
-            QJsonObject{{"reason", "Different required widths"}, {"authors", QJsonArray{"Host", "Guest"}}};
-        QCOMPARE(data(invoke("submit_change", finish))["status"].toString(), "prepared");
-        QVERIFY(invoke("submit_change", finish).isEmpty());
-        QVERIFY(invoke("edit_app", width(2, 660)).isEmpty());
-        const QByteArray submitted = R"({"kind":"submitted"})";
-        QVERIFY(draft.finish(submitted).isEmpty());
-        draft.settled = true;
-        QVERIFY(draft.finish(R"({"kind":"question","message":"other"})").isEmpty());
-        const auto result = draft.finish(submitted);
-        QCOMPARE(result["gtk"].toObject()["width"].toInt(), 620);
-        QCOMPARE(result["gtk"].toObject()["files"].toObject(), files);
-        QCOMPARE(result["conflict"], finish["conflict"]);
-        QCOMPARE(bundle["width"].toInt(), 600);
-    }
-    void hybridDirectSubmissionRequiresAnUntouchedDraft() {
-        const QJsonObject bundle{
-            {"format", "gtk4-v1"},
-            {"width", 600},
-            {"height", 842},
-            {"designSystem", "test"},
-            {"files", QJsonObject{{"app.ui", "u"}, {"app.py", "p"}, {"style.css", "s"}}}};
-        AgentTools draft("r", {{"revision", 2}}, bundle, AgentPrompt::Contract::Hybrid);
-        draft.prompted = true;
-        draft.settled = true;
-        const QJsonObject patch{{"kind", "patch"},
-                                {"message", "Resize"},
-                                {"baseSha256", QString(64, 'a')},
-                                {"conflict", QJsonValue::Null},
+    QVERIFY(session
+                .dispatch(call("oversize", {{"file", QString(2049, 'x')}}),
+                          "host-run")
+                .isEmpty());
+    auto malformed = call("malformed", {});
+    malformed["arguments"] = QJsonArray{};
+    QVERIFY(session.dispatch(malformed, "host-run").isEmpty());
+  }
+  void draftHasToMatchTheSuccessfulCheck() {
+    const QJsonObject files{{"app.py", "python"},
+                            {"app.ui", "<interface/>"},
+                            {"style.css", "style"}};
+    const QJsonObject bundle{{"format", "gtk4-v1"},
+                             {"files", files},
+                             {"width", 600},
+                             {"height", 842},
+                             {"designSystem", "centaur-basic-v1"}};
+    AgentTools draft("run", {{"revision", 5}}, bundle,
+                     AgentPrompt::Contract::Draft);
+    draft.prompted = true;
+    int seq = 0;
+    auto invoke = [&](QString name, QJsonObject args) {
+      auto f = call(QString::number(++seq), args);
+      f["toolName"] = name;
+      return draft.dispatch(f, "run");
+    };
+    auto width = [](int version, int pixels) {
+      return QJsonObject{{"draft", version},
+                         {"edits", QJsonArray{}},
+                         {"windowSize", QJsonObject{{"width", pixels}}}};
+    };
+    QJsonObject finish{{"draft", 1},
+                       {"message", "Adjusted width"},
+                       {"conflict", QJsonValue::Null}};
+    QVERIFY(invoke("submit_change", finish)["isError"].toBool());
+    QCOMPARE(data(invoke("edit_app", width(0, 612)))["draft"].toInt(), 1);
+    QVERIFY(invoke("edit_app", width(0, 622))["isError"].toBool());
+    QVERIFY(invoke("submit_change", finish)["isError"].toBool());
+    QVERIFY(invoke("check_app", {{"draft", 1}}).isEmpty());
+    QVERIFY(draft.checking());
+    QVERIFY(invoke("edit_app", width(1, 620))["isError"].toBool());
+    QVERIFY(draft.checked(22)["isError"].toBool());
+    QVERIFY(invoke("submit_change", finish)["isError"].toBool());
+    QVERIFY(invoke("check_app", {{"draft", 1}}).isEmpty());
+    QVERIFY(data(draft.checked(0))["valid"].toBool());
+    QCOMPARE(data(invoke("edit_app", width(1, 620)))["draft"].toInt(), 2);
+    finish["draft"] = 2;
+    QVERIFY(invoke("submit_change", finish)["isError"].toBool());
+    QVERIFY(invoke("check_app", {{"draft", 2}}).isEmpty());
+    QVERIFY(data(draft.checked(0))["valid"].toBool());
+    auto invalidVote = finish;
+    invalidVote.remove("conflict");
+    QVERIFY(invoke("submit_change", invalidVote)["isError"].toBool());
+    finish["conflict"] = QJsonObject{{"reason", "Different required widths"},
+                                     {"authors", QJsonArray{"Host", "Guest"}}};
+    QCOMPARE(data(invoke("submit_change", finish))["status"].toString(),
+             "prepared");
+    QVERIFY(invoke("submit_change", finish).isEmpty());
+    QVERIFY(invoke("edit_app", width(2, 660)).isEmpty());
+    const QByteArray submitted = R"({"kind":"submitted"})";
+    QVERIFY(draft.finish(submitted).isEmpty());
+    draft.settled = true;
+    QVERIFY(draft.finish(R"({"kind":"question","message":"other"})").isEmpty());
+    const auto result = draft.finish(submitted);
+    QCOMPARE(result["gtk"].toObject()["width"].toInt(), 620);
+    QCOMPARE(result["gtk"].toObject()["files"].toObject(), files);
+    QCOMPARE(result["conflict"], finish["conflict"]);
+    QCOMPARE(bundle["width"].toInt(), 600);
+  }
+  void inspectionRequiresExactCheckedSnapshotAndLiveAuthority() {
+    const QJsonObject state{
+        {"revision", 3}, {"id", "project"}, {"logicalRequestId", "request"}};
+    const QJsonObject bundle{{"format", "gtk4-v1"},
+                             {"width", 160},
+                             {"height", 180},
+                             {"designSystem", "test"},
+                             {"files", QJsonObject{{"app.py", "py"},
+                                                   {"app.ui", "xml"},
+                                                   {"style.css", "css"}}}};
+    AgentTools noGrant("run", state, bundle, AgentPrompt::Contract::Iterative);
+    QVERIFY(!noGrant.names().contains("see_app"));
+    AgentTools tools("run", state, bundle, AgentPrompt::Contract::Iterative,
+                     true);
+    QVERIFY(tools.names().contains("see_app"));
+    tools.prompted = true;
+    int calls = 0;
+    auto invoke = [&](const QString &name, QJsonObject args) {
+      auto frame = call(QString::number(++calls), args);
+      frame["toolName"] = name;
+      return tools.dispatch(frame, "run");
+    };
+    QVERIFY(invoke("see_app", {{"draft", 0}})["isError"].toBool());
+    QVERIFY(invoke("check_app", {{"draft", 0}}).isEmpty());
+    QVERIFY(!tools.checked(0)["isError"].toBool());
+    QVERIFY(invoke("see_app", {{"draft", 0}, {"display", ":0"}})["isError"]
+                .toBool());
+    QVERIFY(invoke("see_app", {{"draft", 0}}).isEmpty());
+    QVERIFY(tools.capturing());
+    QVERIFY(invoke("edit_app", {{"draft", 0}})["isError"].toBool());
+    QImage image(160, 180, QImage::Format_RGB32);
+    image.fill(Qt::blue);
+    QBuffer encoded;
+    encoded.open(QIODevice::WriteOnly);
+    QVERIFY(image.save(&encoded, "PNG"));
+    const auto digest = QCryptographicHash::hash(
+        QJsonDocument(bundle).toJson(QJsonDocument::Compact),
+        QCryptographicHash::Sha256);
+    QVERIFY(tools.captured(encoded.data(), "stale source")["isError"].toBool());
+    QVERIFY(invoke("see_app", {{"draft", 0}}).isEmpty());
+    const auto reply = tools.captured(encoded.data(), digest);
+    const auto metadata = data(reply);
+    QCOMPARE(metadata["request"], "request");
+    QCOMPARE(metadata["revision"], 3);
+    QCOMPARE(metadata["draft"], 0);
+    QCOMPARE(metadata["sourceSha256"].toString().toLatin1(), digest.toHex());
+    QCOMPARE(metadata["width"], 160);
+    QCOMPARE(metadata["height"], 180);
+    QCOMPARE(QByteArray::fromBase64(reply["result"]
+                                        .toObject()["content"]
+                                        .toArray()[1]
+                                        .toObject()["data"]
+                                        .toString()
+                                        .toLatin1()),
+             encoded.data());
+    QVERIFY(tools.captured(encoded.data(), digest).isEmpty());
+    QVERIFY(invoke("see_app", {{"draft", 0}})["isError"].toBool());
+    QVERIFY(invoke("edit_app", {{"draft", 0},
                                 {"edits", QJsonArray{}},
-                                {"windowSize", QJsonObject{{"width", 612}}}};
-        const auto direct = QJsonDocument(patch).toJson();
-        QCOMPARE(draft.finish(direct), patch);
-        draft.settled = false;
-        QVERIFY(draft.finish(direct).isEmpty());
-        auto f =
-            call("1", {{"draft", 0}, {"edits", QJsonArray{}}, {"windowSize", QJsonObject{{"width", 612}}}});
-        f["toolName"] = "edit_app";
-        QVERIFY(draft.dispatch(f, "r").isEmpty());
-        QVERIFY(draft.checking());
-        QVERIFY(data(draft.checked(0))["valid"].toBool());
-        auto check = call("2", {{"draft", 1}});
-        check["toolName"] = "check_app";
-        QVERIFY(data(draft.dispatch(check, "r"))["valid"].toBool());
-        QCOMPARE(draft.metrics()["checks"].toInt(), 1);
-        draft.settled = true;
-        QVERIFY(draft.finish(direct).isEmpty());
-    }
+                                {"windowSize", QJsonObject{{"width", 300}}}})
+                .isEmpty());
+    QVERIFY(invoke("see_app", {{"draft", 0}})["isError"].toBool());
+    tools.checked(0);
+    QVERIFY(invoke("see_app", {{"draft", 1}})["isError"].toBool());
+  }
+  void hybridDirectSubmissionRequiresAnUntouchedDraft() {
+    const QJsonObject bundle{
+        {"format", "gtk4-v1"},
+        {"width", 600},
+        {"height", 842},
+        {"designSystem", "test"},
+        {"files",
+         QJsonObject{{"app.ui", "u"}, {"app.py", "p"}, {"style.css", "s"}}}};
+    AgentTools draft("r", {{"revision", 2}}, bundle,
+                     AgentPrompt::Contract::Hybrid);
+    draft.prompted = true;
+    draft.settled = true;
+    const QJsonObject patch{{"kind", "patch"},
+                            {"message", "Resize"},
+                            {"baseSha256", QString(64, 'a')},
+                            {"conflict", QJsonValue::Null},
+                            {"edits", QJsonArray{}},
+                            {"windowSize", QJsonObject{{"width", 612}}}};
+    const auto direct = QJsonDocument(patch).toJson();
+    QCOMPARE(draft.finish(direct), patch);
+    draft.settled = false;
+    QVERIFY(draft.finish(direct).isEmpty());
+    auto f = call("1", {{"draft", 0},
+                        {"edits", QJsonArray{}},
+                        {"windowSize", QJsonObject{{"width", 612}}}});
+    f["toolName"] = "edit_app";
+    QVERIFY(draft.dispatch(f, "r").isEmpty());
+    QVERIFY(draft.checking());
+    QVERIFY(data(draft.checked(0))["valid"].toBool());
+    auto check = call("2", {{"draft", 1}});
+    check["toolName"] = "check_app";
+    QVERIFY(data(draft.dispatch(check, "r"))["valid"].toBool());
+    QCOMPARE(draft.metrics()["checks"].toInt(), 1);
+    draft.settled = true;
+    QVERIFY(draft.finish(direct).isEmpty());
+  }
 
-    void boundedResultsAndCalls() {
-        const auto file = QString("ok\n").repeated(200);
-        AgentTools session("id", {{"revision", 1}}, {{"files", QJsonObject{{"app.py", file}}}});
-        session.prompted = true;
-        for (int i = 0; i < 24; ++i) {
-            const auto result = data(session.dispatch(call(QString::number(i), {{"file", "app.py"}}), "id"));
-            QCOMPARE(result["endLine"].toInt(), 160);
-            QVERIFY(result["truncated"].toBool());
-        }
-        QVERIFY(session.dispatch(call("limit", {{"file", "app.py"}}), "id").isEmpty());
+  void boundedResultsAndCalls() {
+    const auto file = QString("ok\n").repeated(200);
+    AgentTools session("id", {{"revision", 1}},
+                       {{"files", QJsonObject{{"app.py", file}}}});
+    session.prompted = true;
+    for (int i = 0; i < 24; ++i) {
+      const auto result = data(session.dispatch(
+          call(QString::number(i), {{"file", "app.py"}}), "id"));
+      QCOMPARE(result["endLine"].toInt(), 160);
+      QVERIFY(result["truncated"].toBool());
     }
+    QVERIFY(
+        session.dispatch(call("limit", {{"file", "app.py"}}), "id").isEmpty());
+  }
 };
 QTEST_GUILESS_MAIN(ToolTests)
 #include "tst_agenttools.moc"

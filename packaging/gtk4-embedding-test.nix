@@ -28,6 +28,14 @@ let
     inherit pkgs;
     worker = ../scripts/controlled-tools/render_worker.py;
   });
+  inspectionRuntime = privateRuntime (import ./standalone-runtime.nix {
+    inherit pkgs;
+    worker = ../gtk4/embedding/draft_window.py;
+  });
+  captureObserver = pkgs.writeShellScriptBin "standalone-launch" ''
+    exec ${pkgs.python3.withPackages (p: [ p.pillow p.python-xlib ])}/bin/python3 -I ${../gtk4/embedding/draft_capture.py} \
+      ${../gtk4/embedding} ${pkgs.xorg-server}/bin/Xvfb ${inspectionRuntime} "$@"
+  '';
   precisionProbe = pkgs.writeShellScriptBin "centaur-fixture-render" ''
     export XDG_RUNTIME_DIR=/run/user/$(${pkgs.coreutils}/bin/id -u)
     export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
@@ -43,7 +51,7 @@ let
     destination = "/bin/centaur-check-draft";
     text = ''
       #!${pkgs.python3}/bin/python3 -I
-      import os, select, sys, uuid
+      import os, select, subprocess, sys, uuid
       from pathlib import Path
       sys.path.insert(0, '${../gtk4/embedding}')
       from deploy_install import NativeCheckError, validate
@@ -51,9 +59,14 @@ let
                 'privateDisplay': ['${pkgs.python3}/bin/python3', '-I', '${../gtk4/embedding/private_display.py}',
                                    '${pkgs.xorg-server}/bin/Xvfb'], 'runtime': '${privateRuntime draftRuntime}',
                 'validationPath': '${pkgs.lib.makeBinPath [ pkgs.coreutils pkgs.xauth pkgs.xorg-server pkgs.util-linux ]}'}
+      if len(sys.argv) == 3 and sys.argv[2] == "--capture":
+          config.update(privateDisplay=[], runtime='${captureObserver}', stopScope=True)
+      elif len(sys.argv) != 2:
+          sys.exit(2)
       try:
           validate(config, 'org.centaur.App' + uuid.uuid4().hex, Path(sys.argv[1]).resolve(strict=True),
-                   cancelled=lambda: bool(select.select([0], [], [], 0)[0]))
+                   cancelled=lambda: bool(select.select([0], [], [], 0)[0]),
+                   worker_stdout=sys.stdout if config.get('stopScope') else subprocess.DEVNULL)
       except NativeCheckError as error:
           sys.exit(error.code if error.code in (21, 22, 23, 24, 25, 26) else 1)
       except (InterruptedError, OSError, ValueError, TimeoutError):

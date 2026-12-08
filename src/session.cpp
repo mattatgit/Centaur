@@ -194,6 +194,9 @@ Session::Session(const QString &root, QObject *parent, int agentDeadlineMs, int 
         if (m_agentProject.isEmpty() || run!=m_expectedAgentRun) return false;
         const auto state = m_workspace.load(m_agentProject);
         const auto active = state["activeRequest"].toObject();
+        if (active["privateInspection"].toBool() && (!m_inspectionClient ||
+            m_inspectionClient->state()!=QLocalSocket::ConnectedState || m_inspectionProject!=m_agentProject ||
+            m_inspectionMessage!=active["messageId"].toString())) return false;
         return !active["id"].toString().isEmpty() && active["id"]==m_activeRequest["id"] &&
                sameRecoveryBase(m_agentProject,state);
     };
@@ -506,6 +509,14 @@ void Session::acceptConnection() {
         m_peers.insert(peer);
         connect(peer, &QLocalSocket::readyRead, this, [this, peer] { read(peer); });
         connect(peer, &QLocalSocket::disconnected, this, [this, peer] {
+            if (m_inspectionClient==peer) {
+                m_inspectionClient.clear();
+                if (!m_agentProject.isEmpty() && m_agentProject==m_inspectionProject &&
+                    m_activeRequest["messageId"].toString()==m_inspectionMessage) {
+                    m_agent.cancel();
+                    agentError("The private inspection request ended when its author disconnected.", "inspection_disconnected");
+                }
+            }
             m_peers.remove(peer); m_buffers.remove(peer); peer->deleteLater();
             publish(); // Refresh the updater's other-window gate immediately.
         });
@@ -737,6 +748,13 @@ void Session::handle(const QJsonObject &command, QIODevice *sender) {
             reply(sender, {{"type", "invitation"}, {"projectId", id}, {"code", code}});
         } else if (!m_network->stopSharing(id, &error)) { fail(error); return; }
     } else if (type == "message") {
+        const bool inspect=command.contains("inspectionModel");
+        if (inspect && (!m_peers.contains(qobject_cast<QLocalSocket *>(sender)) ||
+                !command["inspectionModel"].toString().contains('/') || m_inspectionClient ||
+                !m_agentProject.isEmpty() || !m_validatingProject.isEmpty() ||
+                !state["agentQueue"].toArray().isEmpty() || !state["proposal"].toObject().isEmpty())) {
+            fail("Start private inspection from an idle local Host with a selected model."); return;
+        }
         const auto text = command["text"].toString().trimmed().left(12000);
         QJsonArray attachments;
         QString attachmentError;
@@ -823,6 +841,12 @@ void Session::handle(const QJsonObject &command, QIODevice *sender) {
                 {"messageId",messages.last().toObject()["id"]}, {"referenceMessage",context["referenceMessage"]},
                 {"referenceAuthor",context["referenceAuthor"]}, {"attachments",context["attachments"]},
                 {"image", image}, {"imageRevision", state["revision"]}, {"comment", comment}, {"import", importAnswer}};
+            if (inspect) {
+                request["privateInspection"]=true;
+                m_inspectionClient=qobject_cast<QLocalSocket *>(sender);
+                m_inspectionProject=id; m_inspectionMessage=request["messageId"].toString();
+                m_inspectionModel=command["inspectionModel"].toString();
+            }
             if (supersedingVote) request["unresolvedDirections"] = unresolved;
             queue.append(request);
             state["agentQueue"] = queue;
@@ -1366,6 +1390,9 @@ void Session::endActivity(const QString &id) {
         m_recoveryLimit.stop(); m_recoveryProject.clear(); m_requestContext={};
         m_requestImage.clear(); m_validationTrace={}; m_corrections=0;
     }
+    if (m_inspectionProject==id) {
+        m_inspectionClient.clear(); m_inspectionModel.clear(); m_inspectionProject.clear(); m_inspectionMessage.clear();
+    }
     m_activities.remove(id); m_activitySources.remove(id);
 }
 
@@ -1436,6 +1463,13 @@ void Session::nextRequest() {
         activityTiming("contextStart",m_expectedAgentRun);
         auto request = state; request.remove("networkAcks"); request.remove("agentQueue"); request.remove("activeRequest");
         request.remove("directions");
+        request.remove("inspectionModel");
+        if (m_activeRequest["privateInspection"].toBool()) {
+            if (!m_inspectionClient || m_inspectionProject!=id || m_inspectionMessage!=m_activeRequest["messageId"].toString()) {
+                agentError("Private inspection permission expired. Submit a fresh request.", "inspection_expired"); return;
+            }
+            request["inspectionModel"]=m_inspectionModel;
+        }
         m_runDirections = activeDirections(state, m_activeRequest, m_network->sharing(id));
         request["activeDirections"] = m_runDirections;
         if (m_activeRequest["arbitrationCorrection"].toBool())

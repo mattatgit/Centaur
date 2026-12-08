@@ -9,6 +9,7 @@
 #include <QSet>
 #include <QProcess>
 #include <QLockFile>
+#include <QPointer>
 #include <memory>
 
 // One authoritative writer per data directory. Other native windows join over
@@ -88,6 +89,9 @@ private:
     QLocalSocket m_client;
     QSet<QLocalSocket *> m_peers;
     QHash<QLocalSocket *, QByteArray> m_buffers;
+    // Ephemeral permission from the connected local client for one Host request.
+    QPointer<QLocalSocket> m_inspectionClient;
+    QString m_inspectionMessage, m_inspectionProject, m_inspectionModel;
     Agent m_agent;
     bool m_validatorExpired = false;
     QProcess m_validator;

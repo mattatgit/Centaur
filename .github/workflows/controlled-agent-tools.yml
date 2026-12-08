@@ -1,7 +1,7 @@
 name: Controlled agent tool gates
 on:
   push:
-    branches: [codex/controlled-agent-tools-phase2]
+    branches: [codex/controlled-agent-tools-phase2, codex/private-rendered-inspection-phase3a]
     paths-ignore: ['docs/**']
 permissions:
   contents: read

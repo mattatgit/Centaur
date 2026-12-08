@@ -99,8 +99,11 @@ int main(int argc, char **argv) {
                 if (command.contains("attachments") && (id.isEmpty() || id != controller.projectId() ||
                     !Attachments::prepare(path, command["attachments"], attachments, reason, nullptr, nullptr, parser.value("draft-dir")))) {
                     output({{"type","error"}, {"message",reason.isEmpty() ? QString("The active project changed. Your draft was kept.") : reason}});
+                } else if (command.contains("inspectionModel") && (id != controller.projectId() || controller.remoteProject() ||
+                           command["inspectionModel"].toString().isEmpty())) {
+                    output({{"type","error"},{"message","Private draft inspection requires the active local Host project and a selected model."}});
                 } else if (controller.sendMessage(command["text"].toString(), command["image"].toString(),
-                               command["imageRevision"].toInt(), command["comment"].toObject(), attachments, command["clientId"].toString())) {
+                               command["imageRevision"].toInt(), command["comment"].toObject(), attachments, command["clientId"].toString(), command["inspectionModel"].toString())) {
                     activityTiming("bridgeDispatched",command["clientId"].toString());
                     output({{"type","sent"}, {"text",command["text"]}});
                 }

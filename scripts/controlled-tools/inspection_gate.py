@@ -1,0 +1,235 @@
+"""Exercise the exact checker, Host and OMP using an offline image-capable provider."""
+
+import argparse
+import base64
+import copy
+import hashlib
+import io
+import json
+import os
+import runpy
+import subprocess
+import tempfile
+import threading
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+
+from PIL import Image
+
+HERE = Path(__file__).resolve().parent
+gate = runpy.run_path(str(HERE / "check.py"))
+fixture = runpy.run_path(str(HERE / "visual_fixture.py"))
+
+
+def edit(draft, old, new):
+    return {
+        "draft": draft,
+        "edits": [{"file": "style.css", "find": old, "replace": new}],
+    }
+
+
+def png_url(value):
+    if isinstance(value, dict):
+        if value.get("type") == "image_url":
+            yield value["image_url"]["url"]
+        else:
+            for child in value.values():
+                yield from png_url(child)
+    if isinstance(value, list):
+        for child in value:
+            yield from png_url(child)
+
+
+class Provider(gate["Provider"]):
+    def do_POST(self):
+        size = int(self.headers["Content-Length"])
+        if self.path != "/v1/chat/completions" or size > 2 * 1024 * 1024:
+            self.send_error(400)
+            return
+        body = json.loads(self.rfile.read(size))
+        finish, delta = "stop", {"content": "Available."}
+        if fixture["BRIEF"] in str(body["messages"]):
+            calls = [m for m in body["messages"] if m["role"] == "tool"]
+            n = len(calls)
+            assert "see_app" in [t["function"]["name"] for t in body["tools"]]
+            steps = [
+                ("edit_app", edit(0, "font-size: 15px", "font-size: 21px")),
+                ("see_app", {"draft": 1}),
+                ("edit_app", edit(1, "margin-left: 4px", "margin-left: 24px")),
+                ("see_app", {"draft": 2}),
+                (
+                    "submit_change",
+                    {
+                        "draft": 2,
+                        "conflict": None,
+                        "message": "Aligned the notebook heading.",
+                    },
+                ),
+            ]
+            if n in (2, 4):
+                urls = list(png_url(body["messages"]))
+                assert urls and urls[-1].startswith("data:image/png;base64,"), (
+                    "Missing provider image"
+                )
+                png = base64.b64decode(urls[-1].split(",", 1)[1], validate=True)
+                image = Image.open(io.BytesIO(png)).convert("RGB")
+                assert image.size == (520, 460)
+                # Read the observed left edge of the title background, independently of source.
+                left = next(
+                    x
+                    for x in range(image.width)
+                    if image.getpixel((x, 1)) == (220, 234, 242)
+                )
+                assert left == (4 if n == 2 else 24), (left, n)
+                self.server.edges.append(left)
+                (self.server.out / f"draft-{n // 2}.png").write_bytes(png)
+                self.server.images.append(hashlib.sha256(png).hexdigest())
+            if n < len(steps):
+                tool, args = steps[n]
+                finish = "tool_calls"
+                delta = {
+                    "tool_calls": [
+                        {
+                            "index": 0,
+                            "id": f"visual{n}",
+                            "type": "function",
+                            "function": {"name": tool, "arguments": json.dumps(args)},
+                        }
+                    ]
+                }
+            else:
+                delta = {"content": '{"kind":"submitted"}'}
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.end_headers()
+        for fragment, reason in [
+            ({"role": "assistant"}, None),
+            (delta, None),
+            ({}, finish),
+        ]:
+            data = {
+                "id": "fixture",
+                "model": "notebook",
+                "choices": [{"index": 0, "delta": fragment, "finish_reason": reason}],
+            }
+            self.wfile.write(("data: " + json.dumps(data) + "\n\n").encode())
+        self.wfile.write(b"data: [DONE]\n\n")
+
+
+def main():
+    p = argparse.ArgumentParser()
+    for key in ("bin-dir", "omp", "checker", "out"):
+        p.add_argument("--" + key, type=Path, required=True)
+    args = p.parse_args()
+    args.out.mkdir(parents=True, exist_ok=True)
+    args.omp = str(args.omp.resolve())
+    args.model = "fixture/notebook"
+    args.runner = args.bin_dir / "centaur-gtk4-preview"
+    template = json.loads(
+        (HERE.parents[1] / "tests/fixtures/prompts/editor.json").read_bytes()
+    )
+    with (
+        tempfile.TemporaryDirectory() as directory,
+        ThreadingHTTPServer(("127.0.0.1", 0), Provider) as server,
+    ):
+        root = Path(directory)
+        args.editor = root / "editor.json"
+        before = fixture["notebook"](template)
+        args.editor.write_text(json.dumps(before))
+        after = copy.deepcopy(before)
+        after["files"]["style.css"] = (
+            after["files"]["style.css"]
+            .replace("15px", "21px")
+            .replace("4px; background", "24px; background", 1)
+        )
+        # The source never comes from an owner profile.
+        private = root / "agent"
+        private.mkdir()
+        (root / "observer").symlink_to(args.omp)
+        (private / "models.yml").write_text(
+            json.dumps(
+                {
+                    "providers": {
+                        "fixture": {
+                            "baseUrl": f"http://127.0.0.1:{server.server_port}/v1",
+                            "api": "openai-completions",
+                            "apiKey": "synthetic",
+                            "models": [
+                                {
+                                    "id": "notebook",
+                                    "name": "Notebook",
+                                    "input": ["text", "image"],
+                                    "contextWindow": 65536,
+                                    "maxTokens": 2048,
+                                }
+                            ],
+                        }
+                    }
+                }
+            )
+        )
+        os.environ.update(
+            HOME=directory,
+            XDG_CONFIG_HOME=str(root / "config"),
+            XDG_STATE_HOME=str(root / "state"),
+            XDG_CACHE_HOME=str(root / "cache"),
+            XDG_DATA_HOME=str(root / "data"),
+            PI_CODING_AGENT_DIR=str(private),
+            PI_OFFLINE="1",
+            DISABLE_AUTOUPDATER="1",
+            CENTAUR_AGENT_TOOLS="iterative",
+            CENTAUR_AGENT_DRAFT_CHECKER=str(args.checker.resolve()),
+            QT_QPA_PLATFORM="offscreen",
+        )
+        server.out, server.edges, server.images = args.out, [], []
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            spec = {
+                "text": fixture["BRIEF"],
+                "expected": after,
+                "revision": 2,
+                "state": {},
+                "message": "Aligned the notebook heading.",
+                "inspectDraft": True,
+            }
+            result = gate["sample"](
+                args, root, "refine", spec, replay_direct=False, timeout_seconds=70
+            )
+            print("Private image gate:", result, flush=True)
+            assert (
+                result["verified"]
+                and server.edges == [4, 24]
+                and len(set(server.images)) == 2
+            )
+            assert (
+                result["controlledTools"]["captures"] == 2
+                and result["controlledTools"]["checks"] == 2
+            )
+            assert any(phase == "inspecting_draft" for phase, _ in result["phases"])
+            # Stop while the worker is starting. A late image cannot reach the provider.
+            stopped = gate["sample"](
+                args,
+                root,
+                "stop",
+                dict(spec, stopAt="inspecting_draft"),
+                replay_direct=False,
+                timeout_seconds=70,
+            )
+            assert stopped["verified"] and server.edges == [4, 24]
+            (args.out / "result.json").write_text(
+                json.dumps(
+                    {
+                        "accepted": result,
+                        "cancelled": stopped,
+                        "edges": server.edges,
+                        "pngSha256": server.images,
+                    },
+                    indent=2,
+                )
+            )
+        finally:
+            server.shutdown()
+
+
+if __name__ == "__main__":
+    main()
