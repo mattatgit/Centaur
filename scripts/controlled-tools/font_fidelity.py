@@ -49,15 +49,15 @@ def difference(original, current):
 
 def main():
     p = argparse.ArgumentParser()
-    for key in ("source", "preview", "render", "out", "xvfb", "inspection", "benchmark", "systemd", "fallback"):
+    for key in ("source", "preview", "render", "out", "xvfb", "inspection", "benchmark", "systemd"):
         p.add_argument("--" + key, type=Path, required=True)
     args = p.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     scripts = args.source / "scripts/controlled-tools"
     sys.path.insert(0, str(args.source / "gtk4/embedding"))
     from private_display import private_display
-    fonts = {hashlib.sha256(f.read_bytes()).hexdigest(): f.name for directory in
-             (args.source / "assets/fonts", args.fallback) for f in directory.rglob("*.ttf")}
+    fonts = {f.name: hashlib.sha256(f.read_bytes()).hexdigest()
+             for f in (args.source / "assets/fonts").rglob("*.ttf")}
     probe = (scripts / "painted_fonts.py").read_text()
     archive = args.source / "docs/evidence/private-inspection/framework"
     names = ("before", "without-inspection", "with-inspection")
@@ -95,14 +95,13 @@ def main():
                 result[role] = widgets
                 for widget, faces in widgets.items():
                     for face in faces:
-                        face["file"] = fonts.get(face["sha256"], "unidentified")
                         if name == "before" and widget in ("title", "subtitle"):
                             continue  # These two labels had no specified family.
                         tight = widget == "title"
                         assert face["family"] == ("Inter Tight" if tight else "Inter"), (role, name, widget, face)
                         assert face["weight"] == (700 if tight and name in names[1:] else 400), (role, name, widget, face)
                         expected = "InterTight-Variable.ttf" if tight else "Inter-Regular.ttf"
-                        assert face["file"] == expected, (role, name, widget, face)
+                        assert (face["file"], face["sha256"]) == (expected, fonts[expected]), (role, name, widget, face)
     (args.out / "resolved.json").write_text(json.dumps(results, indent=2) + "\n")
 
 

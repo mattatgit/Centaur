@@ -264,7 +264,7 @@ PY
         shift
         exec ${pkgs.python3.withPackages (p: [ p.pillow ])}/bin/python3 -I ${../scripts/controlled-tools/font_fidelity.py} \
           --source ${../.} --xvfb ${pkgs.xorg-server}/bin/Xvfb --systemd ${pkgs.systemd}/bin/systemd-run \
-          --fallback ${pkgs.dejavu_fonts} --inspection ${inspectionRuntime} --benchmark ${renderRuntime} "$@"
+          --inspection ${inspectionRuntime} --benchmark ${renderRuntime} "$@"
       fi
       exec ${pkgs.python3}/bin/python3 -I ${../scripts/controlled-tools/refinement_checks.py} \
         --source ${../.} --systemd ${pkgs.systemd}/bin/systemd-run --systemctl ${pkgs.systemd}/bin/systemctl \
