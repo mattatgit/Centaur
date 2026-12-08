@@ -88,6 +88,9 @@ def run(args, root, server, initial, case):
         [args.view, "--private-display", "--canvas", args.bin_dir.resolve().parent], out
     )
     new = case != "existing"
+    if case == "existing":
+        initial = dict(initial, width=1160)
+    args.editor.write_text(json.dumps(initial))
     steps = []
     expected = copy.deepcopy(initial)
     if new:
@@ -106,6 +109,25 @@ def run(args, root, server, initial, case):
             expected["files"][file] = expected["files"][file].replace(old, replacement)
         steps.append(("edit_app", dict(draft=len(steps), edits=edits)))
 
+    if case == "invalid-first":
+        invalid = copy.deepcopy(steps[0][1]["files"])
+        invalid["style.css"] += "\n.title { invalid-style-property: 2px; }"
+        steps[0][1]["files"] = invalid
+        steps.append(
+            (
+                "edit_app",
+                dict(
+                    draft=1,
+                    edits=[
+                        dict(
+                            file="style.css",
+                            find="\n.title { invalid-style-property: 2px; }",
+                            replace="",
+                        )
+                    ],
+                ),
+            )
+        )
     if case in ("notebook", "existing"):
         change(
             [
@@ -152,7 +174,10 @@ def run(args, root, server, initial, case):
             time.sleep(0.04)
 
     def lifecycle():
-        if case == "switch":
+        if case == "final-failure":
+            # Inject rejection after a real paint; the negative case does not measure speed.
+            wait_for("paints.jsonl")
+        elif case == "switch":
             wait_for("switched")
         elif case == "reconnect":
             wait_for("disconnected")
@@ -161,7 +186,7 @@ def run(args, root, server, initial, case):
             obs.open(*viewer_args)
             wait_for("fresh")
 
-    server.lifecycle = lifecycle if case in ("switch", "reconnect") else None
+    server.lifecycle = lifecycle if case in ("switch", "reconnect", "final-failure") else None
     success = case not in ("stop-before", "stop-after", "final-failure")
 
     def assessed(old, actual, state, unchanged):
@@ -214,7 +239,12 @@ def run(args, root, server, initial, case):
         if log.exists()
         else []
     )
-    assert len(paints) == (0 if case == "stop-before" else len(steps) - 1), paints
+    expected_drafts = list(range(1, len(steps)))
+    if case == "invalid-first":
+        expected_drafts = [2]
+    elif case == "stop-before":
+        expected_drafts = []
+    assert [row["draft"] for row in paints] == expected_drafts, paints
     assert not paints or (out / "settled").exists(), (
         "Canvas did not restore or hand off"
     )
@@ -319,6 +349,7 @@ def main():
                 "reconnect",
                 "stop-before",
                 "stop-after",
+                "invalid-first",
                 "final-failure",
             ):
                 rows.append(run(args, root, server, initial, case))

@@ -570,6 +570,7 @@ void Session::read(QLocalSocket *socket) {
         if (m_host) handle(data, socket);
         else if (data["type"] == "error") emit error(data["message"].toString());
         else if (data["type"] == "annotationRejected") emit annotationRejected(data["annotationId"].toString(), data["message"].toString());
+        else if (data["type"]=="localDraftFrame" || data["type"]=="localDraftCommitted") emit localCanvasEvent(data);
         else emit snapshot(data);
     }
 }
@@ -1561,7 +1562,7 @@ void Session::nextRequest() {
         if (!source.isEmpty() && state["appFormat"]=="gtk4-v1" && !state["creationPending"].toBool()) {
             m_requestClock.start(); m_requiredAuthors.clear(); m_correctionNeedsVote=false; m_recoveryProject=id; m_corrections=0; m_validationTrace={};
             m_requestContext=request; m_requestImage=image; m_requestRevision=state["revision"].toInt();
-            m_requestDigest= QCryptographicHash::hash(source.toUtf8(),QCryptographicHash::Sha256);
+            m_requestDigest=QCryptographicHash::hash(source.toUtf8(),QCryptographicHash::Sha256);
         }
         activityTiming("contextReady",m_expectedAgentRun);
         m_agent.ask(m_workspace.projectPath(id),request,source,image,m_expectedAgentRun);

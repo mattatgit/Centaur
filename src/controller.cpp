@@ -22,6 +22,10 @@ Controller::Controller(QString root, QObject *parent) : QObject(parent),
     if (savedColor.isValid()) m_gridColor = savedColor;
     m_previewStatus = embeddingSupported() ? "Opening native app…" : "Native embedding requires Linux";
     connect(&m_session, &Session::snapshot, this, &Controller::receive);
+    connect(&m_session, &Session::localCanvasEvent, this, [this](const QJsonObject &event) {
+        if (!remoteProject() && !m_projectId.isEmpty() && event["project"]==m_projectId)
+            emit localCanvasEvent(event);
+    });
     connect(&m_session, &Session::error, this, [this](const QString &message) { m_inviting = false; emit changed(); emit error(message); });
     connect(&m_session, &Session::annotationRejected, this, &Controller::annotationRejected);
     connect(&m_session, &Session::connectionChanged, this, [this] { if (!m_session.connected()) m_inviting = false; emit changed(); });
@@ -317,11 +321,6 @@ void Controller::watchDraftCanvas(const QString &project,const QString &token) {
 }
 
 void Controller::receive(const QJsonObject &data) {
-    if (data["type"]=="localDraftFrame" || data["type"]=="localDraftCommitted") {
-        if (!remoteProject() && !m_projectId.isEmpty() && data["project"]==m_projectId)
-            emit localCanvasEvent(data);
-        return;
-    }
     if (data["type"] == "created" || data["type"] == "opened") {
         openProject(data["projectId"].toString()); return;
     }

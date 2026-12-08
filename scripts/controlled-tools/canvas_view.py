@@ -46,8 +46,18 @@ class CanvasView(Centaur):
             return
         if not self.draft_canvas.active:
             if not self.opening and self.canvas_subscription == project:
+                if self.test_case == "existing":
+                    if (
+                        not self.viewport
+                        or not self.backend
+                        or not self.child_report.exists()
+                    ):
+                        return
+                    self.zoom.set_selected(3)
+                    self.viewport.drag_update(None, 42, 0)
+                else:
+                    self.zoom.set_selected(1)
                 self.opening = True
-                self.zoom.set_selected(1)
                 if self.restarted:
                     assert (
                         self.project.get("creationPending")
@@ -63,6 +73,8 @@ class CanvasView(Centaur):
                 if self.project.get("creationPending") or (
                     self.backend and self.child_report.exists()
                 ):
+                    if self.test_case == "existing":
+                        assert self.viewport.describe()["pan_x"] == 42
                     (out / "settled").touch()
             return
         canvas = self.draft_canvas
@@ -88,11 +100,15 @@ class CanvasView(Centaur):
         geometry = canvas.viewport.describe()
         assert self.canvas_snapshot() is None and not self.build_tools.get_sensitive()
         assert (
-            geometry["mode"] == "75%"
+            geometry["mode"] == ("125%" if self.test_case == "existing" else "75%")
             and self.project["revision"] == canvas.frame["revision"]
         )
+        if self.test_case == "existing":
+            assert geometry["app_width"] == 1160 and geometry["pan_x"] == 42
+        else:
+            assert geometry["app_width"] == 520
         if self.project.get("creationPending"):
-            assert self.backend is None
+            assert self.backend is None and not Path(self.data["sourcePath"]).exists()
         with (out / "paints.jsonl").open("a") as log:
             print(
                 json.dumps(

@@ -53,9 +53,15 @@ def main():
             window = construct(bundle)
             window.set_application(application)
             window.present()
+            first_frame = False
+            def painted(clock):
+                nonlocal first_frame
+                first_frame = True
+                clock.disconnect(paint_handler)
+            paint_handler = window.get_frame_clock().connect('after-paint', painted)
             def report():
                 filename = os.environ.get('CENTAUR_GTK4_PROBE_REPORT')
-                if filename and window.get_mapped() and window.get_surface() and window.get_surface().get_mapped():
+                if filename and first_frame and window.get_mapped():
                     data = {'pid': os.getpid(), 'ready': True, 'width': window.get_width(), 'height': window.get_height(),
                             'title': window.get_title(), 'format': bundle['format']}
                     target = Path(filename)

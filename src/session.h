@@ -26,6 +26,7 @@ public:
     bool updateBlocked() const;
     QString root() const { return m_workspace.root(); }
 signals:
+    void localCanvasEvent(const QJsonObject &event);
     void annotationRejected(const QString &id, const QString &message);
     void snapshot(const QJsonObject &data);
     void error(const QString &message);

@@ -647,7 +647,7 @@ class Centaur(Gtk.Application):
             self.ink.set_cursor_from_name(None); self.editor.grab_focus(); self.comment_overlay.queue_draw()
 
     def comment_points(self):
-        if self.comment.phase=='idle' or self.page!='workspace' or not self.viewport: return None,None
+        if self.draft_canvas.active or self.comment.phase=='idle' or self.page!='workspace' or not self.viewport: return None,None
         ok,canvas=self.ink.compute_bounds(self.root_overlay); good,composer=self.composer.compute_bounds(self.root_overlay)
         if not ok or not good: return None,None
         head=self.comment.head(self.viewport.describe(),(canvas.get_x(),canvas.get_y()))
@@ -656,7 +656,7 @@ class Centaur(Gtk.Application):
     def shared_comment_points(self):
         pointer=self.project.get('humanPointer') or {}
         row=self.message_widgets.get(pointer.get('messageId')) if hasattr(self,'message_widgets') else None
-        if not row or not self.viewport or self.page!='workspace' or pointer.get('revision')!=self.project.get('revision'):
+        if self.draft_canvas.active or not row or not self.viewport or self.page!='workspace' or pointer.get('revision')!=self.project.get('revision'):
             return None,None
         ok,message=getattr(row[1],"pointer_anchor",row[1]).compute_bounds(self.root_overlay)
         shown,viewport=self.chat_scroll.compute_bounds(self.root_overlay)
