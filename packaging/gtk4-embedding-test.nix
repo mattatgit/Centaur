@@ -251,6 +251,10 @@ PY
           exec ${pkgs.xvfb-run}/bin/xvfb-run -a -s '-screen 0 1440x1024x24 -nolisten tcp' \
             ${pkgs.dbus}/bin/dbus-run-session -- ${pkgs.coreutils}/bin/env GDK_BACKEND=x11 GTK_A11Y=none "$0" "$@"
         fi
+        if [ "$1" = "--embedded-font-check" ]; then
+          shift
+          exec ${python}/bin/python3 -I ${../scripts/controlled-tools}/embedded_font_view.py "$@"
+        fi
         export CENTAUR_GTK_PACKAGE="$1" CENTAUR_GTK_BRIDGE="$1/bin/centaur-gtk4-bridge"
         exec ${python}/bin/python3 -I ${../scripts/controlled-tools}/inspection_view.py "$@"
         EOF

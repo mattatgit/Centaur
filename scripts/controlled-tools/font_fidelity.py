@@ -31,7 +31,7 @@ def create_window(builder):
         faces = {k: painted_fonts(w) for k, w in
                  [('title', title), ('subtitle', subtitle), ('editor', editor)]}
         if all(faces.values()):
-            print(json.dumps(faces), flush=True)
+            print(json.dumps({"display": window.get_display().__gtype__.name, "faces": faces}), flush=True)
             os._exit(0)
     def mapped(*args):
         window.get_frame_clock().connect('after-paint', measure)
@@ -49,7 +49,7 @@ def difference(original, current):
 
 def main():
     p = argparse.ArgumentParser()
-    for key in ("source", "preview", "render", "out", "xvfb", "inspection", "benchmark", "systemd"):
+    for key in ("source", "preview", "view", "render", "out", "xvfb", "inspection", "benchmark", "systemd"):
         p.add_argument("--" + key, type=Path, required=True)
     args = p.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
@@ -69,6 +69,7 @@ def main():
                    GSK_RENDERER="cairo", DBUS_SESSION_BUS_ADDRESS=f"unix:path=/run/user/{os.getuid()}/bus")
         new = runpy.run_path(str(scripts / "visual_fixture.py"))["notebook"](
             json.loads((args.source / "tests/fixtures/prompts/editor.json").read_bytes()))
+        template_python = new["files"]["app.py"]
         for name in (*names, "new-fixture"):
             bundle = new if name == "new-fixture" else json.loads((archive / name / "bundle.json").read_bytes())
             directory = args.out / name
@@ -83,15 +84,20 @@ def main():
             subprocess.run([args.render, "--source", source, "--out", directory], check=True, timeout=30)
             result["changedPixels"] = {frame: difference(reference / frame, directory / frame)
                                        for frame in ("initial.png", "typed.png")}
+            assert bundle["files"]["app.py"] == template_python, "Preview witness needs the reviewed notebook implementation"
             bundle["files"]["app.py"] += "\n" + probe + WITNESS
             witness.write_text(json.dumps(bundle))
-            paths = {"preview": [args.preview, witness]}
+            paths = {"preview": [args.view, "--embedded-font-check", args.preview.resolve(), witness]}
             for role, runtime in (("inspection", args.inspection), ("benchmark", args.benchmark)):
                 paths[role] = [*scope, runtime / "bin/standalone-launch", "validate",
                                "org.centaur.App" + "0" * 32, witness]
             for role, command in paths.items():
                 output = subprocess.check_output(command, env=env, timeout=20)
-                widgets = json.loads(output)
+                observation = json.loads(output)
+                display = observation["display"]
+                assert ("Wayland" if role == "preview" else "X11") in display, (role, display)
+                result.setdefault("displays", {})[role] = display
+                widgets = observation["faces"]
                 result[role] = widgets
                 for widget, faces in widgets.items():
                     for face in faces:
