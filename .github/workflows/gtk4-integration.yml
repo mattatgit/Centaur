@@ -25,6 +25,7 @@ on:
       - 'CMakeLists.txt'
       - 'flake.*'
       - '.github/workflows/gtk4-integration.yml'
+      - '.github/workflows/controlled-agent-tools.yml'
   pull_request:
     branches: [main]
   workflow_dispatch:

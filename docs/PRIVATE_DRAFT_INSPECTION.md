@@ -23,3 +23,13 @@ The offline gate uses the packaged OMP and Host. Its provider reads the actual f
 The paired Framework harness gives the same notebook, brief, model and iterative editing contract to both arms. Only the second arm grants inspection. After explicit owner authorisation, the flake command `private-inspection-pair -- --authorise-pair` runs one request per arm. Each submission is reserved before it starts. A restart can run only an unattempted arm. The saved report includes revision, source scope, preserved metadata, a real typing check, measured Host phases, painted captions, tool counts, provider exchanges, usage and elapsed time. The tested renderer retains the original and both accepted notebooks in initial and typed states.
 
 Architecture can compare the three renderings for title hierarchy, shared left alignment, spacing below the subtitle, legibility and unwanted changes. These design judgements are separate from source, geometry, typing and revision checks. One pair can show whether inspection informed this edit. It cannot establish a general advantage in design quality, speed or cost.
+
+## Deterministic design evidence
+
+The x86-64 NixOS run at `b350f82` sent two 520 × 460 GTK frames to the scripted vision provider. It measured the pale blue title background beginning at x = 4 in the first draft. The editing session received that observation and requested a 24 px inset. The second frame placed the title at x = 24, aligned with the subtitle and editor. The two PNGs totalled 15,361 bytes. These are intermediate and refined drafts of the disposable notebook. [Native NixOS job](https://github.com/mattatgit/Centaur/actions/runs/47978827243/job/147182871487)
+
+| First checked draft | Refined and submitted draft |
+| --- | --- |
+| ![Title begins 4 pixels from the left edge](evidence/private-inspection/first-draft.png) | ![Title aligns with the editor at 24 pixels](evidence/private-inspection/refined-draft.png) |
+
+The Host independently checked and saved revision 2. Stop and loss of the granting connection each kept revision 1 and delivered no further frame. The GTK tile visibly painted “Inspecting the private draft…” for both inspections. The capture cancellation test observed five members of the worker scope and verified that the scope disappeared. The scripted provider exercised the mechanism. The paired Framework test is the design-quality evaluation.

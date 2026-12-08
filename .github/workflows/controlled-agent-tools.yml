@@ -50,9 +50,11 @@ jobs:
         if: matrix.system == 'aarch64-linux'
         run: |
           if test "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)" = 1; then
-            package=$(nix build --no-link --print-out-paths --inputs-from . nixpkgs#bubblewrap)
+            package=$(nix build --no-link --print-out-paths --inputs-from . gtk-nixpkgs#bubblewrap)
             printf 'abi <abi/4.0>,\ninclude <tunables/global>\nprofile centaur-ci-bwrap "%s/bin/bwrap" flags=(unconfined) { userns, }\n' "$package" > "$RUNNER_TEMP/centaur-ci-bwrap"
             sudo apparmor_parser -r "$RUNNER_TEMP/centaur-ci-bwrap"
+            "$package/bin/bwrap" --unshare-all --cap-drop ALL --ro-bind /usr /usr \
+              --symlink usr/lib /lib -- /usr/bin/true
           fi
       - name: Retrieve and verify the exact signed runtime
         env:
