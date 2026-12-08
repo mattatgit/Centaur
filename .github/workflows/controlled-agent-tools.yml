@@ -21,6 +21,23 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+      - name: Verify the ARM runner's private worker limits
+        if: matrix.system == 'aarch64-linux'
+        run: |
+          uid=$(id -u)
+          service="user@$uid.service"
+          sudo systemctl start "$service"
+          # Enable CPU accounting down the disposable runner's user hierarchy.
+          # Keep the running user manager and verify the resulting kernel values.
+          sudo systemctl set-property --runtime "user-$uid.slice" CPUAccounting=yes
+          sudo systemctl set-property --runtime "$service" CPUAccounting=yes
+          group=$(systemctl show "$service" -p ControlGroup --value)
+          test -n "$group"
+          printf '+cpu' | sudo tee "/sys/fs/cgroup$group/cgroup.subtree_control" >/dev/null
+          export XDG_RUNTIME_DIR="/run/user/$uid"
+          export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+          systemd-run --user --scope --quiet -p CPUQuota=100% -p TasksMax=96 -p MemoryMax=768M \
+            python3 -I gtk4/embedding/private_runtime.py --check-limits
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
         with:
           extra_nix_config: |
@@ -83,13 +100,6 @@ jobs:
           checks=$(nix build --no-link --print-out-paths .#gtk4-preview.refinementCheck)
           viewer=$(nix build --no-link --print-out-paths .#gtk4-preview.inspectionView)
           render=$(nix build --no-link --print-out-paths .#gtk4-preview.precisionProbe)
-          # This disposable Ubuntu runner defaults to memory and pids only.
-          # Exercise the real CPU controller used by the private GTK scope.
-          service="user@$(id -u).service"
-          sudo mkdir -p "/run/systemd/system/$service.d"
-          printf '[Service]\nDelegate=cpu memory pids\n' | sudo tee "/run/systemd/system/$service.d/centaur-ci.conf" >/dev/null
-          sudo systemctl daemon-reload
-          sudo systemctl restart "$service"
           mkdir "$RUNNER_TEMP/measured"
           sudo unshare --net -- bash -ec '
             ip link set lo up
