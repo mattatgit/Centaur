@@ -26,10 +26,19 @@ Architecture can compare the three renderings for title hierarchy, shared left a
 
 ## Deterministic design evidence
 
-The x86-64 NixOS run at `b350f82` sent two 520 × 460 GTK frames to the scripted vision provider. It measured the pale blue title background beginning at x = 4 in the first draft. The editing session received that observation and requested a 24 px inset. The second frame placed the title at x = 24, aligned with the subtitle and editor. The two PNGs totalled 15,361 bytes. These are intermediate and refined drafts of the disposable notebook. [Native NixOS job](https://github.com/mattatgit/Centaur/actions/runs/47978827243/job/147182871487)
+Candidate `1c75a33673fbcf643351f19e90fec5f5d7f0efaa` produced byte-identical PNGs on x86-64 NixOS under KVM and on native ARM64 Linux using the Nix packages. The scripted vision provider received two 520 × 460 GTK frames. It measured the pale blue title background beginning at x = 4 in the first draft. The editing session received that observation and requested a 24 px inset. The second frame placed the title at x = 24, aligned with the subtitle and editor. The two PNGs totalled 15,361 bytes. These are intermediate and refined drafts of the disposable notebook. [x86-64 NixOS run](https://github.com/mattatgit/Centaur/actions/runs/47981749881/job/147192456875) · [ARM64 Linux run](https://github.com/mattatgit/Centaur/actions/runs/47981749881/job/147192457300)
 
 | First checked draft | Refined and submitted draft |
 | --- | --- |
 | ![Title begins 4 pixels from the left edge](evidence/private-inspection/first-draft.png) | ![Title aligns with the editor at 24 pixels](evidence/private-inspection/refined-draft.png) |
 
 The Host independently checked and saved revision 2. Stop and loss of the granting connection each kept revision 1 and delivered no further frame. The GTK tile visibly painted “Inspecting the private draft…” for both inspections. The capture cancellation test observed five members of the worker scope and verified that the scope disappeared. The scripted provider exercised the mechanism. The paired Framework test is the design-quality evaluation.
+
+| Deterministic measurement | x86-64 NixOS | ARM64 Linux |
+| --- | ---: | ---: |
+| Time from submission to saved change | 8.787 s | 4.009 s |
+| Capture start through cancellation and cleanup | 451 ms | 222 ms |
+| Consecutive isolated technical checks | 32 | 32 |
+| Checked drafts, captures, final saved revisions | 2, 2, 1 | 2, 2, 1 |
+
+These times include the local scripted provider. They do not measure a hosted model’s speed, usage or design judgement. After the authorised physical Framework pair, the harness writes the initial and final source bundles and images to `phase3a-design-review.zip` for review. [Candidate GTK4 integration](https://github.com/mattatgit/Centaur/actions/runs/47981749914)
