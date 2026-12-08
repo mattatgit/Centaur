@@ -42,3 +42,32 @@ The Host independently checked and saved revision 2. Stop and loss of the granti
 | Checked drafts, captures, final saved revisions | 2, 2, 1 | 2, 2, 1 |
 
 These times include the local scripted provider. They do not measure a hosted model’s speed, usage or design judgement. After the authorised physical Framework pair, the harness writes the initial and final source bundles and images to `phase3a-design-review.zip` for review. [Candidate GTK4 integration](https://github.com/mattatgit/Centaur/actions/runs/47981749914)
+
+## Physical Framework design comparison
+
+On 8 December 2026 the owner ran the two authorised requests on the physical x86-64 NixOS Framework at [candidate 1c75a33](https://github.com/mattatgit/Centaur/commit/1c75a33673fbcf643351f19e90fec5f5d7f0efaa). Both runs started with the same 520 × 460 notebook, used the same iterative edit contract and received the same brief about title hierarchy, alignment and spacing. Only the second could inspect a private draft. The starting bundle matches the candidate’s notebook fixture. [Original report](evidence/private-inspection/framework/report.json)
+
+| Before | Without inspection | With inspection |
+| --- | --- | --- |
+| ![Original notebook with the blue title strip starting left of the editor](evidence/private-inspection/framework/before/initial.png) | ![Aligned title and editor with 28 px side margins](evidence/private-inspection/framework/without-inspection/initial.png) | ![Aligned title and editor with 24 px side margins and a quieter subtitle](evidence/private-inspection/framework/with-inspection/initial.png) |
+
+**Design review.** Both results fulfilled the central brief. Each removed the blue strip, gave the title a bold weight and aligned it with the editor. Without inspection the title was 30 px with a 28 px inset. With inspection it was 32 px with a 24 px inset. The inspected version used a lighter subtitle and added 8 px above the editor text. In the images, the gap between the subtitle’s last line of ink and the first line of body text grew from 5 empty pixel rows in the original to 24 without inspection and 32 with inspection. The inspected layout gives those lines the clearest separation. The other result offers a higher-contrast subtitle and more vertical space for writing. Either is a defensible reading layout.
+
+**Functional checks.** Both saved revision 2. A comparison of all three bundles confirms the same file set, Python implementation, labels, editor widget and app metadata. Only `app.ui` and `style.css` changed. The typing probe confirmed the exact appended text in the GTK text buffer. For each notebook the initial and typed images differed in exactly 701 pixels, all on the edited line. The archived 800 × 900 review frames contain the 520 × 460 app at the top left. [Original typed frame](evidence/private-inspection/framework/before/typed.png) · [Without inspection](evidence/private-inspection/framework/without-inspection/typed.png) · [With inspection](evidence/private-inspection/framework/with-inspection/typed.png)
+
+| Measured on the Framework | Without inspection | With inspection |
+| --- | ---: | ---: |
+| Submission to saved result | 196.184 s | 195.375 s |
+| First painted acknowledgement | 76 ms | 41 ms |
+| First painted “Thinking…” | 165.546 s | 155.894 s |
+| Draft edits / technical checks before submission | 1 / 1 | 2 / 2 |
+| Private captures / total PNG bytes | 0 / 0 | 2 / 17,754 |
+| Provider exchanges | 3 | 8 |
+| Reported input / output tokens | 5,054 / 938 | 19,254 / 1,107 |
+| Reported cache-read / cache-write tokens | 10,752 / 0 | 21,504 / 0 |
+
+The GTK tile showed the waiting caption with elapsed time during both long initial waits. In the inspection run it visibly showed “Inspecting the private draft…” at 168.781 s and 183.677 s. The Host recorded a second edit and validation between captures, followed by final validation and saving. The ZIP retains the starting and submitted designs. It omits the live intermediate draft and the model’s observations, so attributing a particular spacing change to the first inspection would be speculative.
+
+**Model and timing limits.** Both runs requested `openai-codex/gpt-6.2-sol`. The live report records `selectedModelObserved: false` for both. The observer requires every OMP invocation to report the selected model in an assistant message. Both arms contain an invocation with no reported token usage, and the archive omits the individual model observations. It cannot establish which invocation failed that check or independently confirm the baseline model. The Host separately verifies the active editor model before inspection and the provider/model of each successful image response. The timing difference was 0.809 s across a single pair in fixed order. It establishes neither a speed advantage nor a cost estimate. [Runtime observer](../scripts/controlled-tools/compare.py) · [Image response checks](../src/draftinspection.cpp)
+
+**Recommendation for Architecture.** Retain request-scoped inspection as an option when another look can guide a specific design decision. The live pair demonstrates a completed inspect–refine–inspect sequence and the added exchange and token use. The first-pass layout also met the brief. Keep direct patches as the default for well-specified edits. For a future comparison, record model identity per invocation with assistant activity and classify any invocation without it separately. The original ZIP has SHA-256 `b136cb193c094b57167490099e12ccc789e4ad5a6b13310b1f3a4f59016b6c1a`. All ten archived files are byte-identical to the upload. [Review files](evidence/private-inspection/framework/)

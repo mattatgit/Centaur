@@ -1,0 +1,1442 @@
+[
+  {
+    "arm": "without-inspection",
+    "model": "openai-codex/gpt-6.2-sol",
+    "candidate": "Centaur GTK4 0.4.2+1c75a33",
+    "brief": "Refine the header and editor into a calm reading layout. Give the title stronger typographic hierarchy, align its left edge with the editor at a comfortable inset, and leave breathing room below the subtitle. Preserve the text, editing behaviour, window dimensions and other app metadata.",
+    "committed": true,
+    "termination": {
+      "revision": 2,
+      "proposal": false,
+      "codes": [],
+      "kinds": [
+        "human",
+        "agent",
+        "agent"
+      ]
+    },
+    "changedFiles": [
+      "app.ui",
+      "style.css"
+    ],
+    "metadataPreserved": true,
+    "typingChangesCanvas": true,
+    "controls": {
+      "argumentBytes": 1101,
+      "calls": 2,
+      "captures": 0,
+      "checks": 1,
+      "draft": 1,
+      "editAttempts": 1,
+      "imageBytes": 0,
+      "resultBytes": 297
+    },
+    "coordinatorMs": 196184,
+    "hostPhases": [
+      [
+        "starting",
+        11
+      ],
+      [
+        "waiting",
+        11
+      ],
+      [
+        "processing",
+        165511
+      ],
+      [
+        "validating",
+        181502
+      ],
+      [
+        "waiting",
+        181864
+      ],
+      [
+        "processing",
+        189052
+      ],
+      [
+        "waiting",
+        194700
+      ],
+      [
+        "responding",
+        195743
+      ],
+      [
+        "finishing",
+        195782
+      ],
+      [
+        "complete",
+        195817
+      ],
+      [
+        "validating",
+        195817
+      ],
+      [
+        "saving",
+        196184
+      ]
+    ],
+    "paintedCaptions": [
+      {
+        "caption": "Preparing request\u2026",
+        "ms": 76
+      },
+      {
+        "caption": "Waiting for response\u2026",
+        "ms": 645
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 00s",
+        "ms": 60211
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 01s",
+        "ms": 61212
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 02s",
+        "ms": 62213
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 03s",
+        "ms": 63209
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 04s",
+        "ms": 64210
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 05s",
+        "ms": 65207
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 06s",
+        "ms": 66207
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 07s",
+        "ms": 67210
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 08s",
+        "ms": 68212
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 09s",
+        "ms": 69215
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 10s",
+        "ms": 70215
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 11s",
+        "ms": 71017
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 12s",
+        "ms": 72009
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 13s",
+        "ms": 73010
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 14s",
+        "ms": 74010
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 15s",
+        "ms": 75011
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 16s",
+        "ms": 76010
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 17s",
+        "ms": 77010
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 18s",
+        "ms": 78014
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 19s",
+        "ms": 79012
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 20s",
+        "ms": 80014
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 21s",
+        "ms": 81013
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 22s",
+        "ms": 82012
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 23s",
+        "ms": 83015
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 24s",
+        "ms": 84013
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 25s",
+        "ms": 85015
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 26s",
+        "ms": 86016
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 27s",
+        "ms": 87015
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 28s",
+        "ms": 88017
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 29s",
+        "ms": 89018
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 30s",
+        "ms": 90018
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 31s",
+        "ms": 91018
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 32s",
+        "ms": 92019
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 33s",
+        "ms": 93020
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 34s",
+        "ms": 94020
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 35s",
+        "ms": 95020
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 36s",
+        "ms": 96021
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 37s",
+        "ms": 97021
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 38s",
+        "ms": 98020
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 39s",
+        "ms": 99020
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 40s",
+        "ms": 100021
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 41s",
+        "ms": 101021
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 42s",
+        "ms": 102021
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 43s",
+        "ms": 103022
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 44s",
+        "ms": 104023
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 45s",
+        "ms": 105024
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 46s",
+        "ms": 106025
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 47s",
+        "ms": 107026
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 48s",
+        "ms": 108026
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 49s",
+        "ms": 109028
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 50s",
+        "ms": 110028
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 51s",
+        "ms": 111028
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 52s",
+        "ms": 112028
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 53s",
+        "ms": 113031
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 54s",
+        "ms": 114029
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 55s",
+        "ms": 115029
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 56s",
+        "ms": 116031
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 57s",
+        "ms": 117029
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 58s",
+        "ms": 118032
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 59s",
+        "ms": 119030
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 00s",
+        "ms": 120030
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 01s",
+        "ms": 121031
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 02s",
+        "ms": 122031
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 03s",
+        "ms": 123034
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 04s",
+        "ms": 124033
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 05s",
+        "ms": 125027
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 06s",
+        "ms": 126026
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 07s",
+        "ms": 127027
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 08s",
+        "ms": 128030
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 09s",
+        "ms": 129028
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 10s",
+        "ms": 130029
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 11s",
+        "ms": 131028
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 12s",
+        "ms": 132029
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 13s",
+        "ms": 133037
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 14s",
+        "ms": 134036
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 15s",
+        "ms": 135037
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 16s",
+        "ms": 136038
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 17s",
+        "ms": 137038
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 18s",
+        "ms": 138039
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 19s",
+        "ms": 139039
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 20s",
+        "ms": 140040
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 21s",
+        "ms": 141041
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 22s",
+        "ms": 142041
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 23s",
+        "ms": 143042
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 24s",
+        "ms": 144044
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 25s",
+        "ms": 145043
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 26s",
+        "ms": 146044
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 27s",
+        "ms": 147044
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 28s",
+        "ms": 148045
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 29s",
+        "ms": 149048
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 30s",
+        "ms": 150046
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 31s",
+        "ms": 151047
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 32s",
+        "ms": 152046
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 33s",
+        "ms": 153049
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 34s",
+        "ms": 154049
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 35s",
+        "ms": 155047
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 36s",
+        "ms": 156050
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 37s",
+        "ms": 157047
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 38s",
+        "ms": 158050
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 39s",
+        "ms": 159048
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 40s",
+        "ms": 160050
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 41s",
+        "ms": 161051
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 42s",
+        "ms": 162044
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 43s",
+        "ms": 163045
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 44s",
+        "ms": 164045
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 45s",
+        "ms": 165045
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 2m 45s",
+        "ms": 165546
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 2m 46s",
+        "ms": 166054
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 2m 47s",
+        "ms": 167054
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 2m 48s",
+        "ms": 168055
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 2m 49s",
+        "ms": 169056
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 2m 50s",
+        "ms": 170055
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 2m 51s",
+        "ms": 171055
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 2m 52s",
+        "ms": 172055
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 2m 53s",
+        "ms": 173056
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 2m 54s",
+        "ms": 174056
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 2m 55s",
+        "ms": 175057
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 2m 56s",
+        "ms": 176058
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 2m 57s",
+        "ms": 177059
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 2m 58s",
+        "ms": 178058
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 2m 59s",
+        "ms": 179060
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 3m 00s",
+        "ms": 180060
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 3m 01s",
+        "ms": 181062
+      },
+      {
+        "caption": "Testing changes\u2026 \u00b7 3m 01s",
+        "ms": 181516
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 3m 02s",
+        "ms": 182061
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 3m 03s",
+        "ms": 183061
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 3m 04s",
+        "ms": 184065
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 3m 05s",
+        "ms": 185063
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 3m 06s",
+        "ms": 186066
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 3m 07s",
+        "ms": 187062
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 3m 08s",
+        "ms": 188063
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 3m 09s",
+        "ms": 189059
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 3m 10s",
+        "ms": 190064
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 3m 11s",
+        "ms": 191066
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 3m 12s",
+        "ms": 192065
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 3m 13s",
+        "ms": 193067
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 3m 14s",
+        "ms": 194067
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 3m 14s",
+        "ms": 194713
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 3m 15s",
+        "ms": 195267
+      },
+      {
+        "caption": "Responding\u2026 \u00b7 3m 15s",
+        "ms": 195757
+      }
+    ],
+    "providerExchanges": 3,
+    "providerUsage": [
+      [
+        {
+          "input": 4674,
+          "output": 795,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        {
+          "input": 113,
+          "output": 134,
+          "cacheRead": 5376,
+          "cacheWrite": 0
+        },
+        {
+          "input": 267,
+          "output": 9,
+          "cacheRead": 5376,
+          "cacheWrite": 0
+        }
+      ],
+      null
+    ],
+    "selectedModelObserved": false
+  },
+  {
+    "arm": "with-inspection",
+    "model": "openai-codex/gpt-6.2-sol",
+    "candidate": "Centaur GTK4 0.4.2+1c75a33",
+    "brief": "Refine the header and editor into a calm reading layout. Give the title stronger typographic hierarchy, align its left edge with the editor at a comfortable inset, and leave breathing room below the subtitle. Preserve the text, editing behaviour, window dimensions and other app metadata.",
+    "committed": true,
+    "termination": {
+      "revision": 2,
+      "proposal": false,
+      "codes": [],
+      "kinds": [
+        "human",
+        "agent",
+        "agent"
+      ]
+    },
+    "changedFiles": [
+      "app.ui",
+      "style.css"
+    ],
+    "metadataPreserved": true,
+    "typingChangesCanvas": true,
+    "controls": {
+      "argumentBytes": 1428,
+      "calls": 5,
+      "captures": 2,
+      "checks": 2,
+      "draft": 2,
+      "editAttempts": 2,
+      "imageBytes": 17754,
+      "resultBytes": 1431
+    },
+    "coordinatorMs": 195375,
+    "hostPhases": [
+      [
+        "starting",
+        13
+      ],
+      [
+        "waiting",
+        14
+      ],
+      [
+        "processing",
+        155855
+      ],
+      [
+        "validating",
+        166775
+      ],
+      [
+        "waiting",
+        167137
+      ],
+      [
+        "inspecting_draft",
+        168444
+      ],
+      [
+        "waiting",
+        171841
+      ],
+      [
+        "processing",
+        172947
+      ],
+      [
+        "validating",
+        181892
+      ],
+      [
+        "waiting",
+        182250
+      ],
+      [
+        "inspecting_draft",
+        183667
+      ],
+      [
+        "waiting",
+        187208
+      ],
+      [
+        "processing",
+        188261
+      ],
+      [
+        "waiting",
+        193374
+      ],
+      [
+        "responding",
+        194964
+      ],
+      [
+        "finishing",
+        194967
+      ],
+      [
+        "complete",
+        195006
+      ],
+      [
+        "validating",
+        195007
+      ],
+      [
+        "saving",
+        195375
+      ]
+    ],
+    "paintedCaptions": [
+      {
+        "caption": "Preparing request\u2026",
+        "ms": 41
+      },
+      {
+        "caption": "Waiting for response\u2026",
+        "ms": 510
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 00s",
+        "ms": 60138
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 01s",
+        "ms": 61138
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 02s",
+        "ms": 62137
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 03s",
+        "ms": 63139
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 04s",
+        "ms": 64139
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 05s",
+        "ms": 65141
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 06s",
+        "ms": 66140
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 07s",
+        "ms": 67141
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 08s",
+        "ms": 68142
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 09s",
+        "ms": 69141
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 10s",
+        "ms": 70142
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 11s",
+        "ms": 71142
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 12s",
+        "ms": 72143
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 13s",
+        "ms": 73142
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 14s",
+        "ms": 74143
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 15s",
+        "ms": 75144
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 16s",
+        "ms": 76144
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 17s",
+        "ms": 77145
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 18s",
+        "ms": 78145
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 19s",
+        "ms": 79145
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 20s",
+        "ms": 80147
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 21s",
+        "ms": 81147
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 22s",
+        "ms": 82148
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 23s",
+        "ms": 83150
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 24s",
+        "ms": 84148
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 25s",
+        "ms": 85150
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 26s",
+        "ms": 86151
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 27s",
+        "ms": 87151
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 28s",
+        "ms": 88153
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 29s",
+        "ms": 89151
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 30s",
+        "ms": 90152
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 31s",
+        "ms": 91154
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 32s",
+        "ms": 92151
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 33s",
+        "ms": 93154
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 34s",
+        "ms": 94152
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 35s",
+        "ms": 95153
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 36s",
+        "ms": 96155
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 37s",
+        "ms": 97154
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 38s",
+        "ms": 98156
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 39s",
+        "ms": 99157
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 40s",
+        "ms": 100158
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 41s",
+        "ms": 101157
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 42s",
+        "ms": 102156
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 43s",
+        "ms": 103159
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 44s",
+        "ms": 104159
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 45s",
+        "ms": 105160
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 46s",
+        "ms": 106159
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 47s",
+        "ms": 107160
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 48s",
+        "ms": 108160
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 49s",
+        "ms": 109161
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 50s",
+        "ms": 110160
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 51s",
+        "ms": 111161
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 52s",
+        "ms": 112161
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 53s",
+        "ms": 113161
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 54s",
+        "ms": 114162
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 55s",
+        "ms": 115164
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 56s",
+        "ms": 116164
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 57s",
+        "ms": 117165
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 58s",
+        "ms": 118166
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 1m 59s",
+        "ms": 119166
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 00s",
+        "ms": 120167
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 01s",
+        "ms": 121166
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 02s",
+        "ms": 122166
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 03s",
+        "ms": 123167
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 04s",
+        "ms": 124180
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 05s",
+        "ms": 125169
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 06s",
+        "ms": 126171
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 07s",
+        "ms": 127169
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 08s",
+        "ms": 128171
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 09s",
+        "ms": 129172
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 10s",
+        "ms": 130170
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 11s",
+        "ms": 131172
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 12s",
+        "ms": 132172
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 13s",
+        "ms": 133165
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 14s",
+        "ms": 134165
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 15s",
+        "ms": 135165
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 16s",
+        "ms": 136166
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 17s",
+        "ms": 137167
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 18s",
+        "ms": 138170
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 19s",
+        "ms": 139167
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 20s",
+        "ms": 140168
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 21s",
+        "ms": 141172
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 22s",
+        "ms": 142168
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 23s",
+        "ms": 143171
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 24s",
+        "ms": 144169
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 25s",
+        "ms": 145171
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 26s",
+        "ms": 146171
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 27s",
+        "ms": 147170
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 28s",
+        "ms": 148172
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 29s",
+        "ms": 149172
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 30s",
+        "ms": 150173
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 31s",
+        "ms": 151174
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 32s",
+        "ms": 152174
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 33s",
+        "ms": 153175
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 34s",
+        "ms": 154184
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 35s",
+        "ms": 155176
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 2m 35s",
+        "ms": 155894
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 2m 36s",
+        "ms": 156376
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 2m 37s",
+        "ms": 157176
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 2m 38s",
+        "ms": 158177
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 2m 39s",
+        "ms": 159176
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 2m 40s",
+        "ms": 160176
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 2m 41s",
+        "ms": 161176
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 2m 42s",
+        "ms": 162177
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 2m 43s",
+        "ms": 163178
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 2m 44s",
+        "ms": 164178
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 2m 45s",
+        "ms": 165179
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 2m 46s",
+        "ms": 166180
+      },
+      {
+        "caption": "Testing changes\u2026 \u00b7 2m 46s",
+        "ms": 166786
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 47s",
+        "ms": 167380
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 48s",
+        "ms": 168181
+      },
+      {
+        "caption": "Inspecting the private draft\u2026 \u00b7 2m 48s",
+        "ms": 168781
+      },
+      {
+        "caption": "Inspecting the private draft\u2026 \u00b7 2m 49s",
+        "ms": 169381
+      },
+      {
+        "caption": "Inspecting the private draft\u2026 \u00b7 2m 50s",
+        "ms": 170183
+      },
+      {
+        "caption": "Inspecting the private draft\u2026 \u00b7 2m 51s",
+        "ms": 171184
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 51s",
+        "ms": 171854
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 2m 52s",
+        "ms": 172383
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 2m 52s",
+        "ms": 172956
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 2m 53s",
+        "ms": 173583
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 2m 54s",
+        "ms": 174186
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 2m 55s",
+        "ms": 175185
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 2m 56s",
+        "ms": 176188
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 2m 57s",
+        "ms": 177184
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 2m 58s",
+        "ms": 178186
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 2m 59s",
+        "ms": 179185
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 3m 00s",
+        "ms": 180186
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 3m 01s",
+        "ms": 181188
+      },
+      {
+        "caption": "Testing changes\u2026 \u00b7 3m 01s",
+        "ms": 181902
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 3m 02s",
+        "ms": 182388
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 3m 03s",
+        "ms": 183189
+      },
+      {
+        "caption": "Inspecting the private draft\u2026 \u00b7 3m 03s",
+        "ms": 183677
+      },
+      {
+        "caption": "Inspecting the private draft\u2026 \u00b7 3m 04s",
+        "ms": 184189
+      },
+      {
+        "caption": "Inspecting the private draft\u2026 \u00b7 3m 05s",
+        "ms": 185191
+      },
+      {
+        "caption": "Inspecting the private draft\u2026 \u00b7 3m 06s",
+        "ms": 186192
+      },
+      {
+        "caption": "Inspecting the private draft\u2026 \u00b7 3m 07s",
+        "ms": 187191
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 3m 07s",
+        "ms": 187792
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 3m 08s",
+        "ms": 188270
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 3m 09s",
+        "ms": 189190
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 3m 10s",
+        "ms": 190192
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 3m 11s",
+        "ms": 191193
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 3m 12s",
+        "ms": 192192
+      },
+      {
+        "caption": "Thinking\u2026 \u00b7 3m 13s",
+        "ms": 193193
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 3m 13s",
+        "ms": 193793
+      },
+      {
+        "caption": "Waiting for response\u2026 \u00b7 3m 14s",
+        "ms": 194394
+      },
+      {
+        "caption": "Responding\u2026 \u00b7 3m 14s",
+        "ms": 194973
+      }
+    ],
+    "providerExchanges": 8,
+    "providerUsage": [
+      [
+        {
+          "input": 3065,
+          "output": 69,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        }
+      ],
+      [
+        {
+          "input": 3067,
+          "output": 67,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        }
+      ],
+      [
+        {
+          "input": 4859,
+          "output": 559,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        {
+          "input": 830,
+          "output": 19,
+          "cacheRead": 4608,
+          "cacheWrite": 0
+        },
+        {
+          "input": 579,
+          "output": 283,
+          "cacheRead": 5120,
+          "cacheWrite": 0
+        },
+        {
+          "input": 114,
+          "output": 19,
+          "cacheRead": 5888,
+          "cacheWrite": 0
+        },
+        {
+          "input": 375,
+          "output": 82,
+          "cacheRead": 5888,
+          "cacheWrite": 0
+        },
+        {
+          "input": 6365,
+          "output": 9,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        }
+      ],
+      null
+    ],
+    "selectedModelObserved": false
+  }
+]
