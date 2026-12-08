@@ -46,16 +46,6 @@ jobs:
           extra_nix_config: |
             extra-substituters = https://mattatgit-centaur.cachix.org
             extra-trusted-public-keys = mattatgit-centaur.cachix.org-1:ouvsfGud6lFrvNNxpE1S5yGkNFm9J2WKtnIm38OSQ58=
-      - name: Permit user namespaces for the pinned CI bubblewrap executable
-        if: matrix.system == 'aarch64-linux'
-        run: |
-          if test "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)" = 1; then
-            package=$(nix build --no-link --print-out-paths --inputs-from . gtk-nixpkgs#bubblewrap)
-            printf 'abi <abi/4.0>,\ninclude <tunables/global>\nprofile centaur-ci-bwrap "%s/bin/bwrap" flags=(unconfined) { userns, }\n' "$package" > "$RUNNER_TEMP/centaur-ci-bwrap"
-            sudo apparmor_parser -r "$RUNNER_TEMP/centaur-ci-bwrap"
-            "$package/bin/bwrap" --unshare-all --cap-drop ALL --ro-bind /usr /usr \
-              --symlink usr/lib /lib -- /usr/bin/true
-          fi
       - name: Retrieve and verify the exact signed runtime
         env:
           SYSTEM: ${{ matrix.system }}
@@ -74,6 +64,16 @@ jobs:
           assert hashlib.file_digest(open(package.root + '/bin/.omp-wrapped','rb'), 'sha256').hexdigest() == package.executable_sha256
           with open(os.environ['GITHUB_ENV'],'a') as env: print('OMP=' + package.root + '/bin/omp',file=env)
           PY
+      - name: Permit user namespaces for the pinned CI bubblewrap executable
+        if: matrix.system == 'aarch64-linux'
+        run: |
+          if test "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)" = 1; then
+            package=$(nix build --no-link --print-out-paths --inputs-from . gtk-nixpkgs#bubblewrap)
+            printf 'abi <abi/4.0>,\ninclude <tunables/global>\nprofile centaur-ci-bwrap "%s/bin/bwrap" flags=(unconfined) { userns, }\n' "$package" > "$RUNNER_TEMP/centaur-ci-bwrap"
+            sudo apparmor_parser -r "$RUNNER_TEMP/centaur-ci-bwrap"
+            "$package/bin/bwrap" --unshare-all --cap-drop ALL --ro-bind /usr /usr \
+              --symlink usr/lib /lib -- /usr/bin/true
+          fi
       - name: Build the candidate Host and run bounded tool tests
         run: |
           nix build -L .#gtk4-preview -o candidate
@@ -134,7 +134,7 @@ jobs:
             checks=$(nix build --no-link --print-out-paths .#gtk4-preview.refinementCheck)
             "$checks/bin/centaur-refinement-check" --out "$RUNNER_TEMP/synthetic-worker-check.json" || true
           fi
-          sudo journalctl -k -b --no-pager --grep='apparmor="DENIED".*(bwrap|userns)' -n 8
+          sudo journalctl -k -b --no-pager --grep='apparmor="DENIED".*(bwrap|userns)' -n 8 || true
       - name: Save measured results
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
