@@ -71,3 +71,46 @@ The GTK tile showed the waiting caption with elapsed time during both long initi
 **Model and timing limits.** Both runs requested `openai-codex/gpt-6.2-sol`. The live report records `selectedModelObserved: false` for both. The observer requires every OMP invocation to report the selected model in an assistant message. Both arms contain an invocation with no reported token usage, and the archive omits the individual model observations. It cannot establish which invocation failed that check or independently confirm the baseline model. The Host separately verifies the active editor model before inspection and the provider/model of each successful image response. The timing difference was 0.809 s across a single pair in fixed order. It establishes neither a speed advantage nor a cost estimate. [Runtime observer](../scripts/controlled-tools/compare.py) · [Image response checks](../src/draftinspection.cpp)
 
 **Recommendation for Architecture.** Retain request-scoped inspection as an option when another look can guide a specific design decision. The live pair demonstrates a completed inspect–refine–inspect sequence and the added exchange and token use. The first-pass layout also met the brief. Keep direct patches as the default for well-specified edits. For a future comparison, record model identity per invocation with assistant activity and classify any invocation without it separately. The original ZIP has SHA-256 `b136cb193c094b57167490099e12ccc789e4ad5a6b13310b1f3a4f59016b6c1a`. All ten archived files are byte-identical to the upload. [Review files](evidence/private-inspection/framework/)
+
+## Initial wait in the Framework pair
+
+Times below are milliseconds from the harness submitting the addressed message. The harness finished loading the notebook and opening the test interface before starting this clock. Each request involved text and a local bundle. The first private capture in the second arm began at 168.444 s, after the first edit and check.
+
+| Retained observation | Without inspection | With inspection |
+| --- | ---: | ---: |
+| Host starting the request | 11 | 13 |
+| Local process started, Host reporting waiting | 11 | 14 |
+| First acknowledgement painted | 76 | 41 |
+| First Host processing caption | 165,511 | 155,855 |
+| First processing caption painted | 165,546 | 155,894 |
+| First draft check began | 181,502 | 166,775 |
+
+The long interval is between the local process starting and the first model-processing event that produced a Host caption. It accounts for 165.500 s (84.4% of the run) and 155.841 s (79.8%). The UI painted that caption 35 and 39 ms after the Host reported it. Centaur had already assembled the request before launching the process. Draft inspection and final validation began later, and painting the first processing caption took under 40 ms. The launch timestamp is for the local observer wrapping OMP. OMP still had to initialise, negotiate the tool protocol and submit its prompt. The first processing caption corresponds to a thinking stream event. It gives no timestamp for provider receipt or for any silent upstream work.
+
+The original ZIP retains phase transitions and painted captions. It omits OMP’s readiness and prompt admission timestamps, the underlying observer’s process timings and the Host’s fine-grained spans. The shares of OMP initialisation, network transit and provider waiting in those two intervals are therefore unknown. The deterministic tests on the reviewed candidate measured 7 ms of context preparation on x86-64 and 3 ms on ARM64, on different machines with a scripted provider. Those independent controls measure different requests. The provider’s internal queue and inference timings remain unknown for the Framework pair. [Framework report](evidence/private-inspection/framework/report.json) · [Benchmark clock](../scripts/benchmark-agent-response.py) · [Host activity events](../src/agent.cpp)
+
+## Benchmark identity correction
+
+The observer classifies each invocation as `matched`, `mismatch`, `unconfirmed` or `no_assistant`. The aggregate excludes invocations with no assistant activity. An explicitly different returned model takes precedence. An incomplete stream or an assistant reply missing its identity leaves the result unconfirmed even if another reply matched. Zero assistant activity cannot verify a model. Token usage is independent of these checks. The original flags and usage records remain available exactly as recorded. They are insufficient to retrospectively certify every model in the original pair.
+
+Future paired reports retain each invocation’s assistant turn count, identity result, exit status, elapsed time, first successful protocol and prompt acknowledgements, and first assistant activity when observed. They also retain the Host’s local timing spans. Payloads, text deltas and provider logs are excluded. Protocol acknowledgements describe local progress and cannot establish a remote service’s internal queue time. [Observer](../scripts/controlled-tools/compare.py) · [Identity regressions](../tests/test_benchmark_model_identity.py)
+
+## Font fidelity and the design comparison
+
+The special test interface imported Centaur’s GTK shell directly and inherited the Console’s font configuration. The packaged shell and normal preview set a Fontconfig configuration explicitly. The original notebook also specified Inter only for its editor, leaving both header labels to inherit the environment’s default. The two submitted designs explicitly specified Inter Tight for the title and Inter for the subtitle and editor.
+
+The test interface, preview and private workers now share the packaged font configuration. Future notebook fixtures explicitly select Inter Tight for the title and Inter for the subtitle and body. The authored bundles from the Framework remain the historical inputs. The offline check reads the Pango fonts attached to GTK’s painted glyphs, the filename from each font’s Fontconfig pattern and the SHA-256 of its underlying font bytes. It separately types into and rerenders the original files without the font instrumentation. [Font witness](../scripts/controlled-tools/painted_fonts.py) · [Offline comparison](../scripts/controlled-tools/font_fidelity.py) · [Pango font serialization](https://docs.gtk.org/Pango/method.Font.serialize.html)
+
+| Painted text | Resolved face | Backing file |
+| --- | --- | --- |
+| Title in both submitted designs | Inter Tight, 700 | `InterTight-Variable.ttf` |
+| Title in the new starting fixture | Inter Tight, 400 | `InterTight-Variable.ttf` |
+| Subtitle and editor in the new fixture and both submissions | Inter, 400 | `Inter-Regular.ttf` |
+| Activity caption in the Console-launched test interface | Inter Tight, 400 | `InterTight-Variable.ttf` |
+| Model badge in that same interface | Inter, 400 | `Inter-Regular.ttf` |
+
+The embedded child connected over Centaur’s normal Casilda Wayland socket. The private inspection and benchmark workers ran on separate X11 displays. The test interface inherited a deliberately empty font configuration to verify that its launcher supplies Centaur’s own. Each face in the table matched the checked-in font file’s digest. The Framework ZIP contains app frames only, so the exact face used in the owner’s old test-interface window remains unknown.
+
+**Effect on the original comparison.** On both architectures the original notebook’s unspecified header painted in DejaVu Sans Regular (`DejaVuSans.ttf`) in the embedded preview and Inter Regular in the private workers. Explicitly styling the starting fixture changed 626 pixels in the benchmark frame, all within the title’s ink bounds. Its subtitle and body already used Inter there. Both finished designs painted the same intended faces in all three renderers. All six PNGs rerendered from the three untouched bundles, including the typed frames, were byte-identical to the Framework ZIP on each architecture. The original final-to-final visual comparison therefore stands. The corrected starting fixture is a distinct input for future experiments. [Original starting frame](evidence/private-inspection/framework/before/initial.png) · [Starting frame with explicit fonts](evidence/private-inspection/font-fidelity/explicit-notebook.png)
+
+The checks ran at experimental revision `6666a80c518ce4b9ee694636829f27d3a611427c`. Each result includes the filenames, weights, variable axes, face digests, display backend, changed pixel counts and source artifact digest. The retained Framework pair was the only live input to this reassessment. Architecture accepted that pair as evidence of a functioning visual feedback loop and expressed a modest preference for the inspected result. Direct patches remain the default and private inspection requires explicit request-scoped authority. [x86-64 NixOS evidence](evidence/private-inspection/font-fidelity/x86_64-linux.json) · [ARM64 Linux evidence](evidence/private-inspection/font-fidelity/aarch64-linux.json) · [Controlled tool checks](https://github.com/mattatgit/Centaur/actions/runs/47987960751) · [GTK4 integration](https://github.com/mattatgit/Centaur/actions/runs/47987960853)

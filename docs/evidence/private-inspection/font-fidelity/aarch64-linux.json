@@ -1,0 +1,441 @@
+{
+  "candidate": "6666a80c518ce4b9ee694636829f27d3a611427c",
+  "architecture": "aarch64-linux",
+  "job": 147212923697,
+  "artifact": 16136406408,
+  "artifactSha256": "21db5c19c3dc09389bb23ca127cb626b61bc4d5146a8000748b0feeb9d3ed676",
+  "testInterface": {
+    "activity": [
+      {
+        "family": "Inter Tight",
+        "weight": 400,
+        "file": "InterTight-Variable.ttf",
+        "sha256": "b81b73dcb64df3c230cabade7df6c5773bf863233f24c9ee51087519f1f88b6f",
+        "variations": {
+          "wght": 0
+        }
+      }
+    ],
+    "modelBadge": [
+      {
+        "family": "Inter",
+        "weight": 400,
+        "file": "Inter-Regular.ttf",
+        "sha256": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82",
+        "variations": {}
+      }
+    ]
+  },
+  "fixtures": {
+    "before": {
+      "changedPixels": {
+        "initial.png": 0,
+        "typed.png": 0
+      },
+      "displays": {
+        "preview": "GdkWaylandDisplay",
+        "inspection": "GdkX11Display",
+        "benchmark": "GdkX11Display"
+      },
+      "preview": {
+        "title": [
+          {
+            "family": "DejaVu Sans",
+            "weight": 400,
+            "file": "DejaVuSans.ttf",
+            "sha256": "ae7b7855e115a5966d8b1b3f80f254ccc117ec86f9965e202ee2940453837280",
+            "variations": {}
+          }
+        ],
+        "subtitle": [
+          {
+            "family": "DejaVu Sans",
+            "weight": 400,
+            "file": "DejaVuSans.ttf",
+            "sha256": "ae7b7855e115a5966d8b1b3f80f254ccc117ec86f9965e202ee2940453837280",
+            "variations": {}
+          }
+        ],
+        "editor": [
+          {
+            "family": "Inter",
+            "weight": 400,
+            "file": "Inter-Regular.ttf",
+            "sha256": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82",
+            "variations": {}
+          }
+        ]
+      },
+      "inspection": {
+        "title": [
+          {
+            "family": "Inter",
+            "weight": 400,
+            "file": "Inter-Regular.ttf",
+            "sha256": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82",
+            "variations": {}
+          }
+        ],
+        "subtitle": [
+          {
+            "family": "Inter",
+            "weight": 400,
+            "file": "Inter-Regular.ttf",
+            "sha256": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82",
+            "variations": {}
+          }
+        ],
+        "editor": [
+          {
+            "family": "Inter",
+            "weight": 400,
+            "file": "Inter-Regular.ttf",
+            "sha256": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82",
+            "variations": {}
+          }
+        ]
+      },
+      "benchmark": {
+        "title": [
+          {
+            "family": "Inter",
+            "weight": 400,
+            "file": "Inter-Regular.ttf",
+            "sha256": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82",
+            "variations": {}
+          }
+        ],
+        "subtitle": [
+          {
+            "family": "Inter",
+            "weight": 400,
+            "file": "Inter-Regular.ttf",
+            "sha256": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82",
+            "variations": {}
+          }
+        ],
+        "editor": [
+          {
+            "family": "Inter",
+            "weight": 400,
+            "file": "Inter-Regular.ttf",
+            "sha256": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82",
+            "variations": {}
+          }
+        ]
+      }
+    },
+    "without-inspection": {
+      "changedPixels": {
+        "initial.png": 0,
+        "typed.png": 0
+      },
+      "displays": {
+        "preview": "GdkWaylandDisplay",
+        "inspection": "GdkX11Display",
+        "benchmark": "GdkX11Display"
+      },
+      "preview": {
+        "title": [
+          {
+            "family": "Inter Tight",
+            "weight": 700,
+            "file": "InterTight-Variable.ttf",
+            "sha256": "b81b73dcb64df3c230cabade7df6c5773bf863233f24c9ee51087519f1f88b6f",
+            "variations": {
+              "wght": 9831
+            }
+          }
+        ],
+        "subtitle": [
+          {
+            "family": "Inter",
+            "weight": 400,
+            "file": "Inter-Regular.ttf",
+            "sha256": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82",
+            "variations": {}
+          }
+        ],
+        "editor": [
+          {
+            "family": "Inter",
+            "weight": 400,
+            "file": "Inter-Regular.ttf",
+            "sha256": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82",
+            "variations": {}
+          }
+        ]
+      },
+      "inspection": {
+        "title": [
+          {
+            "family": "Inter Tight",
+            "weight": 700,
+            "file": "InterTight-Variable.ttf",
+            "sha256": "b81b73dcb64df3c230cabade7df6c5773bf863233f24c9ee51087519f1f88b6f",
+            "variations": {
+              "wght": 9831
+            }
+          }
+        ],
+        "subtitle": [
+          {
+            "family": "Inter",
+            "weight": 400,
+            "file": "Inter-Regular.ttf",
+            "sha256": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82",
+            "variations": {}
+          }
+        ],
+        "editor": [
+          {
+            "family": "Inter",
+            "weight": 400,
+            "file": "Inter-Regular.ttf",
+            "sha256": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82",
+            "variations": {}
+          }
+        ]
+      },
+      "benchmark": {
+        "title": [
+          {
+            "family": "Inter Tight",
+            "weight": 700,
+            "file": "InterTight-Variable.ttf",
+            "sha256": "b81b73dcb64df3c230cabade7df6c5773bf863233f24c9ee51087519f1f88b6f",
+            "variations": {
+              "wght": 9831
+            }
+          }
+        ],
+        "subtitle": [
+          {
+            "family": "Inter",
+            "weight": 400,
+            "file": "Inter-Regular.ttf",
+            "sha256": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82",
+            "variations": {}
+          }
+        ],
+        "editor": [
+          {
+            "family": "Inter",
+            "weight": 400,
+            "file": "Inter-Regular.ttf",
+            "sha256": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82",
+            "variations": {}
+          }
+        ]
+      }
+    },
+    "with-inspection": {
+      "changedPixels": {
+        "initial.png": 0,
+        "typed.png": 0
+      },
+      "displays": {
+        "preview": "GdkWaylandDisplay",
+        "inspection": "GdkX11Display",
+        "benchmark": "GdkX11Display"
+      },
+      "preview": {
+        "title": [
+          {
+            "family": "Inter Tight",
+            "weight": 700,
+            "file": "InterTight-Variable.ttf",
+            "sha256": "b81b73dcb64df3c230cabade7df6c5773bf863233f24c9ee51087519f1f88b6f",
+            "variations": {
+              "wght": 9831
+            }
+          }
+        ],
+        "subtitle": [
+          {
+            "family": "Inter",
+            "weight": 400,
+            "file": "Inter-Regular.ttf",
+            "sha256": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82",
+            "variations": {}
+          }
+        ],
+        "editor": [
+          {
+            "family": "Inter",
+            "weight": 400,
+            "file": "Inter-Regular.ttf",
+            "sha256": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82",
+            "variations": {}
+          }
+        ]
+      },
+      "inspection": {
+        "title": [
+          {
+            "family": "Inter Tight",
+            "weight": 700,
+            "file": "InterTight-Variable.ttf",
+            "sha256": "b81b73dcb64df3c230cabade7df6c5773bf863233f24c9ee51087519f1f88b6f",
+            "variations": {
+              "wght": 9831
+            }
+          }
+        ],
+        "subtitle": [
+          {
+            "family": "Inter",
+            "weight": 400,
+            "file": "Inter-Regular.ttf",
+            "sha256": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82",
+            "variations": {}
+          }
+        ],
+        "editor": [
+          {
+            "family": "Inter",
+            "weight": 400,
+            "file": "Inter-Regular.ttf",
+            "sha256": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82",
+            "variations": {}
+          }
+        ]
+      },
+      "benchmark": {
+        "title": [
+          {
+            "family": "Inter Tight",
+            "weight": 700,
+            "file": "InterTight-Variable.ttf",
+            "sha256": "b81b73dcb64df3c230cabade7df6c5773bf863233f24c9ee51087519f1f88b6f",
+            "variations": {
+              "wght": 9831
+            }
+          }
+        ],
+        "subtitle": [
+          {
+            "family": "Inter",
+            "weight": 400,
+            "file": "Inter-Regular.ttf",
+            "sha256": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82",
+            "variations": {}
+          }
+        ],
+        "editor": [
+          {
+            "family": "Inter",
+            "weight": 400,
+            "file": "Inter-Regular.ttf",
+            "sha256": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82",
+            "variations": {}
+          }
+        ]
+      }
+    },
+    "new-fixture": {
+      "changedPixels": {
+        "initial.png": 626,
+        "typed.png": 626
+      },
+      "displays": {
+        "preview": "GdkWaylandDisplay",
+        "inspection": "GdkX11Display",
+        "benchmark": "GdkX11Display"
+      },
+      "preview": {
+        "title": [
+          {
+            "family": "Inter Tight",
+            "weight": 400,
+            "file": "InterTight-Variable.ttf",
+            "sha256": "b81b73dcb64df3c230cabade7df6c5773bf863233f24c9ee51087519f1f88b6f",
+            "variations": {
+              "wght": 0
+            }
+          }
+        ],
+        "subtitle": [
+          {
+            "family": "Inter",
+            "weight": 400,
+            "file": "Inter-Regular.ttf",
+            "sha256": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82",
+            "variations": {}
+          }
+        ],
+        "editor": [
+          {
+            "family": "Inter",
+            "weight": 400,
+            "file": "Inter-Regular.ttf",
+            "sha256": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82",
+            "variations": {}
+          }
+        ]
+      },
+      "inspection": {
+        "title": [
+          {
+            "family": "Inter Tight",
+            "weight": 400,
+            "file": "InterTight-Variable.ttf",
+            "sha256": "b81b73dcb64df3c230cabade7df6c5773bf863233f24c9ee51087519f1f88b6f",
+            "variations": {
+              "wght": 0
+            }
+          }
+        ],
+        "subtitle": [
+          {
+            "family": "Inter",
+            "weight": 400,
+            "file": "Inter-Regular.ttf",
+            "sha256": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82",
+            "variations": {}
+          }
+        ],
+        "editor": [
+          {
+            "family": "Inter",
+            "weight": 400,
+            "file": "Inter-Regular.ttf",
+            "sha256": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82",
+            "variations": {}
+          }
+        ]
+      },
+      "benchmark": {
+        "title": [
+          {
+            "family": "Inter Tight",
+            "weight": 400,
+            "file": "InterTight-Variable.ttf",
+            "sha256": "b81b73dcb64df3c230cabade7df6c5773bf863233f24c9ee51087519f1f88b6f",
+            "variations": {
+              "wght": 0
+            }
+          }
+        ],
+        "subtitle": [
+          {
+            "family": "Inter",
+            "weight": 400,
+            "file": "Inter-Regular.ttf",
+            "sha256": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82",
+            "variations": {}
+          }
+        ],
+        "editor": [
+          {
+            "family": "Inter",
+            "weight": 400,
+            "file": "Inter-Regular.ttf",
+            "sha256": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82",
+            "variations": {}
+          }
+        ]
+      }
+    }
+  }
+}
