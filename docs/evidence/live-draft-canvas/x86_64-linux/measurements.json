@@ -1,0 +1,122 @@
+[
+  {
+    "case": "simple",
+    "firstUsefulMs": 5515,
+    "paintedMs": [
+      5515
+    ],
+    "intervalsMs": [],
+    "completionMs": 6767,
+    "acceptedPreviewMs": 8518,
+    "providerExchanges": 3,
+    "gtkMaxRssKiB": 151416,
+    "commits": 2
+  },
+  {
+    "case": "notebook",
+    "firstUsefulMs": 4215,
+    "paintedMs": [
+      4215,
+      7006,
+      9691
+    ],
+    "intervalsMs": [
+      2791,
+      2685
+    ],
+    "completionMs": 10890,
+    "acceptedPreviewMs": 12603,
+    "providerExchanges": 5,
+    "gtkMaxRssKiB": 152300,
+    "commits": 2
+  },
+  {
+    "case": "existing",
+    "firstUsefulMs": 3717,
+    "paintedMs": [
+      3717
+    ],
+    "intervalsMs": [],
+    "completionMs": 4955,
+    "acceptedPreviewMs": 6627,
+    "providerExchanges": 3,
+    "gtkMaxRssKiB": 164272,
+    "commits": 2
+  },
+  {
+    "case": "switch",
+    "firstUsefulMs": 4278,
+    "paintedMs": [
+      4278
+    ],
+    "intervalsMs": [],
+    "completionMs": 5572,
+    "acceptedPreviewMs": 7182,
+    "providerExchanges": 3,
+    "gtkMaxRssKiB": 150752,
+    "commits": 2
+  },
+  {
+    "case": "reconnect",
+    "firstUsefulMs": 4326,
+    "paintedMs": [
+      4326
+    ],
+    "intervalsMs": [],
+    "completionMs": 11976,
+    "acceptedPreviewMs": 13620,
+    "providerExchanges": 3,
+    "gtkMaxRssKiB": 151848,
+    "commits": 2
+  },
+  {
+    "case": "stop-before",
+    "firstUsefulMs": null,
+    "paintedMs": [],
+    "intervalsMs": [],
+    "completionMs": 1236,
+    "acceptedPreviewMs": null,
+    "providerExchanges": 1,
+    "gtkMaxRssKiB": null,
+    "commits": 1
+  },
+  {
+    "case": "stop-after",
+    "firstUsefulMs": 4254,
+    "paintedMs": [
+      4254
+    ],
+    "intervalsMs": [],
+    "completionMs": 4353,
+    "acceptedPreviewMs": null,
+    "providerExchanges": 3,
+    "gtkMaxRssKiB": 152276,
+    "commits": 1
+  },
+  {
+    "case": "invalid-first",
+    "firstUsefulMs": 5337,
+    "paintedMs": [
+      5337
+    ],
+    "intervalsMs": [],
+    "completionMs": 6554,
+    "acceptedPreviewMs": 8354,
+    "providerExchanges": 4,
+    "gtkMaxRssKiB": 150468,
+    "commits": 2
+  },
+  {
+    "case": "final-failure",
+    "firstUsefulMs": 4173,
+    "paintedMs": [
+      4173
+    ],
+    "intervalsMs": [],
+    "completionMs": 4319,
+    "acceptedPreviewMs": null,
+    "providerExchanges": 3,
+    "gtkMaxRssKiB": 152088,
+    "commits": 1
+  }
+]

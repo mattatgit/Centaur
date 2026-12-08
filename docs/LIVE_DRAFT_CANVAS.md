@@ -4,7 +4,13 @@ The experimental branch starts at the accepted [Phase 3A evidence checkpoint](PR
 
 ## Review launcher
 
-On a supported NixOS machine, use the exact source revision supplied in the review handover and the `live-draft-canvas` flake application. It opens a separate project directory under `centaur-acceptance/live-draft-canvas` in the user's state directory. It uses the ordinary runtime discovery rules. The experiment requires OMP 19.3.0 for controlled creation. Launching the window makes no model request. Submitting an agent brief uses the configured provider.
+On ARM64 or x86-64 NixOS, run the pinned candidate in Console.
+
+```sh
+nix --extra-experimental-features 'nix-command flakes' run github:mattatgit/Centaur/d0e2c29380fb49d58adabf071696d1838aebef58#live-draft-canvas
+```
+
+It opens a separate project directory under `centaur-acceptance/live-draft-canvas` in the user's state directory. It uses the ordinary runtime discovery rules. The experiment requires OMP 19.3.0 for controlled creation. Launching the window makes no model request. Submitting an agent brief uses the configured provider.
 
 ## What the Host does
 
@@ -20,3 +26,27 @@ Canvas capture adds no provider exchange. The separate `see_app` grant still bin
 The Host performs at most three technical checks per private tool request. The first successful check of a changed source may incur one additional local capture before that tool call returns. Rechecking the same digest avoids another capture. Each frame is limited to 192 KiB PNG at a logical size of up to 1280 × 1024. Apps outside these limits can still pass technical validation and reach their accepted preview. Capture failure leaves a successful technical check usable.
 
 The deterministic comparison uses the signed OMP package with a loopback provider and disposable projects. Its first-useful-frame metric starts immediately before message submission. It ends after a GTK frame paints and the observer records a canvas image containing the fixture's title background. The inter-draft intervals use the same clock. Completion is the Host's settled request. The memory figure is the GTK viewing process's peak resident size. Provider timings from these fixtures do not predict waits on an actual provider.
+
+## Engineering results
+
+The review revision is `d0e2c29380fb49d58adabf071696d1838aebef58`. Each job ran the signed OMP 19.3.0 package with a deterministic local provider. Each timing below is one trial. The one-draft creation ran first in each suite. These figures support a comparison between seeing the first screen and reaching the final app within each request. [Controlled tool and rendering jobs](https://github.com/mattatgit/Centaur/actions/runs/47993824104) · [GTK4 integration jobs](https://github.com/mattatgit/Centaur/actions/runs/47993824116)
+
+| Machine | Request | First useful frame | Gaps between drafts | Host saved | Interactive preview painted | Provider exchanges | Peak GTK viewer RSS |
+| --- | --- | ---: | --- | ---: | ---: | ---: | ---: |
+| Native ARM64 Linux | One-draft creation | 2.86 s | — | 3.32 s | 3.91 s | 3 | 160.1 MiB |
+| Native ARM64 Linux | Three-draft notebook | 1.58 s | 1.03 s, 1.08 s | 4.11 s | 4.56 s | 5 | 164.4 MiB |
+| Native ARM64 Linux | Edit to saved app | 1.50 s | — | 1.95 s | 2.50 s | 3 | 171.8 MiB |
+| x86-64 NixOS VM | One-draft creation | 5.51 s | — | 6.77 s | 8.52 s | 3 | 147.9 MiB |
+| x86-64 NixOS VM | Three-draft notebook | 4.21 s | 2.79 s, 2.69 s | 10.89 s | 12.60 s | 5 | 148.7 MiB |
+| x86-64 NixOS VM | Edit to saved app | 3.72 s | — | 4.96 s | 6.63 s | 3 | 160.4 MiB |
+
+On each architecture, the notebook first displayed a working writing surface, then a larger aligned heading, then a live word-count implementation. All three private drafts resulted in one accepted application commit. The Host kept the existing-app canvas at 125% with the same 42-pixel pan offset through the handoff. The notebook captures use 75%. The native preview adds its compositor shadow around the accepted window. [ARM64 measurements](evidence/live-draft-canvas/aarch64-linux/measurements.json) · [x86-64 measurements](evidence/live-draft-canvas/x86_64-linux/measurements.json)
+
+All nine canvas cases passed on each architecture. Both jobs exercised Stop before and after the first paint, invalid first-draft correction, an independently rejected final proposal, stale events delivered after leaving a project, and a disconnected then restarted GTK window. Each failed or cancelled creation retained its original revision and empty source. After reconnection the observer required a painted revision 2 before recording a successful handoff. The earlier controlled-request interruption, conflict, private inspection and resolved-font gates also ran. Each private worker retained its 768 MiB, 96-task and one-CPU limits.
+
+### Retained canvas frames
+
+- **Native ARM64 Linux** — [First screen](evidence/live-draft-canvas/aarch64-linux/canvas-1.png) · [Heading refinement](evidence/live-draft-canvas/aarch64-linux/canvas-2.png) · [Word count](evidence/live-draft-canvas/aarch64-linux/canvas-3.png) · [Accepted app](evidence/live-draft-canvas/aarch64-linux/accepted.png)
+- **x86-64 NixOS VM** — [First screen](evidence/live-draft-canvas/x86_64-linux/canvas-1.png) · [Heading refinement](evidence/live-draft-canvas/x86_64-linux/canvas-2.png) · [Word count](evidence/live-draft-canvas/x86_64-linux/canvas-3.png) · [Accepted app](evidence/live-draft-canvas/x86_64-linux/accepted.png)
+
+The x86-64 runs used NixOS under hardware virtualisation. The ARM64 canvas checks ran the Nix-packaged application on a native Linux GitHub runner. Provider response quality, physical-device performance and owner visual acceptance remain outside these deterministic measurements. Production remains V0.4.2. Guest-visible drafts remain deferred.
