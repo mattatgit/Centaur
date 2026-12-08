@@ -249,6 +249,8 @@ def main():
                     controls=result["controlledTools"],
                     coordinatorMs=result["coordinatorMs"],
                     hostPhases=result["phases"],
+                    localSpansMs=result["spansMs"],
+                    agentTimingsMs=result["observedMs"],
                     paintedCaptions=[
                         {
                             "caption": item["caption"],
@@ -262,8 +264,12 @@ def main():
                     else [],
                     providerExchanges=sum(r["assistantTurns"] for r in records),
                     providerUsage=[r["providerTokens"] for r in records],
-                    selectedModelObserved=bool(records)
-                    and all(r["selectedModelObserved"] for r in records),
+                    invocations=[
+                        {k: r[k] for k in ("modelIdentity", "assistantTurns", "timingsMs", "ompMs", "exit")}
+                        for r in records
+                    ],
+                    modelIdentity=harness["model_identity"](records),
+                    selectedModelObserved=harness["model_identity"](records) == "matched",
                 )
             except Exception as error:
                 row["failure"] = type(error).__name__

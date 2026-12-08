@@ -119,6 +119,53 @@ def configure_validator(args, package_bin, work, mode, inject):
         os.environ.pop("BENCH_REJECT_FIRST", None)
 
 
+def model_identity(records):
+    states = [r["modelIdentity"] for r in records if r["modelIdentity"] != "no_assistant"]
+    if not states:
+        return "no_assistant"
+    if "mismatch" in states:
+        return "mismatch"
+    return "unconfirmed" if "unconfirmed" in states else "matched"
+
+
+class InvocationActivity:
+    def __init__(self, expected):
+        self.expected = expected
+        self.identity = "no_assistant"
+        self.pending = False
+        self.timings = {}
+
+    def observe(self, event, ms):
+        kind = event.get("type")
+        message = event.get("message") or {}
+        if kind == "response" and event.get("success") is True:
+            command = event.get("command")
+            if command in ("negotiate_protocol", "set_host_tools", "get_state", "prompt"):
+                self.timings.setdefault(command, ms)
+        if kind in ("agent_start", "turn_start"):
+            self.timings.setdefault(kind, ms)
+        if kind == "message_update" or (
+            kind == "message_start" and message.get("role") == "assistant"
+        ):
+            self.pending = True
+            self.timings.setdefault("firstAssistantEvent", ms)
+        if kind != "message_end" or message.get("role") != "assistant":
+            return
+        self.timings.setdefault("firstAssistantEvent", ms)
+        self.pending = False
+        provider, model = message.get("provider"), message.get("model")
+        if provider and model and self.expected and f"{provider}/{model}" != self.expected:
+            self.identity = "mismatch"
+        elif self.identity != "mismatch":
+            if not (provider and model and self.expected):
+                self.identity = "unconfirmed"
+            elif self.identity == "no_assistant":
+                self.identity = "matched"
+
+    def result(self):
+        return "unconfirmed" if self.pending and self.identity != "mismatch" else self.identity
+
+
 def observe(argv):
     omp = os.environ["BENCH_OMP"]
     # Only the runtime gets its ordinary profile back during a live trial.
@@ -157,7 +204,7 @@ def observe(argv):
     started = time.monotonic()
     tokens = []
     assistant_turns = 0
-    reported_models = set()
+    activity = InvocationActivity(os.environ.get("CENTAUR_MODEL"))
     folder = Path(os.environ["BENCH_PRIVATE"]).parent
     with subprocess.Popen([omp, *argv], stdout=subprocess.PIPE) as child:
         with (folder / "invocations").open("a") as out:
@@ -166,14 +213,13 @@ def observe(argv):
             sys.stdout.buffer.write(line)
             sys.stdout.buffer.flush()
             event = json.loads(line)
+            activity.observe(event, round(1000 * (time.monotonic() - started)))
             message = event.get("message", {})
             if (
                 event.get("type") == "message_end"
                 and message.get("role") == "assistant"
             ):
                 assistant_turns += 1
-                if message.get("provider") and message.get("model"):
-                    reported_models.add(message["provider"] + "/" + message["model"])
                 usage = message.get("usage")
                 if not usage:
                     continue
@@ -191,7 +237,8 @@ def observe(argv):
         "peakOmpKiB": resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss,
         "providerTokens": tokens or None,
         "assistantTurns": assistant_turns,
-        "selectedModelObserved": reported_models == {os.environ.get("CENTAUR_MODEL")},
+        "modelIdentity": activity.result(),
+        "timingsMs": activity.timings,
         "rpc": "rpc" in argv,
         "filePromptBytes": prompt_bytes,
     }

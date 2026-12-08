@@ -20,6 +20,7 @@ class ActivityView(Centaur):
         self.updates.next_check = float("inf")
         self.previous = None
         self.ready = False
+        self.measure_fonts = Path(destination, "measure-fonts").is_file()
 
         def open_fixture():
             if not self.data.get("snapshotReady"):
@@ -45,6 +46,13 @@ class ActivityView(Centaur):
             or bounds.get_y() >= self.chat_scroll.get_height()
         ):
             return
+        if self.measure_fonts:
+            sys.path.insert(0, str(Path(__file__).parent))
+            from painted_fonts import painted_fonts
+            faces = painted_fonts(self.busy_text)
+            if faces:
+                Path(destination, "caption-fonts.json").write_text(json.dumps(faces))
+                self.measure_fonts = False
         text = self.busy_text.get_text()
         if text != self.previous:
             self.previous = text

@@ -149,6 +149,7 @@ def main():
         ThreadingHTTPServer(("127.0.0.1", 0), Provider) as server,
     ):
         root = Path(directory)
+        (root / "measure-fonts").touch()
         args.editor = root / "editor.json"
         before = fixture["notebook"](template)
         args.editor.write_text(json.dumps(before))
@@ -236,6 +237,14 @@ def main():
                 json.loads(line)["caption"]
                 for line in (root / "painted.jsonl").read_text().splitlines()
             ]
+            fonts = json.loads((root / "caption-fonts.json").read_bytes())
+            font_file = HERE.parents[1] / "assets/fonts/inter-tight/InterTight-Variable.ttf"
+            assert fonts and all(
+                face["family"] == "Inter Tight" and face["weight"] == 400
+                and face["sha256"] == hashlib.sha256(font_file.read_bytes()).hexdigest()
+                for face in fonts
+            ), fonts
+            (args.out / "caption-fonts.json").write_text(json.dumps(fonts, indent=2))
             assert painted, "The GTK tile never painted any activity"
             (args.out / "painted-captions.json").write_text(json.dumps(painted))
             stopped = gate["sample"](

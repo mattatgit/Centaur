@@ -400,9 +400,8 @@ def main():
                         detail["providerExchangesObserved"] = sum(
                             r["assistantTurns"] for r in runtime
                         )
-                        detail["selectedModelObserved"] = bool(runtime) and all(
-                            r["selectedModelObserved"] for r in runtime
-                        )
+                        detail["modelIdentity"] = harness["model_identity"](runtime)
+                        detail["selectedModelObserved"] = detail["modelIdentity"] == "matched"
                         detail["precision"] = runpy.run_path(
                             str(HERE.with_name("precision.py"))
                         )["compare"](

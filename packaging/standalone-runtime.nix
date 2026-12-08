@@ -2,10 +2,7 @@
 { pkgs, bundle ? ../gtk4/embedding/bundle.py, worker ? ../gtk4/standalone/window.py }:
 let
   python = pkgs.python3.withPackages (p: [ p.pygobject3 p.pycairo ]);
-  fonts = pkgs.runCommandNoCC "standalone-inter-fonts" {} ''
-    mkdir -p "$out/share/fonts"
-    cp -r ${../assets/fonts/inter} ${../assets/fonts/inter-tight} "$out/share/fonts/"
-  '';
+
 in pkgs.stdenvNoCC.mkDerivation {
   pname = "centaur-standalone-gtk4";
   version = "1.1";
@@ -32,6 +29,6 @@ in pkgs.stdenvNoCC.mkDerivation {
     wrapGApp "$out/bin/standalone-launch"
     makeWrapper ${python}/bin/python3 "$out/libexec/worker" \
       "''${gappsWrapperArgs[@]}" --add-flags "$out/libexec/window.py" \
-      --set FONTCONFIG_FILE ${pkgs.makeFontsConf { fontDirectories = [ fonts pkgs.dejavu_fonts ]; }}
+      --set FONTCONFIG_FILE ${import ./gtk-fonts.nix { inherit pkgs; }}
   '';
 }

@@ -82,10 +82,7 @@ let
     ${pkgs.nix}/bin/nix --extra-experimental-features nix-command hash path ${standalone} > "$out"
   '';
   python = pkgs.python3.withPackages (p: [ p.pygobject3 p.pycairo p.pillow ]);
-  fonts = pkgs.runCommandNoCC "centaur-inter-fonts" { } ''
-    mkdir -p "$out/share/fonts"
-    cp -r ${../assets/fonts/inter} ${../assets/fonts/inter-tight} "$out/share/fonts/"
-  '';
+  fontConfig = import ./gtk-fonts.nix { inherit pkgs; };
   casilda = pkgs.casilda.overrideAttrs (old: {
     version = "1.6.0-centaur4";
     src = pkgs.fetchzip {
@@ -217,7 +214,7 @@ PY
     runHook postInstall
   '';
   preFixup = ''
-    gappsWrapperArgs+=(--set FONTCONFIG_FILE ${pkgs.makeFontsConf { fontDirectories = [ fonts ]; }})
+    gappsWrapperArgs+=(--set FONTCONFIG_FILE ${fontConfig})
     ${pkgs.lib.optionalString (services != null) ''
       gappsWrapperArgs+=(--set CENTAUR_GTK_BRIDGE ${services}/bin/centaur-gtk4-bridge)
       gappsWrapperArgs+=(--set CENTAUR_HOST ${services}/bin/centaur-host)
@@ -244,6 +241,7 @@ PY
       dontUnpack = true;
       nativeBuildInputs = [ pkgs.wrapGAppsHook4 pkgs.gobject-introspection ];
       buildInputs = [ pkgs.gtk4 pkgs.librsvg casilda ];
+      preFixup = ''gappsWrapperArgs+=(--set FONTCONFIG_FILE ${fontConfig})'';
       installPhase = ''
         mkdir -p "$out/bin"
         cat >"$out/bin/centaur-inspection-view" <<'EOF'
@@ -254,7 +252,7 @@ PY
             ${pkgs.dbus}/bin/dbus-run-session -- ${pkgs.coreutils}/bin/env GDK_BACKEND=x11 GTK_A11Y=none "$0" "$@"
         fi
         export CENTAUR_GTK_PACKAGE="$1" CENTAUR_GTK_BRIDGE="$1/bin/centaur-gtk4-bridge"
-        exec ${python}/bin/python3 -I ${../scripts/controlled-tools/inspection_view.py} "$@"
+        exec ${python}/bin/python3 -I ${../scripts/controlled-tools}/inspection_view.py "$@"
         EOF
         chmod +x "$out/bin/centaur-inspection-view"
       '';
@@ -262,6 +260,12 @@ PY
     refinementPython = pkgs.python3.withPackages (p: [ p.pillow p.tinycss2 ]);
     refinementCheck = pkgs.writeShellScriptBin "centaur-refinement-check" ''
       export PATH="${pkgs.lib.makeBinPath [ pkgs.coreutils pkgs.xauth pkgs.xorg-server pkgs.util-linux ]}:$PATH"
+      if [ "$1" = "--font-fidelity" ]; then
+        shift
+        exec ${pkgs.python3.withPackages (p: [ p.pillow ])}/bin/python3 -I ${../scripts/controlled-tools/font_fidelity.py} \
+          --source ${../.} --xvfb ${pkgs.xorg-server}/bin/Xvfb --systemd ${pkgs.systemd}/bin/systemd-run \
+          --fallback ${pkgs.dejavu_fonts} --inspection ${inspectionRuntime} --benchmark ${renderRuntime} "$@"
+      fi
       exec ${pkgs.python3}/bin/python3 -I ${../scripts/controlled-tools/refinement_checks.py} \
         --source ${../.} --systemd ${pkgs.systemd}/bin/systemd-run --systemctl ${pkgs.systemd}/bin/systemctl \
         --capture-runtime ${captureObserver} --runtime ${privateRuntime draftRuntime} --xvfb ${pkgs.xorg-server}/bin/Xvfb \

@@ -24,8 +24,8 @@ def notebook(editor):
 <child><object class="GtkTextView" id="editor"><property name="vexpand">true</property></object></child>
 </object></child></object></interface>"""
     bundle["files"]["style.css"] = (
-        ".title { margin-left: 4px; background-color: #dceaf2; font-size: 15px; }\n"
-        ".subtitle { margin-left: 24px; margin-bottom: 2px; }\n"
+        ".title { margin-left: 4px; background-color: #dceaf2; font-family: 'Inter Tight'; font-weight: 400; font-size: 15px; }\n"
+        ".subtitle { font-family: Inter; margin-left: 24px; margin-bottom: 2px; }\n"
         "textview { margin-left: 24px; font-family: Inter; font-size: 14px; }\n"
     )
     return bundle

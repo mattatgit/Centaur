@@ -1,0 +1,107 @@
+"""Offline font witnesses and independent rerenders of the retained Framework bundles."""
+
+import argparse
+import hashlib
+import json
+import os
+import runpy
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from PIL import Image, ImageChops
+
+
+# This instrumentation is appended only to disposable witness bundles. The
+# pixel comparisons below run separately on the original, uninstrumented files.
+WITNESS = """
+original_create_window = create_window
+
+def create_window(builder):
+    import os
+    from gi.repository import GLib
+    window = original_create_window(builder)
+    box = window.get_child()
+    title = box.get_first_child()
+    subtitle = title.get_next_sibling()
+    editor = builder.get_object('editor')
+    editor.get_buffer().set_text('Markdown acceptance')
+    def measure(clock, *args):
+        faces = {k: painted_fonts(w) for k, w in
+                 [('title', title), ('subtitle', subtitle), ('editor', editor)]}
+        if all(faces.values()):
+            print(json.dumps(faces), flush=True)
+            os._exit(0)
+    def mapped(*args):
+        window.get_frame_clock().connect('after-paint', measure)
+    window.connect('map', mapped)
+    return window
+"""
+
+
+def difference(original, current):
+    with Image.open(original) as old, Image.open(current) as new:
+        assert old.size == new.size
+        delta = ImageChops.difference(old.convert("RGB"), new.convert("RGB"))
+        return sum(pixel != (0, 0, 0) for pixel in delta.get_flattened_data())
+
+
+def main():
+    p = argparse.ArgumentParser()
+    for key in ("source", "preview", "render", "out", "xvfb", "inspection", "benchmark", "systemd", "fallback"):
+        p.add_argument("--" + key, type=Path, required=True)
+    args = p.parse_args()
+    args.out.mkdir(parents=True, exist_ok=True)
+    scripts = args.source / "scripts/controlled-tools"
+    sys.path.insert(0, str(args.source / "gtk4/embedding"))
+    from private_display import private_display
+    fonts = {hashlib.sha256(f.read_bytes()).hexdigest(): f.name for directory in
+             (args.source / "assets/fonts", args.fallback) for f in directory.rglob("*.ttf")}
+    probe = (scripts / "painted_fonts.py").read_text()
+    archive = args.source / "docs/evidence/private-inspection/framework"
+    names = ("before", "without-inspection", "with-inspection")
+    results = {}
+    scope = [args.systemd, "--user", "--scope", "--collect", "--quiet", "-p", "MemoryMax=768M",
+             "-p", "TasksMax=96", "-p", "CPUQuota=100%", "-p", "RuntimeMaxSec=15s"]
+    with tempfile.TemporaryDirectory() as tmp, private_display(args.xvfb) as env:
+        env.update(XDG_RUNTIME_DIR=f"/run/user/{os.getuid()}", GDK_BACKEND="x11", GTK_A11Y="none",
+                   GSK_RENDERER="cairo", DBUS_SESSION_BUS_ADDRESS=f"unix:path=/run/user/{os.getuid()}/bus")
+        new = runpy.run_path(str(scripts / "visual_fixture.py"))["notebook"](
+            json.loads((args.source / "tests/fixtures/prompts/editor.json").read_bytes()))
+        for name in (*names, "new-fixture"):
+            bundle = new if name == "new-fixture" else json.loads((archive / name / "bundle.json").read_bytes())
+            directory = args.out / name
+            directory.mkdir(exist_ok=True)
+            witness = Path(tmp) / "witness.json"
+            result = results[name] = {}
+            if name in names:
+                subprocess.run([args.render, "--source", archive / name / "bundle.json", "--out", directory],
+                               check=True, timeout=30)
+                result["changedPixels"] = {frame: difference(archive / name / frame, directory / frame)
+                                           for frame in ("initial.png", "typed.png")}
+            bundle["files"]["app.py"] += "\n" + probe + WITNESS
+            witness.write_text(json.dumps(bundle))
+            paths = {"preview": [args.preview, witness]}
+            for role, runtime in (("inspection", args.inspection), ("benchmark", args.benchmark)):
+                paths[role] = [*scope, runtime / "bin/standalone-launch", "validate",
+                               "org.centaur.App" + "0" * 32, witness]
+            for role, command in paths.items():
+                output = subprocess.check_output(command, env=env, timeout=20)
+                widgets = json.loads(output)
+                result[role] = widgets
+                for widget, faces in widgets.items():
+                    for face in faces:
+                        face["file"] = fonts.get(face["sha256"], "unidentified")
+                        if name == "before" and widget in ("title", "subtitle"):
+                            continue  # These two labels had no specified family.
+                        tight = widget == "title"
+                        assert face["family"] == ("Inter Tight" if tight else "Inter"), (role, name, widget, face)
+                        assert face["weight"] == (700 if tight and name in names[1:] else 400), (role, name, widget, face)
+                        expected = "InterTight-Variable.ttf" if tight else "Inter-Regular.ttf"
+                        assert face["file"] == expected, (role, name, widget, face)
+    (args.out / "resolved.json").write_text(json.dumps(results, indent=2) + "\n")
+
+
+if __name__ == "__main__":
+    main()
