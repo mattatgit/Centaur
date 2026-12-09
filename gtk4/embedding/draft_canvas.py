@@ -4,8 +4,34 @@ import base64
 import binascii
 import re
 
-from gi.repository import Gdk, GLib, Gtk
+from gi.repository import Gdk, GLib, Graphene, Gsk, Gtk
 from viewport import PreviewViewport
+
+
+class DraftPicture(Gtk.Picture):
+    """Use the accepted compositor's alpha silhouette, blur, tint and offset."""
+
+    def do_snapshot(self, snapshot):
+        layer = Gtk.Snapshot.new()
+        Gtk.Picture.do_snapshot(self, layer)
+        node = layer.to_node()
+        if node is None:
+            return
+        snapshot.save()
+        snapshot.translate(Graphene.Point().init(0, 2))
+        snapshot.push_mask(Gsk.MaskMode.ALPHA)
+        snapshot.push_blur(6)
+        snapshot.append_node(node)
+        snapshot.pop()
+        snapshot.pop()
+        bounds = node.get_bounds()
+        tint = Gdk.RGBA()
+        tint.parse("rgba(0,0,0,0.12)")
+        snapshot.append_color(tint, Graphene.Rect().init(bounds.get_x()-24, bounds.get_y()-24,
+                                                         bounds.get_width()+48, bounds.get_height()+48))
+        snapshot.pop()
+        snapshot.restore()
+        snapshot.append_node(node)
 
 
 class DraftCanvas:
@@ -94,7 +120,8 @@ class DraftCanvas:
             for k in ("run", "request", "project", "revision", "draft", "sourceSha256")
         }
         if self.viewport is None:
-            self.picture = Gtk.Picture(can_shrink=True)
+            self.picture = DraftPicture(can_shrink=True)
+            self.picture.set_overflow(Gtk.Overflow.VISIBLE)
             self.picture.set_can_target(False)
             self.viewport = PreviewViewport(self.picture, width, height)
             self.viewport.model.gutter = 0

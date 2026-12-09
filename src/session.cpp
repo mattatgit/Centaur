@@ -1167,6 +1167,16 @@ void Session::finishAgent(const QJsonObject &agentReply) {
                 addMessage(state, state["agentName"].toString(), "The agent returned the wrong app format. Your app is unchanged.", "system");
                 persist(id, state); publish(id); return;
             }
+            if (reply["kind"]=="proposal" && state["creationPending"].toBool() &&
+                state["import"].toObject().isEmpty() && !m_activeRequest["controlledStarted"].toBool() &&
+                proposal["gtk"].isObject() && m_workspace.source(id).isEmpty()) {
+                proposal["gtk"]=AgentTools::scaffoldCreation(proposal["gtk"].toObject());
+                QString error;
+                if (Agent::parseReply(QJsonDocument(proposal).toJson(QJsonDocument::Compact),&error).isEmpty()) {
+                    agentError("Could not prepare the new application window.","creation_window_invalid");
+                    return;
+                }
+            }
             if (reply["kind"] == "restore") {
                 QString error;
                 const auto source = m_workspace.sourceAt(id, reply["checkpoint"].toString(), &error);

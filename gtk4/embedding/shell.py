@@ -302,13 +302,18 @@ class Centaur(Gtk.Application):
         self.canvas_bar.append(self.modes)
         spacer=box(); spacer.set_hexpand(True); self.canvas_bar.append(spacer)
         restart=button('',lambda:self.start_preview(force=True),'v2/1abf7.svg',tone='plain',width=24,height=24,icon_size=12)
-        accessible(restart,'Reload preview'); self.canvas_bar.append(restart); self.targets['reload']=restart
+        restart.set_tooltip_text('Reopen or reload preview'); accessible(restart,'Reopen or reload preview'); self.canvas_bar.append(restart); self.targets['reload']=restart
         self.grid_button=button('',self.toggle_grid,'v2/36f8d.svg','grid-toggle',tone='plain',width=24,height=24,icon_size=12)
         accessible(self.grid_button,'Show grid'); self.canvas_bar.append(self.grid_button); self.targets['grid']=self.grid_button
         self.zoom=ZoomMenu(ZOOM_MODES)
         self.zoom.connect('notify::selected',lambda c,p:self.zoom_changed()); self.canvas_bar.append(self.zoom); self.targets['zoom']=self.zoom
         self.preview_label=label('','small muted',True); self.preview_label.set_halign(Gtk.Align.CENTER); self.preview_label.set_valign(Gtk.Align.CENTER); self.preview_label.set_can_target(False)
         self.overlay.add_overlay(self.preview_label)
+        self.reopen_preview=button('Reopen preview',lambda:self.start_preview(force=True))
+        self.reopen_preview.set_halign(Gtk.Align.CENTER)
+        self.reopen_preview.set_valign(Gtk.Align.CENTER)
+        self.reopen_preview.set_visible(False)
+        self.overlay.add_overlay(self.reopen_preview)
         from v2_ui import ImportWaiting, ProjectStatusCard, WorkingMark, rule
         self.import_working=ImportWaiting(); self.import_working.set_visible(False)
         self.empty_canvas=ProjectStatusCard('You haven’t created anything yet','Ask @centaur to make something')
@@ -1898,7 +1903,7 @@ class Centaur(Gtk.Application):
         if self.backend and self.backend.process:
             if self.backend.process.poll() is not None:
                 if self.draft_canvas.ready_for(self.preview_key): self.clear_canvas_draft()
-                self.preview_status='App stopped · Restart app to try again'
+                self.preview_status=('Preview closed · Use Reopen preview' if self.backend.process.returncode==0 else 'App stopped · Use Reopen preview')
             elif self.child_report.exists():
                 if self.reports and 'started' in self.preview_timing and 'readyObservedMs' not in self.preview_timing:
                     self.preview_timing['readyObservedMs']=round((time.monotonic()-self.preview_timing['started'])*1000)
@@ -1912,7 +1917,9 @@ class Centaur(Gtk.Application):
                             self.creation_event(observed[2],'gtk_interactive_painted')
                     self.viewport.on_next_paint(accepted_painted)
                 self.preview_status=''; self.capture_thumbnail()
-        self.preview_label.set_text('' if self.import_working.get_visible() or self.draft_canvas.active else self.preview_status)
+        closed=bool(self.backend and self.backend.process and self.backend.process.poll()==0 and not self.draft_canvas.active)
+        self.reopen_preview.set_visible(closed)
+        self.preview_label.set_text('' if closed or self.import_working.get_visible() or self.draft_canvas.active else self.preview_status)
         geometry=self.viewport.describe() if self.viewport else None
         if geometry != getattr(self,'ink_geometry',None):
             self.ink_geometry=geometry; self.ink.queue_draw()

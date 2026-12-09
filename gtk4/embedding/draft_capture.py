@@ -23,6 +23,10 @@ def capture(xvfb, runtime, identity, source):
         os.environ["XAUTHORITY"] = env["XAUTHORITY"]
         connection = display.Display(env["DISPLAY"])
         root = connection.screen().root
+        # Advertise composition on this single-use display so GTK selects an
+        # ARGB visual. Read the window itself, before any desktop compositing.
+        root.set_selection_owner(connection.intern_atom("_NET_WM_CM_S0"), X.CurrentTime)
+        connection.sync()
         try:
             with subprocess.Popen(
                 [runtime + "/bin/standalone-launch", "validate", identity, str(source)],
@@ -67,9 +71,11 @@ def capture(xvfb, runtime, identity, source):
                             stable = stable + 1 if key == previous else 0
                             previous = key
                             if stable >= 3:
-                                image = Image.frombytes(
-                                    "RGB", (g.width, g.height), pixels, "raw", "BGRX"
-                                )
+                                if g.depth == 32:
+                                    image = Image.frombytes("RGBa", (g.width, g.height), pixels,
+                                                            "raw", "BGRa").convert("RGBA")
+                                else:
+                                    image = Image.frombytes("RGB", (g.width, g.height), pixels, "raw", "BGRX")
                                 png = io.BytesIO()
                                 image.save(png, format="PNG")
                                 if png.tell() > PNG_LIMIT:

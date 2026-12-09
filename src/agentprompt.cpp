@@ -61,7 +61,9 @@ QByteArray AgentPrompt::assemble(const QJsonObject &state, const QString &source
                     "For a writing app this can be a styled, editable writing area. When independent work "
                     "remains, call create_app before implementing secondary behaviour or polishing the layout. "
                     "Continue that work with edit_app against the validated draft. Skip placeholder screens. "
-                    "A complete small app can be submitted after its first successful check.");
+                    "A complete small app can be submitted after its first successful check. Centaur adds the "
+                    "editable default frame and close control. Use windowTreatment custom when an "
+                    "intentional alternative window treatment is needed.");
             if (inspection)
                 sections.append(section("tasks/private-inspection"));
             if (contract == Contract::Hybrid || contract == Contract::Iterative)

@@ -9,6 +9,7 @@ class AgentTools {
   public:
     AgentTools(QString run, const QJsonObject &state, const QJsonObject &bundle,
                AgentPrompt::Contract contract = AgentPrompt::Contract::ReadOnly, bool inspection = false);
+    static QJsonObject scaffoldCreation(QJsonObject bundle);
     QJsonArray definitions() const;
     QJsonObject dispatch(const QJsonObject &frame, const QString &activeRun);
     QJsonObject canvasFrame(const QByteArray &png, const QByteArray &digest) const;

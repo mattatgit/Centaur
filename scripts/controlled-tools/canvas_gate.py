@@ -197,6 +197,13 @@ def run(args, root, server, initial, case):
     )
     success = case not in ("stop-before", "stop-after", "final-failure")
 
+    if new:
+        frame_dir = HERE.parents[1] / "templates/window-v1"
+        files = expected["files"]
+        files["app.py"] += "\n" + (frame_dir / "frame.py").read_text()
+        files["style.css"] = (frame_dir / "frame.css").read_text() + "\n" + files["style.css"]
+        expected["designSystem"] = "centaur-window-v1"
+
     def assessed(old, actual, state, unchanged):
         if success:
             return actual == expected and state["revision"] == 2

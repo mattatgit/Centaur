@@ -62,7 +62,8 @@ qt_add_resources(centaur_core agent_prompts PREFIX "/centaur/prompts" BASE promp
     prompts/common.md prompts/gtk4-v1.md prompts/qml-v1.md prompts/design-guidance.md
     prompts/tasks/discussion-and-history.md
     prompts/tasks/create.md prompts/tasks/edit.md prompts/tasks/correction.md prompts/tasks/import.md)
-qt_add_resources(centaur_core starter PREFIX "/" FILES templates/App.qml templates/App.gtk.json)
+qt_add_resources(centaur_core starter PREFIX "/" FILES templates/App.qml templates/App.gtk.json
+    templates/window-v1/frame.py templates/window-v1/frame.css)
 file(GLOB DIALOGUE_ASSETS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" CONFIGURE_DEPENDS assets/dialogue/*.svg assets/dialogue/*.png)
 qt_add_resources(centaur_core dialogue_assets PREFIX "/" FILES ${DIALOGUE_ASSETS})
 qt_add_executable(centaur-host src/host_main.cpp)
