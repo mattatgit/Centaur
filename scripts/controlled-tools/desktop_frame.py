@@ -79,8 +79,10 @@ with tempfile.TemporaryDirectory() as tmp:
         client = None
         try:
             wait(lambda: evaluate("global.stage.width") == 1000, "GNOME did not start")
+            evaluate("Main.overview.hide(); true")
             evaluate(
-                "import('resource:///org/gnome/shell/ui/main.js').then(m => m.overview.hide()); true"
+                "new Gio.Settings({schema_id:'org.gnome.desktop.interface'})"
+                ".set_boolean('enable-animations',false)"
             )
             client = subprocess.Popen(
                 [runtime / "bin/standalone-launch", "open", identity],
@@ -92,16 +94,26 @@ with tempfile.TemporaryDirectory() as tmp:
                     raise AssertionError(
                         f"Standalone launcher exited with {client.returncode}"
                     )
-                return evaluate(
-                    f"(() => {{let w={actor}?.meta_window; if (!w) return null; "
+                bounds = evaluate(
+                    f"(() => {{let a={actor}; if (!a || !a.is_mapped()) return null; "
+                    "let w=a.meta_window; "
                     "let r=w.get_frame_rect(); return [r.x,r.y,r.width,r.height]})()"
                 )
+                return bounds if bounds and min(bounds[2:]) > 0 else None
 
             x, y, width, height = wait(geometry, "Standalone window unavailable")
             assert [width, height] == [bundle["width"], bundle["height"]], (
                 width,
                 height,
             )
+            # Keep the compositor's entire shadow inside the private monitor.
+            target = [(1000 - width) // 2, (800 - height) // 2]
+            evaluate(f"{actor}.meta_window.move_frame(false,{target[0]},{target[1]})")
+            wait(
+                lambda: (geometry() or [])[:2] == target,
+                "Window did not reach the review position",
+            )
+            x, y = target
             screenshot = (evidence / "standalone.png").resolve()
             subprocess.run(
                 [
@@ -137,12 +149,13 @@ with tempfile.TemporaryDirectory() as tmp:
             for state in ("PRESSED", "RELEASED"):
                 evaluate(
                     "global.centaurTestPointer.notify_button(imports.gi.GLib.get_monotonic_time(),"
-                    "1,imports.gi.Clutter.ButtonState."
-                    + state
-                    + "); true"
+                    "1,imports.gi.Clutter.ButtonState." + state + "); true"
                 )
             assert client.wait(timeout=8) == 0
-            assert not evaluate(f"Boolean({actor})")
+            wait(
+                lambda: not evaluate(f"Boolean({actor})"),
+                "Closed window remained visible",
+            )
             # Instrument a separate fixture generation after capturing the original.
             scripts = Path(__file__).resolve().parent
             bundle["files"]["app.py"] += (

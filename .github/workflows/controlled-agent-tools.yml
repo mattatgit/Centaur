@@ -65,7 +65,7 @@ jobs:
           with open(os.environ['GITHUB_ENV'],'a') as env: print('OMP=' + package.root + '/bin/omp',file=env)
           PY
       - name: Permit user namespaces for the pinned CI bubblewrap executable
-        if: matrix.system == 'aarch64-linux'
+        if: matrix.system == 'aarch64-linux' || github.ref == 'refs/heads/codex/live-draft-canvas-phase3b1'
         run: |
           if test "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)" = 1; then
             package=$(nix build --no-link --print-out-paths --inputs-from . gtk-nixpkgs#bubblewrap)
