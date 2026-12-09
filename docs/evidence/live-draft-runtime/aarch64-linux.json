@@ -1,0 +1,49 @@
+{
+  "revision": "332b6f0430c15f978bc516a64c695de39cc5b102",
+  "system": "aarch64-linux",
+  "workflow": "48222726913",
+  "artifact": "16247076222",
+  "archiveSha256": "94c9675235f779800a2361d2cb49f79f44c17b8fbc2a04865e36301b0de9657b",
+  "legacyHostSurvived": true,
+  "oldHost": "/nix/store/gqppajhxr7n8vxyn2axb3ckhzkbg1rhc-centaur-services-0.3.1/bin/.centaur-host-wrapped",
+  "refused": "This profile is already served by an incompatible or unverified Centaur Host. Leave that session running and use the pinned candidate\u2019s isolated profile.",
+  "verifiedOldHostOMP": {
+    "status": "ready",
+    "source": "explicit",
+    "version": "19.3.0",
+    "executable": "/nix/store/n6fh4fz76ifn9q421n893m075dmxhd4m-omp-19.3.0/bin/omp"
+  },
+  "wrongHostFlagsRefused": true,
+  "reusedMatchingHost": true,
+  "preflight": {
+    "ready": true,
+    "frontendPackage": "/nix/store/j6mjkr30kgsrg9v4jnwi1fm4c9vrwjz7-centaur-gtk4-preview-0.4.2",
+    "frontendEntry": "/nix/store/j6mjkr30kgsrg9v4jnwi1fm4c9vrwjz7-centaur-gtk4-preview-0.4.2/bin/.centaur-gtk4-wrapped",
+    "frontendExe": "/nix/store/fv5f5likr3kb71crxqqkgpjj11vb45s9-python3-3.14.10-env/bin/python3",
+    "frontendPid": 24389,
+    "profile": "/home/runner/work/_temp/tmptd00z7lq/matching/centaur-acceptance/live-draft-canvas-332b6f0",
+    "frontendBuild": "332b6f0",
+    "bridgeExe": "/nix/store/2c0zhg6npp7x2br8dk3hry98xydpkxch-centaur-services-0.3.1/bin/.centaur-gtk4-bridge-wrapped",
+    "bridgePid": 24394,
+    "host": {
+      "checker": "/nix/store/ya2h3hjq0hd8mnj56gbqivp42lvgih82-centaur-private-draft-check/bin/centaur-check-draft",
+      "checkerExecutable": true,
+      "exe": "/nix/store/2c0zhg6npp7x2br8dk3hry98xydpkxch-centaur-services-0.3.1/bin/.centaur-host-wrapped",
+      "liveCanvas": true,
+      "pid": 24396,
+      "profile": "/home/runner/work/_temp/tmptd00z7lq/matching/centaur-acceptance/live-draft-canvas-332b6f0",
+      "protocol": 1,
+      "strict": true,
+      "toolMode": ""
+    },
+    "journalWritable": true,
+    "message": "Component identities, creation prerequisites and journal write verified.",
+    "omp": {
+      "executable": "/nix/store/n6fh4fz76ifn9q421n893m075dmxhd4m-omp-19.3.0/bin/omp",
+      "source": "explicit",
+      "status": "ready",
+      "version": "19.3.0"
+    },
+    "timingDirectory": "/home/runner/work/_temp/tmptd00z7lq/matching/centaur-acceptance/live-draft-canvas-332b6f0/diagnostics/creations"
+  }
+}
