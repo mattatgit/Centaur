@@ -2,6 +2,7 @@
 
 import argparse
 import copy
+import hashlib
 import itertools
 import json
 import os
@@ -27,8 +28,11 @@ FINISHED = "Prepared Field notes."
 
 def first_create_stream(delta):
     # Fixed, meaningless content, generated only on this loopback test connection.
-    for _ in range(384):
-        yield {"reasoning_content": "x" * 96}, None
+    # Model-agnostic synthetic records. Repeating one literal exercises OMP's
+    # thinking-loop recovery instead of sustaining the transport comparison.
+    for index in range(384):
+        payload = hashlib.sha384(f"fixture record {index}".encode()).hexdigest()
+        yield {"reasoning_content": payload}, None
     call = delta["tool_calls"][0]
     yield {"tool_calls": [dict(call, function=dict(name="create_app", arguments=""))]}, None
     arguments = call["function"]["arguments"]
@@ -108,7 +112,8 @@ def run(args, root, server, initial, case):
     server.budget_case = case == "stream-delta"
     if server.budget_case:
         initial = copy.deepcopy(initial)
-        initial["files"]["style.css"] += "\n/*" + ("sample " * 3000) + "*/\n"
+        records = [hashlib.sha256(f"style record {i}".encode()).hexdigest() for i in range(336)]
+        initial["files"]["style.css"] += "\n/*" + "\n".join(records) + "*/\n"
     if case.startswith("surface-"):
         initial = surfaces["reading_surface"](initial, case.removeprefix("surface-"))
     if case == "existing":
