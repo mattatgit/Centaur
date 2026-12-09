@@ -47,6 +47,7 @@ from ui import (ASSETS, SIDEBAR, COMPACT_SIDEBAR, HEADER, CHAT_WIDTH, CHAT_MIN,
 class Centaur(Gtk.Application):
     def __init__(self, root, report_dir=None, update_session=None):
         super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.NON_UNIQUE)
+        self.awaiting_canvas_paint = None
         self.creation_preview = None
         self.root = root
         self.reports = report_dir
@@ -724,6 +725,10 @@ class Centaur(Gtk.Application):
 
     def clear_canvas_draft(self):
         if not self.draft_canvas or not self.draft_canvas.active: return
+        if self.awaiting_canvas_paint:
+            run,draft=self.awaiting_canvas_paint
+            self.creation_event(run,'gtk_cleared_before_paint',draft)
+            self.awaiting_canvas_paint=None
         self.draft_canvas.clear(self.viewport)
         self.preview_holder.set_opacity(1)
         self.preview_holder.set_sensitive(True)
@@ -761,9 +766,14 @@ class Centaur(Gtk.Application):
                     and data.get('project')==self.canvas_subscription==self.project.get('id')
                     and self.draft_canvas.show_frame(data,activity,self.project.get('revision'),self.viewport,
                                                      ZOOM_MODES[self.zoom.get_selected()])):
+                if self.awaiting_canvas_paint:
+                    previous,number=self.awaiting_canvas_paint
+                    self.creation_event(previous,'gtk_superseded_before_paint',number)
+                self.awaiting_canvas_paint=(run,draft)
                 frame=self.draft_canvas.frame
                 def painted():
                     if self.page=='workspace' and self.draft_canvas.frame is frame:
+                        self.awaiting_canvas_paint=None
                         self.creation_event(run,'gtk_draft_painted',draft)
                 self.draft_canvas.viewport.on_next_paint(painted)
                 self.cancel_comment()
