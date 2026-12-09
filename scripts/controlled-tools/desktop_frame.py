@@ -8,6 +8,9 @@ import runpy
 import subprocess
 import sys
 import tempfile
+import threading
+import re
+from collections import deque
 
 runtime, source, evidence = map(Path, sys.argv[1:])
 runtime = runtime.resolve(strict=True)
@@ -73,10 +76,30 @@ with tempfile.TemporaryDirectory() as tmp:
                 "--wayland-display=wayland-4",
                 "--virtual-monitor=1000x800",
             ],
-            env=env,
+            env=dict(env, WAYLAND_DEBUG="server"),
             stdout=log,
-            stderr=subprocess.STDOUT,
+            stderr=subprocess.PIPE,
+            text=True,
         )
+        # Keep only seat and pointer protocol events from this synthetic desktop.
+        # This lets a pointer test distinguish a device moving in Shell from
+        # GTK actually receiving events on its Wayland surface.
+        events = deque(maxlen=64)
+
+        def read_shell():
+            for row in shell.stderr:
+                if row.lstrip().startswith("["):
+                    match = re.search(
+                        r"\b(wl_seat|wl_pointer)[@#]\d+\.(capabilities|get_pointer|enter|leave|motion|button)\(([^)]*)",
+                        row,
+                    )
+                    if match:
+                        events.append((match[2], match[3]))
+                else:
+                    log.write(row)
+
+        reader = threading.Thread(target=read_shell, daemon=True)
+        reader.start()
         client = None
         try:
             wait(lambda: evaluate("global.stage.width") == 1000, "GNOME did not start")
@@ -88,6 +111,18 @@ with tempfile.TemporaryDirectory() as tmp:
             evaluate(
                 "new Gio.Settings({schema_id:'org.gnome.desktop.interface'})"
                 ".set_boolean('enable-animations',false)"
+            )
+            evaluate(
+                "global.centaurSeat=imports.gi.Clutter.get_default_backend().get_default_seat(); "
+                "global.centaurTestPointer=global.centaurSeat.create_virtual_device("
+                "imports.gi.Clutter.InputDeviceType.POINTER_DEVICE); "
+                "global.centaurTestKeyboard=global.centaurSeat.create_virtual_device("
+                "imports.gi.Clutter.InputDeviceType.KEYBOARD_DEVICE); true"
+            )
+            evaluate("global.centaurTestPointer.notify_absolute_motion(0,30,60); true")
+            wait(
+                lambda: evaluate("global.get_pointer().slice(0,2)") == [30, 60],
+                "Pointer unavailable",
             )
             client = subprocess.Popen(
                 [runtime / "bin/standalone-launch", "open", identity],
@@ -149,10 +184,6 @@ with tempfile.TemporaryDirectory() as tmp:
             )
             assert screenshot.read_bytes()[:8] == bytes.fromhex("89504e470d0a1a0a")
             evaluate(
-                "global.centaurTestPointer=imports.gi.Clutter.get_default_backend().get_default_seat()"
-                ".create_virtual_device(imports.gi.Clutter.InputDeviceType.POINTER_DEVICE); true"
-            )
-            evaluate(
                 "global.centaurTestPointer.notify_absolute_motion(imports.gi.GLib.get_monotonic_time(),"
                 f"{x + width - 16},{y + 16}); true"
             )
@@ -166,6 +197,11 @@ with tempfile.TemporaryDirectory() as tmp:
                 wait(
                     lambda: pointer_position() == hotspot,
                     "Pointer has not reached the window",
+                    4,
+                )
+                wait(
+                    lambda: any(name == "enter" for name, _ in list(events)),
+                    "Private client has not received pointer focus",
                     4,
                 )
                 for state in ("PRESSED", "RELEASED"):
@@ -183,6 +219,7 @@ with tempfile.TemporaryDirectory() as tmp:
                     "method": "window-manager",
                     "pointer": pointer_position(),
                     "target": hotspot,
+                    "events": list(events),
                 }
             wait(
                 lambda: not evaluate(f"Boolean({actor})"),
@@ -260,3 +297,4 @@ with tempfile.TemporaryDirectory() as tmp:
                 client.wait(timeout=4)
             shell.terminate()
             shell.wait(timeout=10)
+            reader.join(timeout=2)
