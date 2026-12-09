@@ -71,8 +71,8 @@ jobs:
             package=$(nix build --no-link --print-out-paths --inputs-from . gtk-nixpkgs#bubblewrap)
             printf 'abi <abi/4.0>,\ninclude <tunables/global>\nprofile centaur-ci-bwrap "%s/bin/bwrap" flags=(unconfined) { userns, }\n' "$package" > "$RUNNER_TEMP/centaur-ci-bwrap"
             sudo apparmor_parser -r "$RUNNER_TEMP/centaur-ci-bwrap"
-            "$package/bin/bwrap" --unshare-all --cap-drop ALL --ro-bind /usr /usr \
-              --symlink usr/lib /lib -- /usr/bin/true
+            coreutils=$(nix build --no-link --print-out-paths --inputs-from . gtk-nixpkgs#coreutils)
+            "$package/bin/bwrap" --unshare-all --cap-drop ALL --ro-bind /nix/store /nix/store -- "$coreutils/bin/true"
           fi
       - name: Build the candidate Host and run bounded tool tests
         run: |
