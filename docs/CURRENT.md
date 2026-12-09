@@ -1,5 +1,20 @@
 # Current state
 
+## V0.4.3 Application windows and canvas
+
+On 9 December 2026, Centaur published **V0.4.3** for ARM64 and x86-64 NixOS from `1bee532cd06ccac3a7e44f3eeaf63c31c6e0f9b9`. The diagnostic version is `Centaur GTK4 0.4.3+1bee532`. The release includes the editable default window scaffold, rounded corners, close and reopen support, optional background translucency, canvas dots and the content-sized sidebar version chip. [Release source](https://github.com/mattatgit/Centaur/commit/1bee532cd06ccac3a7e44f3eeaf63c31c6e0f9b9) · [Installation and updates](NIXOS_INSTALL.md#update-from-centaur)
+
+| Architecture | Signed paths verified in an empty store | Published feed | Signed package manifest | Update and GNOME relaunch |
+| --- | ---: | --- | --- | --- |
+| ARM64 | 642 | [ARM64 feed](https://github.com/mattatgit/Centaur/releases/tag/gtk4-preview) | [Manifest](https://github.com/mattatgit/Centaur/actions/runs/48240870621/artifacts/16255635581) | [Evidence](https://github.com/mattatgit/Centaur/actions/runs/48240870621/artifacts/16255986198) |
+| x86-64 | 611 | [x86-64 feed](https://github.com/mattatgit/Centaur/releases/tag/gtk4-preview-x86_64-linux) | [Manifest](https://github.com/mattatgit/Centaur/actions/runs/48240870621/artifacts/16256161132) | [Evidence](https://github.com/mattatgit/Centaur/actions/runs/48240870621/artifacts/16256295384) |
+
+On both architectures the normal packaged frontend created an independently validated, scaffolded app through the direct path and opened its interactive preview. Direct patches remain the default for ordinary edits. Controlled creation and checked draft presentation are disabled by default. Model inspection requires separate request-scoped authorisation. The experimental launcher's component identity gates and bounded RPC transport passed on this same revision. [Product regression checks](https://github.com/mattatgit/Centaur/actions/runs/48238408624) · [Component and experimental checks](https://github.com/mattatgit/Centaur/actions/runs/48238408589)
+
+Both public feed manifests matched the CI artifacts exactly. The pinned first-install command resolved to the same signed packages. Independent checks verified the package contents and closure signatures, the V0.4.2 updater offered V0.4.3, and the V0.4.3 updater recognised its own build as current. [Signed release workflow](https://github.com/mattatgit/Centaur/actions/runs/48240870621)
+
+Architecture closed Phase 3B.1 engineering after the ARM64 VM owner trial. Progressive creation UX remains deferred. That trial received its first complete creation call at 51.150 s, painted its only draft at 52.563 s and opened the interactive preview at 66.622 s. Outstanding work covers earlier useful submissions and refinement, draft indicator visibility, initial application dimensions and collaborator-visible drafts. [Architecture closure](LIVE_DRAFT_CANVAS.md#architecture-closure-and-production-defaults)
+
 ## V0.4.2 Agent prompt and structure cleanup
 
 On 7 December 2026, Centaur published the accepted Phase 1 prompt changes for ARM64 and x86-64 NixOS. The sidebar shows **V0.4.2** and the diagnostic version is `Centaur GTK4 0.4.2+09b62fb`. The owner tested creation, a visual refinement, a functional change and an informational question on the physical Framework. The question preserved the editor at revision 4. [Published source](https://github.com/mattatgit/Centaur/commit/09b62fbe1a6d4e7543d7fa10265efcc8c75bc3ba) · [Phase 1 changes and measurements](AGENT_PROMPTS.md) · [Installation guide](NIXOS_INSTALL.md#update-from-centaur)
