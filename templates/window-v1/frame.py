@@ -20,11 +20,21 @@ def _with_window_frame(build_window):
         close.set_margin_end(4)
         close.connect('clicked', lambda button: window.close())
         frame.add_overlay(close)
-        if content is not None:
-            height = close.measure(Gtk.Orientation.VERTICAL, -1).natural
-            content.set_margin_top(max(content.get_margin_top(), 4 + height + 4))
         window.add_css_class('centaur-framed')
         window.set_child(frame)
+        if content is not None:
+            height = close.measure(Gtk.Orientation.VERTICAL, -1).natural + 4
+            heading = content.get_first_child()
+            if (isinstance(content, Gtk.Box) and content.get_orientation() == Gtk.Orientation.VERTICAL
+                    and isinstance(heading, Gtk.Label) and heading.get_visible()):
+                # Share the existing heading row. Keep text and subsequent rows
+                # clear of the control even if the heading wraps.
+                width = close.measure(Gtk.Orientation.HORIZONTAL, -1).natural + 4
+                heading.set_margin_end(max(heading.get_margin_end(), width))
+                old_width, old_height = heading.get_size_request()
+                heading.set_size_request(old_width, max(old_height, height - content.get_margin_top()))
+            else:
+                content.set_margin_top(max(content.get_margin_top(), height))
         return window
     return framed_window
 

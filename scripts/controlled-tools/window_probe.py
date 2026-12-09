@@ -29,8 +29,15 @@ def create_window(builder):
             return
         ok, bounds = close.compute_bounds(frame)
         assert ok
-        ok, body = content.compute_bounds(frame)
-        assert ok
+
+        def clear_of_control(widget):
+            ok, body = widget.compute_bounds(frame)
+            assert ok
+            return (
+                body.get_x() + body.get_width() <= bounds.get_x()
+                or body.get_y() >= bounds.get_y() + bounds.get_height()
+            )
+
         w, h = frame.get_width(), frame.get_height()
         print(
             json.dumps(
@@ -40,8 +47,9 @@ def create_window(builder):
                     size=[w, h],
                     right=w - bounds.get_x() - bounds.get_width(),
                     top=bounds.get_y(),
-                    contentBelowControl=body.get_y()
-                    >= bounds.get_y() + bounds.get_height(),
+                    contentClear=all(
+                        clear_of_control(widget) for widget in (title, subtitle, editor)
+                    ),
                     closeRole=close.get_accessible_role().value_nick,
                 )
             ),

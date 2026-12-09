@@ -571,6 +571,21 @@ def main():
                             fixture, server.plan, server.broken = scenario(
                                 name, rows[name], editor, server.marker
                             )
+                            if mode == "candidate" and name == "create":
+                                # The direct path materialises the same editable frame as create_app.
+                                # Keep the original provider reply and the V0.4.2 control intact.
+                                framed = json.loads(json.dumps(fixture["expected"]))
+                                templates = HERE.parents[2] / "templates/window-v1"
+                                framed["files"]["app.py"] += (
+                                    "\n" + (templates / "frame.py").read_text()
+                                )
+                                framed["files"]["style.css"] = (
+                                    (templates / "frame.css").read_text()
+                                    + "\n"
+                                    + framed["files"]["style.css"]
+                                )
+                                framed["designSystem"] = "centaur-window-v1"
+                                fixture["expected"] = framed
                             server.batched_reads = (
                                 args.refinement == "large"
                                 and name == "question"

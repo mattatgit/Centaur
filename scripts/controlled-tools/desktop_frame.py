@@ -160,7 +160,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 "top",
                 "right",
                 "closeRole",
-                "contentBelowControl",
+                "contentClear",
                 "faces",
             ):
                 assert native[key] == references["embedded"][key], (
