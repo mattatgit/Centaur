@@ -1423,9 +1423,9 @@ class Centaur(Gtk.Application):
         snapshot=Gtk.Snapshot.new()
         width,height=self.overlay.get_width(),self.overlay.get_height()
         snapshot.append_color(Gdk.RGBA(red=1,green=1,blue=1,alpha=1),Graphene.Rect().init(0,0,width,height))
-        # Canvas controls now float over the preview. Keep them out
-        # of agent context, just as when they lived outside it.
-        for layer in (self.canvas_dots,self.preview_holder,self.ink):
+        # Send the app and its annotations. The editor backdrop and controls
+        # are presentation chrome and would add noise to the model's image.
+        for layer in (self.preview_holder,self.ink):
             Gtk.WidgetPaintable.new(layer).snapshot(snapshot,width,height)
         if self.comment.phase=='placed':
             cr=snapshot.append_cairo(Graphene.Rect().init(0,0,width,height))
