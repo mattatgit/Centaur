@@ -191,7 +191,7 @@ class CanvasView(Centaur):
                 and self.backend.process.pid != self.closed_pid
             ):
                 (out / "reopened").touch()
-                (out / "settled").write_text(str(self.first_interactive))
+                self.publish_settlement(self.first_interactive)
             return
         painted_at = time.monotonic()
         if self.project.get("revision") == 2 and not self.save_canvas("accepted"):
@@ -229,7 +229,14 @@ class CanvasView(Centaur):
                 timeout=2,
             )
         else:
-            (out / "settled").write_text(str(painted_at))
+            self.publish_settlement(painted_at)
+
+    def publish_settlement(self, timestamp):
+        # The observer may be stopped as soon as the gate sees this filename.
+        # Publish the time only after its contents have been written and closed.
+        pending = out / "settled.tmp"
+        pending.write_text(str(timestamp))
+        pending.replace(out / "settled")
 
     def save_canvas(self, name, widget=None):
         snapshot = Gtk.Snapshot.new()
