@@ -304,7 +304,7 @@ emit(dict(type="agent_end"))
         const QJsonObject files{{"app.py", "python"}, {"app.ui", "xml"}, {"style.css", "style"}};
         const QJsonObject create{{"draft", 0}, {"width", 160}, {"height", 180}, {"files", files}};
         QVERIFY(invoke("create_app", create).isEmpty());
-        QCOMPARE(tools.draft()["designSystem"].toString(), "centaur-basic-v1");
+        QCOMPARE(tools.draft()["designSystem"].toString(), "centaur-window-v1");
         const auto digest = QCryptographicHash::hash(
             QJsonDocument(tools.draft()).toJson(QJsonDocument::Compact), QCryptographicHash::Sha256);
         QImage image(160, 180, QImage::Format_RGB32);

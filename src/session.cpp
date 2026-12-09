@@ -1173,7 +1173,9 @@ void Session::finishAgent(const QJsonObject &agentReply) {
                 proposal["gtk"]=AgentTools::scaffoldCreation(proposal["gtk"].toObject());
                 QString error;
                 if (Agent::parseReply(QJsonDocument(proposal).toJson(QJsonDocument::Compact),&error).isEmpty()) {
-                    agentError("Could not prepare the new application window.","creation_window_invalid");
+                    addMessage(state,state["agentName"].toString(),"Could not prepare the new application window. Please retry.","system");
+                    persist(id,state);
+                    publish(id);
                     return;
                 }
             }

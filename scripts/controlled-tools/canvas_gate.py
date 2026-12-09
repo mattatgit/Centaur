@@ -280,6 +280,8 @@ def run(args, root, server, initial, case):
                 > 50
             ), f"Fixture content was not painted in {path.name}"
     project = next((root / case / "data/projects").iterdir())
+    if case == "simple":
+        (out / "accepted-bundle.json").write_bytes((project / "App.gtk.json").read_bytes())
     count = int(
         subprocess.check_output(["git", "-C", project, "rev-list", "--count", "HEAD"])
     )
