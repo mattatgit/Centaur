@@ -188,39 +188,26 @@ with tempfile.TemporaryDirectory() as tmp:
                 f"{x + width - 16},{y + 16}); true"
             )
             hotspot = [x + width - 16, y + 16]
-            first_close = "pointer"
 
             def pointer_position():
                 return evaluate("global.get_pointer().slice(0,2)")
 
-            try:
-                wait(
-                    lambda: pointer_position() == hotspot,
-                    "Pointer has not reached the window",
-                    4,
+            wait(
+                lambda: pointer_position() == hotspot,
+                "Pointer has not reached the window",
+                4,
+            )
+            wait(
+                lambda: any(name == "enter" for name, _ in list(events)),
+                "Private client has not received pointer focus",
+                4,
+            )
+            for state in ("PRESSED", "RELEASED"):
+                evaluate(
+                    "global.centaurTestPointer.notify_button(imports.gi.GLib.get_monotonic_time(),"
+                    "1,imports.gi.Clutter.ButtonState." + state + "); true"
                 )
-                wait(
-                    lambda: any(name == "enter" for name, _ in list(events)),
-                    "Private client has not received pointer focus",
-                    4,
-                )
-                for state in ("PRESSED", "RELEASED"):
-                    evaluate(
-                        "global.centaurTestPointer.notify_button(imports.gi.GLib.get_monotonic_time(),"
-                        "1,imports.gi.Clutter.ButtonState." + state + "); true"
-                    )
-                assert client.wait(timeout=4) == 0
-            except (AssertionError, subprocess.TimeoutExpired):
-                # Verify the normal compositor close independently of the
-                # keyboard-accessible GTK activation in the second generation.
-                evaluate(f"{actor}.meta_window.delete(global.get_current_time())")
-                assert client.wait(timeout=8) == 0
-                first_close = {
-                    "method": "window-manager",
-                    "pointer": pointer_position(),
-                    "target": hotspot,
-                    "events": list(events),
-                }
+            assert client.wait(timeout=4) == 0
             wait(
                 lambda: not evaluate(f"Boolean({actor})"),
                 "Closed window remained visible",
@@ -254,7 +241,7 @@ with tempfile.TemporaryDirectory() as tmp:
                         standaloneProbe=native,
                         logicalWindow=[width, height],
                         closeButton="GTK activation and normal process exit",
-                        desktopClose=first_close,
+                        desktopClose="pointer",
                         compositor="GNOME Wayland",
                     ),
                     indent=2,
@@ -271,7 +258,7 @@ with tempfile.TemporaryDirectory() as tmp:
                             a.is_mapped(), w.get_window_type(), r.x, r.y, r.width, r.height];
                 })
             })""")
-            print("Private desktop at failure:", state, flush=True)
+            print("Private desktop at failure:", state, list(events), flush=True)
             subprocess.run(
                 [
                     "gdbus",
