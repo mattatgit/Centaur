@@ -291,6 +291,38 @@ def run(args, root, server, initial, case):
     project = next((root / case / "data/projects").iterdir())
     if case == "simple":
         assert (out / "reopened").exists(), "Native embedded close and reopen"
+        with Image.open(out / "private-window.png") as capture:
+            w, h = capture.size
+            assert [w, h] == [expected["width"], expected["height"]]
+            alpha = capture.convert("RGBA").getchannel("A")
+            corners = [
+                alpha.getpixel(point)
+                for point in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1))
+            ]
+            assert max(corners) <= 24 and alpha.getpixel((w // 2, h // 2)) == 255, (
+                capture.mode,
+                corners,
+            )
+        geometry = paints[0]["geometry"]
+        left, top = geometry["app_x"], geometry["app_y"]
+        height = geometry["app_height"] * geometry["scale"]
+        with (
+            Image.open(out / "canvas-1.png") as draft,
+            Image.open(out / "accepted.png") as final,
+        ):
+            differences = []
+            for offset in (2, 4, 6):
+                for fraction in (0.25, 0.5, 0.75):
+                    xy = (round(left - offset), round(top + height * fraction))
+                    a, b = (
+                        draft.convert("RGB").getpixel(xy),
+                        final.convert("RGB").getpixel(xy),
+                    )
+                    differences.append(max(abs(x - y) for x, y in zip(a, b)))
+            (out / "edges.json").write_text(
+                json.dumps(dict(cornerAlpha=corners, shadowChannelDeltas=differences))
+            )
+            assert max(differences) <= 8, differences
         (out / "accepted-bundle.json").write_bytes(
             (project / "App.gtk.json").read_bytes()
         )

@@ -26,15 +26,23 @@ with tempfile.TemporaryDirectory() as tmp:
     socket_dir = root / "session"
     socket_dir.mkdir(mode=0o700)
     app = root / "data/centaur-apps" / identity
-    slot = app / digest
-    slot.mkdir(parents=True)
-    (slot / "App.gtk.json").write_bytes(source.read_bytes())
-    (slot / "offer.json").write_text(
-        json.dumps(dict(name="Field notes", version=1, revision=digest))
-    )
-    (slot / "application.desktop").write_text("[Desktop Entry]\nName=Field notes\n")
-    (slot / "runtime").symlink_to(runtime)
-    (app / "current").symlink_to(slot)
+    app.mkdir(parents=True)
+
+    def stage(source_bytes, version):
+        release = hashlib.sha256(source_bytes).hexdigest()
+        slot = app / release
+        slot.mkdir()
+        (slot / "App.gtk.json").write_bytes(source_bytes)
+        (slot / "offer.json").write_text(
+            json.dumps(dict(name="Field notes", version=version, revision=release))
+        )
+        (slot / "application.desktop").write_text("[Desktop Entry]\nName=Field notes\n")
+        (slot / "runtime").symlink_to(runtime)
+        link = app / "activating-test"
+        link.symlink_to(slot)
+        link.replace(app / "current")
+
+    stage(source.read_bytes(), 1)
     (app / "lock").touch()
     env = dict(
         os.environ,
@@ -129,10 +137,43 @@ with tempfile.TemporaryDirectory() as tmp:
                 )
             assert client.wait(timeout=8) == 0
             assert not evaluate(f"Boolean({actor})")
+            # Instrument a separate fixture generation after capturing the original.
+            scripts = Path(__file__).resolve().parent
+            bundle["files"]["app.py"] += (
+                "\n"
+                + (scripts / "painted_fonts.py").read_text()
+                + "\n"
+                + (scripts / "window_probe.py").read_text()
+            )
+            stage(json.dumps(bundle).encode(), 2)
+            output = subprocess.check_output(
+                [runtime / "bin/standalone-launch", "open", identity],
+                env=dict(env, WAYLAND_DISPLAY="wayland-4"),
+                timeout=20,
+            )
+            native = json.loads(output)
+            references = json.loads(
+                (source.parents[2] / "font-fidelity/resolved.json").read_bytes()
+            )["window-frame"]
+            for key in (
+                "size",
+                "top",
+                "right",
+                "closeRole",
+                "contentBelowControl",
+                "faces",
+            ):
+                assert native[key] == references["embedded"][key], (
+                    key,
+                    native[key],
+                    references["embedded"][key],
+                )
+            assert "Wayland" in native["display"]
             (evidence / "result.json").write_text(
                 json.dumps(
                     dict(
                         sourceSha256=digest,
+                        standaloneProbe=native,
                         logicalWindow=[width, height],
                         closeButton="clicked",
                         compositor="GNOME Wayland",

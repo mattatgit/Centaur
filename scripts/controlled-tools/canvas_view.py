@@ -1,5 +1,6 @@
 """Observe the real experimental canvas within the disposable test display."""
 
+import base64
 import json
 import resource
 import os
@@ -19,6 +20,14 @@ class CanvasView(Centaur):
         if event.get("type") == "localDraftFrame":
             self.last_event = event
         super().receive(event)
+        if (
+            event.get("type") == "localDraftFrame"
+            and self.test_case == "simple"
+            and self.draft_canvas.active
+        ):
+            (out / "private-window.png").write_bytes(
+                base64.b64decode(event["png"], validate=True)
+            )
         if (
             event.get("code") == "local_service_disconnected"
             and self.test_case == "reconnect"
