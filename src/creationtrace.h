@@ -5,17 +5,29 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QUuid>
+#include <QTemporaryFile>
 
 // Single Host writer. GTK appends frame-clock witnesses to the same per-run
 // journal using O_APPEND. Both clocks are CLOCK_MONOTONIC on Linux.
 class CreationTrace {
   public:
+    static QDir directory(const QString &root) { return QDir(root + "/diagnostics/creations"); }
+    static bool probe(const QString &root) {
+        auto dir = directory(root);
+        if (!dir.mkpath(".") || dir.canonicalPath() != QFileInfo(root).canonicalFilePath() + "/diagnostics/creations")
+            return false;
+        if (!QFile::setPermissions(dir.path(), QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner))
+            return false;
+        QTemporaryFile sample(dir.filePath(".preflight-XXXXXX"));
+        return sample.open() && sample.write("ok") == 2 && sample.flush() && sample.seek(0)
+            && sample.readAll() == "ok" && sample.remove();
+    }
     void begin(const QString &root, const QString &run) {
         m_path.clear();
         m_run.clear();
         if (QUuid(run).isNull())
             return;
-        QDir dir(root + "/diagnostics/creations");
+        auto dir = directory(root);
         if (!dir.mkpath("."))
             return;
         QFile::setPermissions(dir.path(),

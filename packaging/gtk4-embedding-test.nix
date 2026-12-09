@@ -139,6 +139,7 @@ in pkgs.stdenvNoCC.mkDerivation {
       chmod +x "$out/bin/centaur-gtk4-$entry"
     done
     ${pkgs.lib.optionalString (services != null) ''
+      cp ${pkgs.writeText "centaur-runtime-components.json" (builtins.toJSON { inherit buildId; services = services.outPath; })} "$out/share/centaur-gtk4-test/runtime-components.json"
       mkdir -p "$out/share/applications" "$out/share/icons/hicolor/scalable/apps"
       cp ${pkgs.hicolor-icon-theme}/share/icons/hicolor/index.theme "$out/share/icons/hicolor/"
       cp ${../assets/branding/Centaur_mono.svg} "$out/share/icons/hicolor/scalable/apps/org.centaur.Gtk4-symbolic.svg"

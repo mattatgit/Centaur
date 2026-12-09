@@ -21,7 +21,7 @@ public:
     explicit Session(const QString &root, QObject *parent = nullptr, int agentDeadlineMs = 180000, int recoveryLimitMs = 240000);
     ~Session() override;
     void start(bool background = false);
-    bool connected() const { return m_host || m_client.state() == QLocalSocket::ConnectedState; }
+    bool connected() const { return m_host || (m_client.state() == QLocalSocket::ConnectedState && (!m_requireIdentity || m_peerVerified)); }
     void send(QJsonObject command);
     bool isHost() const { return m_host; }
     bool updateBlocked() const;
@@ -83,7 +83,10 @@ private:
     QElapsedTimer m_requestClock;
     QTimer m_recoveryLimit;
     const int m_recoveryBudgetMs;
-    QTimer m_reconnect;
+    void refuseRuntime();
+    const bool m_requireIdentity = qEnvironmentVariableIntValue("CENTAUR_REQUIRE_RUNTIME_MATCH") == 1;
+    bool m_peerVerified = false, m_runtimeRefused = false;
+    QTimer m_identityTimeout, m_reconnect;
     std::unique_ptr<CollaborationHost> m_network;
     QString m_socketName;
     QString m_configuredModel, m_runtimeModel;

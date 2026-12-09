@@ -2143,6 +2143,7 @@ def main():
     parser.add_argument('--desktop-launch',action='store_true')
     parser.add_argument('--report-dir',type=Path)
     parser.add_argument('--update-session',type=Path)
+    parser.add_argument('--runtime-preflight',action='store_true')
     parser.add_argument('--stop-host',action='store_true')
     parser.add_argument('--version',action='version',version='Centaur GTK4 '+running_build())
     args=parser.parse_args()
@@ -2150,6 +2151,12 @@ def main():
     os.environ['PATH']=str(Path.home()/'.local/bin')+os.pathsep+os.environ.get('PATH','')
     root=(args.data_dir or desktop_root or Path.home()/'.local/share/Centaur/GTK4').expanduser().resolve(); root.mkdir(parents=True,exist_ok=True)
     if args.stop_host: return subprocess.call([os.environ['CENTAUR_GTK_HOST'],'--stop','--data-dir',str(root)])
+    if args.runtime_preflight or os.environ.get('CENTAUR_REQUIRE_RUNTIME_MATCH')=='1':
+        from runtime_preflight import check
+        result=check(root)
+        if args.runtime_preflight or not result['ready']:
+            print(json.dumps(result,indent=2),flush=True)
+            return 0 if result['ready'] else 3
     try: register_desktop(os.environ['CENTAUR_GTK_PACKAGE'],root)
     except OSError as error: print('Could not register the GTK4 desktop icon: '+str(error),file=sys.stderr)
     app=Centaur(root,args.report_dir,args.update_session)

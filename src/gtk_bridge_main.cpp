@@ -1,6 +1,7 @@
 // Temporary non-visual bridge: retain the existing coordinator/network/OMP
 // implementation while the frontend and generated apps move to GTK4.
 #include "controller.h"
+#include "runtimeidentity.h"
 #include "attachments.h"
 #include "activitytiming.h"
 #include <QCoreApplication>
@@ -18,14 +19,56 @@ static void output(const QJsonObject &value) {
     while (remaining > 0) { const auto n = ::write(1, data, remaining); if (n <= 0) return; data += n; remaining -= n; }
 }
 
+// Use the real local session connection and Host discovery. Do not create a
+// Controller, connect as a Guest, print snapshots or invoke a provider.
+static int preflight(QCoreApplication &app, const QString &root) {
+    if (qEnvironmentVariableIntValue("CENTAUR_REQUIRE_RUNTIME_MATCH") != 1) return 2;
+    Session session(root);
+    QJsonObject result{{"bridgeExe",RuntimeIdentity::image()},{"bridgePid",app.applicationPid()}};
+    auto finish = [&](bool ready, const QString &message) {
+        result["ready"] = ready;
+        result["message"] = message;
+        output(result);
+        app.exit(ready ? 0 : 3);
+    };
+    QObject::connect(&session, &Session::error, &app, [&](const QString &message) { finish(false,message); });
+    QObject::connect(&session, &Session::snapshot, &app, [&](const QJsonObject &event) {
+        if (event["type"] == "snapshot" && !result.contains("host")) {
+            result["host"] = event["localHostIdentity"];
+            const auto discovered = event["localAgentRuntime"].toObject();
+            QJsonObject omp;
+            for (const auto *key : {"source","executable","version","status"}) omp[key] = discovered[key];
+            result["omp"] = omp;
+            session.send({{"type","probeCreationJournal"}});
+        } else if (event["type"] == "journalProbe") {
+            result["timingDirectory"] = event["directory"]; result["journalWritable"] = event["writable"];
+            const auto host = result["host"].toObject();
+            const auto mode = host["toolMode"].toString();
+            const bool tools = mode.isEmpty() || mode=="draft" || mode=="hybrid" || mode=="iterative";
+            const auto omp = result["omp"].toObject();
+            if (event["writable"] != true) finish(false,"The Host could not write its creation timing journal.");
+            else if (!tools) finish(false,"The Host's tool mode does not allow controlled creation.");
+            else if (omp["status"] != "ready" || omp["version"] != "19.3.0")
+                finish(false,"Controlled creation needs OMP 19.3.0. Check the Host discovery result.");
+            else finish(true,"Component identities, creation prerequisites and journal write verified.");
+        }
+    });
+    QTimer::singleShot(20000,&app,[&] { finish(false,"Timed out waiting for the Host preflight."); });
+    QTimer::singleShot(0,&app,[&] { session.start(true); });
+    return app.exec();
+}
+
 int main(int argc, char **argv) {
     QCoreApplication app(argc, argv);
     qputenv("CENTAUR_GTK_CLIENT", "1");
     app.setApplicationName("centaur-gtk4-bridge");
     Q_INIT_RESOURCE(starter);
     QCommandLineParser parser; parser.addHelpOption();
+    parser.addOption({"runtime-preflight","Check the experimental local runtime without a provider call"});
     parser.addOption({"data-dir", "Project data directory", "path"}); parser.addOption({"draft-dir", "Private composer staging directory", "path"}); parser.process(app);
     if (parser.value("data-dir").isEmpty()) return 2;
+    if (parser.isSet("runtime-preflight"))
+        return preflight(app,QDir(parser.value("data-dir")).absolutePath());
     Controller controller(QDir(parser.value("data-dir")).absolutePath());
     auto snapshot = [&] {
         const auto state = QJsonObject::fromVariantMap(controller.project());

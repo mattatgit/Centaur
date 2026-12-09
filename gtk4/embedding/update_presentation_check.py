@@ -84,6 +84,16 @@ def check_update_presentation(driver,folder):
         hover(entry)
         assert bounds(controls.row)[2:]==[504,48],bounds(controls.row)
         assert bounds(controls.chip)[3]==24 and bounds(controls.icon)[2:]==[16,16]
+        def check_chip_width():
+            cx,cy,cw,ch=bounds(controls.chip)
+            tx,_,tw,_=bounds(controls.version)
+            assert tx-cx==6 and cx+cw-(tx+tw)==6 and ch==24, (cx,cw,tx,tw,ch)
+            assert tw==controls.version.get_layout().get_pixel_size()[0]
+            return cw
+        original_width=check_chip_width()
+        controls.version.set_text("V12.34.567");settle()
+        assert check_chip_width()>original_width
+        controls.version.set_text(controls.running);settle()
         assert bounds(controls.button)[2:]==[114,32] and not controls.dot.get_visible()
         assert controls.status.get_text()=='V0.4.0 is installed'
         photo('272-5616-installed');chip_background('272-5616-installed',(235,235,235))
@@ -104,6 +114,8 @@ def check_update_presentation(driver,folder):
             assert check.call_count==1
         assert window.get_focus()==focus and controls.icon.state=='available'
         wait(lambda:controls.dot.get_visible() and bounds(controls.dot)[2:]==[8,8], 'Availability badge did not allocate at 8px')
+        cx,cy,cw,_=bounds(controls.chip); dx,dy,dw,dh=bounds(controls.dot)
+        assert dx+dw==cx+cw+controls.chip.get_margin_end() and dy==cy-controls.chip.get_margin_top()
         photo('270-2970-available');chip_background('270-2970-available',(235,235,235));hover(controls.status)
         assert controls.status.get_text()=='V0.4.1 is available'
         photo('272-5647-row-hover');hover(controls.button);photo('270-3061-button-hover')

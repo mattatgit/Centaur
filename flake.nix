@@ -137,13 +137,17 @@
           live-draft-canvas = let
             candidate = self.packages.${system}.gtk4-preview;
           in pkgs.writeShellScriptBin "live-draft-canvas" ''
-            profile="''${XDG_STATE_HOME:-$HOME/.local/state}/centaur-acceptance/live-draft-canvas"
-            if [[ "''${1:-}" == --last-creation ]]; then
-              exec "${pkgs.python3}/bin/python3" -I "${self}/scripts/controlled-tools/creation_timing.py" "$profile/diagnostics/creations"
-            fi
-            export CENTAUR_LIVE_DRAFT_CANVAS=1
+            profile="''${XDG_STATE_HOME:-$HOME/.local/state}/centaur-acceptance/live-draft-canvas-${self.shortRev or self.dirtyShortRev or "dev"}"
+            case "''${1:-}" in
+              --last-creation) exec "${pkgs.python3}/bin/python3" -I "${self}/scripts/controlled-tools/creation_timing.py" "$profile/diagnostics/creations" ;;
+              --preflight) set -- --runtime-preflight ;;
+              "") set -- ;;
+              *) echo "Use --preflight, --last-creation, or no argument." >&2; exit 2 ;;
+            esac
+            export CENTAUR_LIVE_DRAFT_CANVAS=1 CENTAUR_REQUIRE_RUNTIME_MATCH=1
+            export CENTAUR_EXPECTED_FRONTEND="${candidate}"
             export CENTAUR_AGENT_DRAFT_CHECKER="${candidate.draftChecker}/bin/centaur-check-draft"
-            exec "${candidate}/bin/centaur-gtk4" --data-dir "$profile"
+            exec "${candidate}/bin/centaur-gtk4" --data-dir "$profile" "$@"
           '';
           private-inspection-pair = let
             candidate = self.packages.${system}.gtk4-preview;

@@ -103,6 +103,12 @@ jobs:
           nix copy --from https://mattatgit-centaur.cachix.org --option require-sigs true --max-jobs 0 --builders '' "$baseline"
           nix store verify --sigs-needed 1 --option trusted-public-keys mattatgit-centaur.cachix.org-1:ouvsfGud6lFrvNNxpE1S5yGkNFm9J2WKtnIm38OSQ58= "$baseline"
           echo "BASELINE=$baseline" >> "$GITHUB_ENV"
+      - name: Reject a surviving older Host and preflight the pinned candidate without a provider
+        if: github.ref == 'refs/heads/codex/live-draft-canvas-phase3b1'
+        run: |
+          launcher=$(nix build --no-link --print-out-paths .#live-draft-canvas)
+          python3 scripts/acceptance/check_runtime_identity.py "$(realpath candidate)" "$BASELINE" \
+            "$launcher/bin/live-draft-canvas" "$OMP" "$RUNNER_TEMP/measured/runtime-preflight.json"
       - name: Compare six workflows in hardware-accelerated x86-64 NixOS
         if: matrix.system == 'x86_64-linux'
         run: |

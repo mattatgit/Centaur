@@ -1,4 +1,5 @@
 #include "session.h"
+#include "runtimeidentity.h"
 #include "activitytiming.h"
 #include "attachments.h"
 #include <QCoreApplication>
@@ -172,9 +173,18 @@ Session::Session(const QString &root, QObject *parent, int agentDeadlineMs, int 
         QFileInfo(root).absoluteFilePath().toUtf8(), QCryptographicHash::Sha256).toHex().left(24));
     connect(&m_server, &QLocalServer::newConnection, this, &Session::acceptConnection);
     connect(&m_client, &QLocalSocket::readyRead, this, [this] { read(&m_client); });
-    connect(&m_client, &QLocalSocket::connected, this, [this] { m_starting = false; m_reconnect.stop(); emit connectionChanged(); });
+    m_identityTimeout.setSingleShot(true);
+    connect(&m_identityTimeout, &QTimer::timeout, this, &Session::refuseRuntime);
+    connect(&m_client, &QLocalSocket::connected, this, [this] {
+        m_starting = false; m_reconnect.stop();
+        if (m_requireIdentity) {
+            if (!RuntimeIdentity::matchesPeer(m_client)) { refuseRuntime(); return; }
+            m_identityTimeout.start(12000);
+        } else emit connectionChanged();
+    });
     connect(&m_client, &QLocalSocket::disconnected, this, [this] {
-        if (!m_starting) { m_reconnect.start(); emit connectionChanged(); }
+        m_identityTimeout.stop(); m_peerVerified = false; m_buffers.remove(&m_client);
+        if (!m_starting && !m_runtimeRefused) { m_reconnect.start(); emit connectionChanged(); }
     });
     m_reconnect.setInterval(1000);
     connect(&m_reconnect, &QTimer::timeout, this, [this] {
@@ -437,12 +447,20 @@ Session::~Session() {
     if (m_host) m_server.close();
 }
 
+void Session::refuseRuntime() {
+    m_runtimeRefused = true; m_peerVerified = false;
+    m_reconnect.stop(); m_identityTimeout.stop(); m_client.abort();
+    emit error("This profile is already served by an incompatible or unverified Centaur Host. "
+               "Leave that session running and use the pinned candidate’s isolated profile.");
+    emit connectionChanged();
+}
+
 void Session::start(bool background) {
     const QSettings preferences(m_workspace.root() + "/preferences.ini", QSettings::IniFormat);
     m_configuredModel=preferences.value("agent/model").toString();
     if (background) {
         m_client.connectToServer(m_socketName);
-        if (m_client.waitForConnected(100)) return;
+        if (m_client.waitForConnected(100) || m_runtimeRefused) return;
         m_client.abort();
         QProcess host;
         host.setProgram(qEnvironmentVariable("CENTAUR_HOST", QCoreApplication::applicationDirPath() + "/centaur-host"));
@@ -452,7 +470,7 @@ void Session::start(bool background) {
         QElapsedTimer timer; timer.start();
         while (timer.elapsed() < 5000) {
             m_client.connectToServer(m_socketName);
-            if (m_client.waitForConnected(100)) return;
+            if (m_client.waitForConnected(100) || m_runtimeRefused) return;
             m_client.abort(); QThread::msleep(50);
         }
         emit error("Could not connect to the Centaur background host. Check its installation.");
@@ -581,6 +599,12 @@ void Session::read(QLocalSocket *socket) {
         const auto line = m_buffers[socket].left(index);
         m_buffers[socket].remove(0, index + 1);
         const auto data = QJsonDocument::fromJson(line).object();
+        if (!m_host && m_requireIdentity && !m_peerVerified) {
+            if (data["type"] != "snapshot" || !RuntimeIdentity::compatible(data["localHostIdentity"].toObject(), root())) {
+                refuseRuntime(); return;
+            }
+            m_identityTimeout.stop(); m_peerVerified = true; emit connectionChanged();
+        }
         if (m_host) handle(data, socket);
         else if (data["type"] == "error") emit error(data["message"].toString());
         else if (data["type"] == "annotationRejected") emit annotationRejected(data["annotationId"].toString(), data["message"].toString());
@@ -591,7 +615,7 @@ void Session::read(QLocalSocket *socket) {
 
 void Session::send(QJsonObject command) {
     if (m_host) handle(command);
-    else if (m_client.state() == QLocalSocket::ConnectedState) reply(&m_client, command);
+    else if (connected()) reply(&m_client, command);
     else emit error("The local project host is unavailable.");
 }
 
@@ -617,7 +641,11 @@ void Session::publish(const QString &id) {
         {"busyProject", m_agent.busy() ? m_agentProject : m_validatingProject}, {"changedProject", id},
         {"updateBlocked", updateBlocked()}, {"updateHeld", !m_updateToken.isEmpty()}, {"localWindows", m_peers.size()}};
     emit snapshot(data);
-    for (auto *peer : m_peers) reply(peer, data);
+    // Executable and checker paths identify the local installation. They are
+    // never included in project state or published to collaborators.
+    auto local = data;
+    if (m_requireIdentity) local["localHostIdentity"] = RuntimeIdentity::host(root());
+    for (auto *peer : m_peers) reply(peer, local);
     if (m_network) m_network->publish(data);
 }
 
@@ -674,6 +702,13 @@ void Session::handle(const QJsonObject &command, QIODevice *sender) {
         reply(sender, {{"type", strokeId.isEmpty() ? "error" : "annotationRejected"}, {"message", message}, {"annotationId", strokeId}});
     };
     if (type=="message") activityTiming("hostReceived",command["clientId"].toString());
+    if (type=="probeCreationJournal") {
+        if (!m_peers.contains(qobject_cast<QLocalSocket *>(sender)) || !m_requireIdentity) return;
+        const bool ok = CreationTrace::probe(root());
+        reply(sender, {{"type","journalProbe"},{"writable",ok},
+                       {"directory",root()+"/diagnostics/creations"}});
+        return;
+    }
     if (type=="watchDraftCanvas") {
         auto *peer=qobject_cast<QLocalSocket *>(sender);
         if (!peer || !m_peers.contains(peer) || qEnvironmentVariableIntValue("CENTAUR_LIVE_DRAFT_CANVAS")!=1) return;
