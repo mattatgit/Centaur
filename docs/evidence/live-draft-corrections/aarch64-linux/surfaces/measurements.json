@@ -1,0 +1,225 @@
+{
+  "surfaces": {
+    "opaque": {
+      "requestedAlpha": 255,
+      "privateRGBA": [
+        246,
+        245,
+        244,
+        255
+      ],
+      "previewLayersRGBA": {
+        "draft": [
+          246,
+          245,
+          244,
+          255
+        ],
+        "accepted": [
+          246,
+          245,
+          244,
+          255
+        ]
+      },
+      "canvasCompositeMaxError": {
+        "draft": 0,
+        "accepted": 0
+      },
+      "opaqueGlyphPixels": 995,
+      "standaloneRGB": [
+        246,
+        245,
+        244
+      ],
+      "desktopRGB": [
+        2,
+        60,
+        136
+      ],
+      "digest": "02b2969e006e9541df3be324042b534709eebe50c1e766f6cb1b9460db94b75b"
+    },
+    "85": {
+      "requestedAlpha": 217,
+      "privateRGBA": [
+        245,
+        245,
+        244,
+        217
+      ],
+      "previewLayersRGBA": {
+        "draft": [
+          240,
+          240,
+          240,
+          221
+        ],
+        "accepted": [
+          241,
+          241,
+          240,
+          221
+        ]
+      },
+      "canvasCompositeMaxError": {
+        "draft": 0,
+        "accepted": 1
+      },
+      "opaqueGlyphPixels": 1022,
+      "standaloneRGB": [
+        209,
+        218,
+        228
+      ],
+      "desktopRGB": [
+        2,
+        60,
+        136
+      ],
+      "digest": "62c1673c0a76cbdd585ab8249bf51372c726f40d8762d449a08eb5907fbf85e7"
+    },
+    "90": {
+      "requestedAlpha": 230,
+      "privateRGBA": [
+        246,
+        245,
+        243,
+        230
+      ],
+      "previewLayersRGBA": {
+        "draft": [
+          243,
+          242,
+          240,
+          233
+        ],
+        "accepted": [
+          243,
+          242,
+          241,
+          233
+        ]
+      },
+      "canvasCompositeMaxError": {
+        "draft": 0,
+        "accepted": 0
+      },
+      "opaqueGlyphPixels": 1013,
+      "standaloneRGB": [
+        222,
+        227,
+        233
+      ],
+      "desktopRGB": [
+        2,
+        60,
+        136
+      ],
+      "digest": "69a707d94b71a906716a1c8ee52d986706bd6095ea798517c6731930102d6a14"
+    },
+    "95": {
+      "requestedAlpha": 242,
+      "privateRGBA": [
+        245,
+        244,
+        243,
+        243
+      ],
+      "previewLayersRGBA": {
+        "draft": [
+          244,
+          244,
+          242,
+          244
+        ],
+        "accepted": [
+          245,
+          244,
+          242,
+          244
+        ]
+      },
+      "canvasCompositeMaxError": {
+        "draft": 1,
+        "accepted": 1
+      },
+      "opaqueGlyphPixels": 995,
+      "standaloneRGB": [
+        234,
+        236,
+        238
+      ],
+      "desktopRGB": [
+        2,
+        60,
+        136
+      ],
+      "digest": "08436b276c8b0993c3a06c9bffd132ec32d315d7e5d2f9cb9ac10e41e00f84f2"
+    },
+    "fallback": {
+      "requestedAlpha": 255,
+      "privateRGBA": [
+        246,
+        245,
+        244,
+        255
+      ],
+      "previewLayersRGBA": {
+        "draft": [
+          246,
+          245,
+          244,
+          255
+        ],
+        "accepted": [
+          246,
+          245,
+          244,
+          255
+        ]
+      },
+      "canvasCompositeMaxError": {
+        "draft": 0,
+        "accepted": 0
+      },
+      "opaqueGlyphPixels": 995,
+      "standaloneRGB": [
+        246,
+        245,
+        244
+      ],
+      "desktopRGB": [
+        2,
+        60,
+        136
+      ],
+      "digest": "397909cbf84681c7e1579168529fa7ee72c1a9109dad3dff4005fc70df0e20d2"
+    }
+  },
+  "grid": {
+    "simple": {
+      "zoom": "75%",
+      "pan": [
+        0,
+        0
+      ],
+      "origin": [
+        292.0,
+        263.0
+      ],
+      "pitch": 6.0
+    },
+    "existing": {
+      "zoom": "125%",
+      "pan": [
+        42,
+        0
+      ],
+      "origin": [
+        -196.0,
+        148.0
+      ],
+      "pitch": 10.0
+    }
+  }
+}

@@ -1,0 +1,477 @@
+{
+  "revision": "7e9fcae41085778eab108955be04dedb6925adb4",
+  "workflowRun": "48214156924",
+  "artifactId": "16242981743",
+  "artifactSha256": "34100040b373532389169ea2197b744eb3e304c9593d277c6555a468a6a99264",
+  "sourceSha256": "b4b73f43e7fd52fb55ccd179e8236ee7c48c745ee8580c31450dd8db9661b187",
+  "nativeWindow": [
+    520,
+    460
+  ],
+  "closeButton": "GTK activation and normal process exit",
+  "desktopClose": "pointer",
+  "standalone": {
+    "faces": {
+      "title": [
+        {
+          "family": "Inter Tight",
+          "weight": 400,
+          "file": "InterTight-Variable.ttf",
+          "sha256": "b81b73dcb64df3c230cabade7df6c5773bf863233f24c9ee51087519f1f88b6f",
+          "variations": {
+            "wght": 0
+          }
+        }
+      ],
+      "subtitle": [
+        {
+          "family": "Inter",
+          "weight": 400,
+          "file": "Inter-Regular.ttf",
+          "sha256": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82",
+          "variations": {}
+        }
+      ],
+      "editor": [
+        {
+          "family": "Inter",
+          "weight": 400,
+          "file": "Inter-Regular.ttf",
+          "sha256": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82",
+          "variations": {}
+        }
+      ]
+    },
+    "display": "GdkWaylandDisplay",
+    "size": [
+      520,
+      460
+    ],
+    "right": 6.0,
+    "top": 6.0,
+    "contentClear": true,
+    "closeRole": "button",
+    "closeRequest": true
+  },
+  "embedded": {
+    "faces": {
+      "title": [
+        {
+          "family": "Inter Tight",
+          "weight": 400,
+          "file": "InterTight-Variable.ttf",
+          "sha256": "b81b73dcb64df3c230cabade7df6c5773bf863233f24c9ee51087519f1f88b6f",
+          "variations": {
+            "wght": 0
+          }
+        }
+      ],
+      "subtitle": [
+        {
+          "family": "Inter",
+          "weight": 400,
+          "file": "Inter-Regular.ttf",
+          "sha256": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82",
+          "variations": {}
+        }
+      ],
+      "editor": [
+        {
+          "family": "Inter",
+          "weight": 400,
+          "file": "Inter-Regular.ttf",
+          "sha256": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82",
+          "variations": {}
+        }
+      ]
+    },
+    "display": "GdkWaylandDisplay",
+    "size": [
+      520,
+      460
+    ],
+    "right": 6.0,
+    "top": 6.0,
+    "contentClear": true,
+    "closeRole": "button"
+  },
+  "private": {
+    "faces": {
+      "title": [
+        {
+          "family": "Inter Tight",
+          "weight": 400,
+          "file": "InterTight-Variable.ttf",
+          "sha256": "b81b73dcb64df3c230cabade7df6c5773bf863233f24c9ee51087519f1f88b6f",
+          "variations": {
+            "wght": 0
+          }
+        }
+      ],
+      "subtitle": [
+        {
+          "family": "Inter",
+          "weight": 400,
+          "file": "Inter-Regular.ttf",
+          "sha256": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82",
+          "variations": {}
+        }
+      ],
+      "editor": [
+        {
+          "family": "Inter",
+          "weight": 400,
+          "file": "Inter-Regular.ttf",
+          "sha256": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82",
+          "variations": {}
+        }
+      ]
+    },
+    "display": "GdkX11Display",
+    "size": [
+      520,
+      460
+    ],
+    "right": 6.0,
+    "top": 6.0,
+    "contentClear": true,
+    "closeRole": "button"
+  },
+  "edges": {
+    "cornerAlpha": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "shadowChannelDeltas": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "creation": {
+    "simple": {
+      "events": [
+        {
+          "ms": 0,
+          "stage": "request_started",
+          "draft": 0
+        },
+        {
+          "ms": 13,
+          "stage": "controlled_selected",
+          "draft": 0
+        },
+        {
+          "ms": 17,
+          "stage": "omp_started",
+          "draft": 0
+        },
+        {
+          "ms": 2519,
+          "stage": "create_app_received",
+          "draft": 1
+        },
+        {
+          "ms": 2522,
+          "stage": "validation_started",
+          "draft": 1
+        },
+        {
+          "ms": 4201,
+          "stage": "validation_passed",
+          "draft": 1
+        },
+        {
+          "ms": 4201,
+          "stage": "capture_started",
+          "draft": 1
+        },
+        {
+          "ms": 5672,
+          "stage": "capture_ready",
+          "draft": 1
+        },
+        {
+          "ms": 5672,
+          "stage": "frame_sent",
+          "draft": 1
+        },
+        {
+          "ms": 5676,
+          "stage": "gtk_received",
+          "draft": 1
+        },
+        {
+          "ms": 5704,
+          "stage": "first_text_event",
+          "draft": 0
+        },
+        {
+          "ms": 5764,
+          "stage": "final_validation_started",
+          "draft": 0
+        },
+        {
+          "ms": 5864,
+          "stage": "gtk_draft_painted",
+          "draft": 1
+        },
+        {
+          "ms": 6647,
+          "stage": "final_validation_finished",
+          "draft": 0
+        },
+        {
+          "ms": 6669,
+          "stage": "accepted_commit",
+          "draft": 0
+        },
+        {
+          "ms": 8252,
+          "stage": "gtk_interactive_painted",
+          "draft": 0
+        }
+      ],
+      "firstGtkDraftPaintMs": 5864,
+      "interactivePaintMs": 8252,
+      "firstDraftToInteractiveMs": 2388,
+      "commits": 2
+    },
+    "notebook": {
+      "events": [
+        {
+          "ms": 0,
+          "stage": "request_started",
+          "draft": 0
+        },
+        {
+          "ms": 12,
+          "stage": "controlled_selected",
+          "draft": 0
+        },
+        {
+          "ms": 17,
+          "stage": "omp_started",
+          "draft": 0
+        },
+        {
+          "ms": 1129,
+          "stage": "create_app_received",
+          "draft": 1
+        },
+        {
+          "ms": 1137,
+          "stage": "validation_started",
+          "draft": 1
+        },
+        {
+          "ms": 2520,
+          "stage": "validation_passed",
+          "draft": 1
+        },
+        {
+          "ms": 2520,
+          "stage": "capture_started",
+          "draft": 1
+        },
+        {
+          "ms": 3970,
+          "stage": "capture_ready",
+          "draft": 1
+        },
+        {
+          "ms": 3970,
+          "stage": "frame_sent",
+          "draft": 1
+        },
+        {
+          "ms": 3972,
+          "stage": "gtk_received",
+          "draft": 1
+        },
+        {
+          "ms": 3995,
+          "stage": "validation_started",
+          "draft": 2
+        },
+        {
+          "ms": 4061,
+          "stage": "gtk_draft_painted",
+          "draft": 1
+        },
+        {
+          "ms": 4807,
+          "stage": "validation_passed",
+          "draft": 2
+        },
+        {
+          "ms": 4808,
+          "stage": "capture_started",
+          "draft": 2
+        },
+        {
+          "ms": 6191,
+          "stage": "capture_ready",
+          "draft": 2
+        },
+        {
+          "ms": 6191,
+          "stage": "frame_sent",
+          "draft": 2
+        },
+        {
+          "ms": 6197,
+          "stage": "gtk_received",
+          "draft": 2
+        },
+        {
+          "ms": 6217,
+          "stage": "validation_started",
+          "draft": 3
+        },
+        {
+          "ms": 6304,
+          "stage": "gtk_draft_painted",
+          "draft": 2
+        },
+        {
+          "ms": 7050,
+          "stage": "validation_passed",
+          "draft": 3
+        },
+        {
+          "ms": 7050,
+          "stage": "capture_started",
+          "draft": 3
+        },
+        {
+          "ms": 8433,
+          "stage": "capture_ready",
+          "draft": 3
+        },
+        {
+          "ms": 8433,
+          "stage": "frame_sent",
+          "draft": 3
+        },
+        {
+          "ms": 8435,
+          "stage": "gtk_received",
+          "draft": 3
+        },
+        {
+          "ms": 8484,
+          "stage": "first_text_event",
+          "draft": 0
+        },
+        {
+          "ms": 8531,
+          "stage": "final_validation_started",
+          "draft": 0
+        },
+        {
+          "ms": 8553,
+          "stage": "gtk_draft_painted",
+          "draft": 3
+        },
+        {
+          "ms": 9459,
+          "stage": "final_validation_finished",
+          "draft": 0
+        },
+        {
+          "ms": 9481,
+          "stage": "accepted_commit",
+          "draft": 0
+        },
+        {
+          "ms": 10624,
+          "stage": "gtk_interactive_painted",
+          "draft": 0
+        }
+      ],
+      "firstGtkDraftPaintMs": 4061,
+      "interactivePaintMs": 10624,
+      "firstDraftToInteractiveMs": 6563,
+      "commits": 2
+    }
+  },
+  "standaloneCornerSamplesRGB": {
+    "topLeft": {
+      "outside": [
+        2,
+        60,
+        135
+      ],
+      "corner": [
+        2,
+        59,
+        133
+      ],
+      "inside": [
+        220,
+        234,
+        242
+      ]
+    },
+    "topRight": {
+      "outside": [
+        2,
+        60,
+        135
+      ],
+      "corner": [
+        2,
+        59,
+        133
+      ],
+      "inside": [
+        228,
+        229,
+        229
+      ]
+    },
+    "bottomRight": {
+      "outside": [
+        2,
+        54,
+        123
+      ],
+      "corner": [
+        2,
+        51,
+        115
+      ],
+      "inside": [
+        255,
+        255,
+        255
+      ]
+    },
+    "bottomLeft": {
+      "outside": [
+        2,
+        54,
+        123
+      ],
+      "corner": [
+        2,
+        51,
+        115
+      ],
+      "inside": [
+        246,
+        245,
+        244
+      ]
+    }
+  }
+}
