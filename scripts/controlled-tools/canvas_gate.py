@@ -103,6 +103,13 @@ def run(args, root, server, initial, case):
             )
         )
 
+    if case == "simple":
+        args0 = steps[0][1]
+        args0["files"] = {k: v for k, v in initial["files"].items() if k != "app.py"}
+        expected["files"]["app.py"] = (
+            "def create_window(builder):\n    return builder.get_object('window')\n"
+        )
+
     def change(operations):
         edits = []
         for file, old, replacement in operations:

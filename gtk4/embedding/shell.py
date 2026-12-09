@@ -735,6 +735,7 @@ class Centaur(Gtk.Application):
     def creation_event(self, run, stage, draft=0):
         # The Host creates and rotates these bounded journals for new apps only.
         if not isinstance(run,str) or not re.fullmatch(r'[a-f0-9-]{36}',run): return
+        if type(draft) is not int or not 0<=draft<=6: return
         path=self.root/'diagnostics'/'creations'/(run+'.jsonl')
         try:
             fd=os.open(path,os.O_WRONLY|os.O_APPEND|os.O_NOFOLLOW)

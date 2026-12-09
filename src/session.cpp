@@ -287,6 +287,7 @@ Session::Session(const QString &root, QObject *parent, int agentDeadlineMs, int 
             if (id.isEmpty()) { QTimer::singleShot(0, this, &Session::nextRequest); return; }
             if (m_validatorExpired) status=QProcess::CrashExit;
             activityTiming("validationEnd",m_activities.value(id)["runId"].toString());
+            m_creationTrace.record(m_activities.value(id)["runId"].toString(),"final_validation_finished");
             m_validatingProject.clear();
             auto state = m_workspace.load(id);
             QString error;
@@ -1402,6 +1403,7 @@ void Session::applyProposal(const QString &id, QJsonObject state) {
     if (!gtk) { env.insert("QT_QPA_PLATFORM", "offscreen"); env.insert("QT_QUICK_BACKEND", "software"); }
     m_validator.setProcessEnvironment(env);
     activityTiming("validationStart",m_activities.value(id)["runId"].toString());
+    m_creationTrace.record(m_activities.value(id)["runId"].toString(),"final_validation_started");
     if (m_validatingProposal.contains("controlledBase"))
         m_validator.start(qEnvironmentVariable("CENTAUR_AGENT_DRAFT_CHECKER"),{candidate});
     else m_validator.start(runner(gtk), {"--check", candidate});

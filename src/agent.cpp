@@ -36,6 +36,7 @@ Agent::Agent(QObject *parent, int deadlineMs, QString designSocket) : QObject(pa
 #endif
     connect(&m_process, &QProcess::started, this, [this] {
         m_timings["processStarted"]=m_clock.elapsed();
+        emit creationStage(m_runId,"omp_started");
         m_started=true; m_processGroup=m_process.processId(); observe("waiting",true);
         if (m_tools) writeToolFrame({{"id",m_runId+"/protocol"},{"type","negotiate_protocol"},{"protocolVersion",2}});
     });
@@ -234,7 +235,10 @@ void Agent::readLine(const QByteArray &line) {
             m_lastProviderMs=m_clock.elapsed();
             if (!m_timings.contains("firstProvider")) m_timings["firstProvider"]=m_lastProviderMs;
             const auto milestone=subtype.startsWith("thinking_") ? "firstThinking" : "firstAnswer";
-            if (!m_timings.contains(milestone)) m_timings[milestone]=m_lastProviderMs;
+            if (!m_timings.contains(milestone)) {
+                m_timings[milestone]=m_lastProviderMs;
+                emit creationStage(m_runId,subtype.startsWith("thinking_") ? "first_processing_event" : "first_text_event");
+            }
             observe(subtype.startsWith("thinking_") ? "processing" : m_streamIsPatch ? "receiving_edit" : "responding");
         }
     } else if (type=="auto_retry_start") { ++m_retryCount; observe("retrying",true); }
@@ -338,6 +342,7 @@ QString Agent::executable() const { return runtime()["executable"].toString(); }
 bool Agent::available() const { return !executable().isEmpty(); }
 bool Agent::busy() const { return m_resolving || m_designSocket || m_process.state() != QProcess::NotRunning; }
 void Agent::cancel() {
+    if (!m_cancelled && busy()) emit creationStage(m_runId,"request_cancelled",m_tools ? m_tools->draftNumber() : 0);
     closeDesignSocket();
     m_failureCode="cancelled"; m_phase="cancelled";
     m_cancelled = true; m_timeout.stop(); m_streamCaptionTimer.stop();
@@ -637,7 +642,11 @@ void Agent::startPrepared(const QString &projectPath,const QJsonObject &state,co
     qint64 imageBytes=0;
     for (const auto &image:images) imageBytes+=QFileInfo(image).size();
     const auto directReason=[&]() -> const char * {
-        if (state["creationPending"].toBool() && !liveCreation) return "direct_creation_mode";
+        if (state["creationPending"].toBool() && !liveCreation) {
+            if (qEnvironmentVariableIntValue("CENTAUR_LIVE_DRAFT_CANVAS")!=1) return "direct_canvas_disabled";
+            if (!source.isEmpty()) return "direct_existing_source";
+            return "direct_tool_mode";
+        }
         if (mode!="read-only" && !editable) return "direct_checker_or_mode";
         if (!toolBaseCurrent || !admitToolPrompt) return "direct_coordinator";
         if (selected["version"]!="19.3.0") return "direct_runtime_version";
@@ -764,7 +773,7 @@ void Agent::startPrepared(const QString &projectPath,const QJsonObject &state,co
 #endif
     m_process.setProcessEnvironment(environment);
     m_timings["promptReady"]=m_clock.elapsed();
-    m_process.start(executable(), args);
+    m_process.start(selected["executable"].toString(), args);
     m_timeout.start(m_responseLimitMs);
 }
 
@@ -872,7 +881,7 @@ void Agent::startToolCheck(const QJsonObject &validatedReply) {
     const auto bytes=QJsonDocument(m_tools->draft()).toJson(QJsonDocument::Compact);
     if (!directory->isValid() || !candidate.open(QIODevice::WriteOnly|QIODevice::NewOnly) ||
             candidate.write(bytes)!=bytes.size() || !candidate.flush()) {
-        if (!validatedReply.isEmpty()) { m_tools->displayingCanvas=false; writeToolFrame(validatedReply); return; }
+        if (!validatedReply.isEmpty()) { emit creationStage(m_runId,"capture_prepare_failed",m_tools->draftNumber()); m_tools->displayingCanvas=false; writeToolFrame(validatedReply); return; }
         failRun("tool_check_prepare","Could not prepare the private draft for testing."); return;
     }
     candidate.close();

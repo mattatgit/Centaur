@@ -4,6 +4,7 @@
 #include <QFile>
 #include <QImage>
 #include <QJsonDocument>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTemporaryDir>
@@ -46,6 +47,39 @@ class ToolTests : public QObject {
         QCOMPARE(AgentTools::scaffoldCreation(framed), framed);
         original["designSystem"] = "centaur-custom-v1";
         QCOMPARE(AgentTools::scaffoldCreation(original), original);
+    }
+    void ordinaryCreationReportsIncompatibleRuntimeWithoutAProviderCall() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        QFile fake(tmp.filePath("omp"));
+        QVERIFY(fake.open(QIODevice::WriteOnly));
+        fake.write("#!/bin/sh\nif [ \"$1\" = --version ]; then echo omp/18.12.6; else exit 1; fi\n");
+        fake.close();
+        QVERIFY(fake.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        QVERIFY(QDir(tmp.path()).mkpath(".centaur"));
+        QProcessEnvironment original = QProcessEnvironment::systemEnvironment();
+        const auto restore = qScopeGuard([&] {
+            for (auto key : {"CENTAUR_AGENT", "CENTAUR_AGENT_TOOLS", "CENTAUR_LIVE_DRAFT_CANVAS",
+                             "CENTAUR_AGENT_DRAFT_CHECKER"})
+                if (original.contains(key))
+                    qputenv(key, original.value(key).toUtf8());
+                else
+                    qunsetenv(key);
+        });
+        qputenv("CENTAUR_AGENT", fake.fileName().toUtf8());
+        qunsetenv("CENTAUR_AGENT_TOOLS");
+        qputenv("CENTAUR_AGENT_DRAFT_CHECKER", fake.fileName().toUtf8());
+        qputenv("CENTAUR_LIVE_DRAFT_CANVAS", "1");
+        Agent agent;
+        agent.toolBaseCurrent = [](auto) { return true; };
+        agent.admitToolPrompt = [](auto) { return true; };
+        QStringList stages;
+        connect(&agent, &Agent::creationStage, this,
+                [&](const QString &, const char *stage, int) { stages.append(stage); });
+        agent.ask(tmp.path(), {{"creationPending", true}, {"appFormat", "gtk4-v1"}}, {}, {}, "test-run");
+        QVERIFY(stages.contains("direct_runtime_version"));
+        QVERIFY(!stages.contains("controlled_selected"));
+        agent.cancel();
     }
     void rpcGate_data() {
         QTest::addColumn<QString>("mode");

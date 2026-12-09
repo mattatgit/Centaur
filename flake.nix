@@ -134,9 +134,13 @@
           live-draft-canvas = let
             candidate = self.packages.${system}.gtk4-preview;
           in pkgs.writeShellScriptBin "live-draft-canvas" ''
+            profile="''${XDG_STATE_HOME:-$HOME/.local/state}/centaur-acceptance/live-draft-canvas"
+            if [[ "''${1:-}" == --last-creation ]]; then
+              exec "${pkgs.python3}/bin/python3" -I "${self}/scripts/controlled-tools/creation_timing.py" "$profile/diagnostics/creations"
+            fi
             export CENTAUR_LIVE_DRAFT_CANVAS=1
             export CENTAUR_AGENT_DRAFT_CHECKER="${candidate.draftChecker}/bin/centaur-check-draft"
-            exec "${candidate}/bin/centaur-gtk4" --data-dir "''${XDG_STATE_HOME:-$HOME/.local/state}/centaur-acceptance/live-draft-canvas"
+            exec "${candidate}/bin/centaur-gtk4" --data-dir "$profile"
           '';
           private-inspection-pair = let
             candidate = self.packages.${system}.gtk4-preview;
