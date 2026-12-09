@@ -1,8 +1,8 @@
 #include "agenttools.h"
-#include <QFile>
 #include "agent.h"
 #include <QBuffer>
 #include <QCryptographicHash>
+#include <QFile>
 #include <QImageReader>
 #include <QJsonDocument>
 #include <QStringList>
@@ -46,14 +46,16 @@ QStringList AgentTools::names() const {
 // Materialise the default in editable project source only at first creation.
 // Existing bundles and explicitly authored alternative treatments take their own path.
 QJsonObject AgentTools::scaffoldCreation(QJsonObject bundle) {
-    if (bundle["designSystem"]!="centaur-basic-v1") return bundle;
-    auto files=bundle["files"].toObject();
+    if (bundle["designSystem"] != "centaur-basic-v1")
+        return bundle;
+    auto files = bundle["files"].toObject();
     QFile python(":/templates/window-v1/frame.py"), css(":/templates/window-v1/frame.css");
-    if (!python.open(QIODevice::ReadOnly) || !css.open(QIODevice::ReadOnly)) return {};
-    files["app.py"]=files["app.py"].toString()+"\n"+QString::fromUtf8(python.readAll());
-    files["style.css"]=QString::fromUtf8(css.readAll())+"\n"+files["style.css"].toString();
-    bundle["designSystem"]="centaur-window-v1";
-    bundle["files"]=files;
+    if (!python.open(QIODevice::ReadOnly) || !css.open(QIODevice::ReadOnly))
+        return {};
+    files["app.py"] = files["app.py"].toString() + "\n" + QString::fromUtf8(python.readAll());
+    files["style.css"] = QString::fromUtf8(css.readAll()) + "\n" + files["style.css"].toString();
+    bundle["designSystem"] = "centaur-window-v1";
+    bundle["files"] = files;
     return bundle;
 }
 
@@ -96,11 +98,15 @@ QJsonArray AgentTools::definitions() const {
         schema({{"reason", string}, {"authors", QJsonObject{{"type", "array"}, {"items", string}}}},
                {"reason", "authors"});
     if (m_creation) {
-        const auto files = schema({{"app.py", string}, {"app.ui", string}, {"style.css", string}},
-                                  {"app.ui"});
+        const auto files =
+            schema({{"app.py", string}, {"app.ui", string}, {"style.css", string}}, {"app.ui"});
         add("create_app", "Establish the first private GTK4 draft and validate it.",
-            schema({{"draft", version}, {"width", number}, {"height", number}, {"files", files},
-                    {"windowTreatment", QJsonObject{{"type","string"},{"enum",QJsonArray{"default","custom"}}}}},
+            schema({{"draft", version},
+                    {"width", number},
+                    {"height", number},
+                    {"files", files},
+                    {"windowTreatment",
+                     QJsonObject{{"type", "string"}, {"enum", QJsonArray{"default", "custom"}}}}},
                    {"draft", "width", "height", "files"}));
     }
     add("app_history", "List up to twelve accepted checkpoints.", schema({}, {}));
@@ -212,21 +218,22 @@ QJsonObject AgentTools::dispatch(const QJsonObject &frame, const QString &active
         return {};
     }
     if (name == "create_app" && m_creation) {
-        const auto treatment=a.value("windowTreatment");
-        if ((!treatment.isUndefined() && treatment!="custom" && treatment!="default") ||
-            m_version || a.size() != (treatment.isUndefined() ? 4 : 5) || ++m_edits > 6)
+        const auto treatment = a.value("windowTreatment");
+        if ((!treatment.isUndefined() && treatment != "custom" && treatment != "default") || m_version ||
+            a.size() != (treatment.isUndefined() ? 4 : 5) || ++m_edits > 6)
             return response(id, failure("first_draft_required"));
-        auto files=a["files"].toObject();
+        auto files = a["files"].toObject();
         // GtkBuilder widgets already support their native interaction. A first
         // useful screen can use the ordinary builder entry point immediately.
         if (!files.contains("app.py"))
-            files["app.py"]="def create_window(builder):\n    return builder.get_object('window')\n";
-        if (!files.contains("style.css")) files["style.css"]="";
+            files["app.py"] = "def create_window(builder):\n    return builder.get_object('window')\n";
+        if (!files.contains("style.css"))
+            files["style.css"] = "";
         QJsonObject bundle{{"format", "gtk4-v1"},
-                                 {"width", a["width"]},
-                                 {"height", a["height"]},
-                                 {"designSystem", treatment=="custom" ? "centaur-custom-v1" : "centaur-basic-v1"},
-                                 {"files", files}};
+                           {"width", a["width"]},
+                           {"height", a["height"]},
+                           {"designSystem", treatment == "custom" ? "centaur-custom-v1" : "centaur-basic-v1"},
+                           {"files", files}};
         const QJsonObject proposal{{"kind", "proposal"},
                                    {"message", "Private creation draft"},
                                    {"conflict", QJsonValue::Null},
@@ -234,11 +241,11 @@ QJsonObject AgentTools::dispatch(const QJsonObject &frame, const QString &active
         QString error;
         if (Agent::parseReply(QJsonDocument(proposal).toJson(QJsonDocument::Compact), &error).isEmpty())
             return response(id, failure("invalid_bundle"));
-        bundle=scaffoldCreation(bundle);
-        auto framed=proposal;
-        framed["gtk"]=bundle;
+        bundle = scaffoldCreation(bundle);
+        auto framed = proposal;
+        framed["gtk"] = bundle;
         if (Agent::parseReply(QJsonDocument(framed).toJson(QJsonDocument::Compact), &error).isEmpty())
-            return response(id,failure("invalid_scaffolded_bundle"));
+            return response(id, failure("invalid_scaffolded_bundle"));
         m_bundle = bundle;
         ++m_version;
         ++m_checks;

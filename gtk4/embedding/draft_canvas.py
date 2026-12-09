@@ -27,8 +27,15 @@ class DraftPicture(Gtk.Picture):
         bounds = node.get_bounds()
         tint = Gdk.RGBA()
         tint.parse("rgba(0,0,0,0.12)")
-        snapshot.append_color(tint, Graphene.Rect().init(bounds.get_x()-24, bounds.get_y()-24,
-                                                         bounds.get_width()+48, bounds.get_height()+48))
+        snapshot.append_color(
+            tint,
+            Graphene.Rect().init(
+                bounds.get_x() - 24,
+                bounds.get_y() - 24,
+                bounds.get_width() + 48,
+                bounds.get_height() + 48,
+            ),
+        )
         snapshot.pop()
         snapshot.restore()
         snapshot.append_node(node)

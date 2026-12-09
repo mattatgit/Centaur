@@ -8,8 +8,8 @@ button.centaur-window-close {
     padding: 0;
     border: none;
     border-radius: 4px;
-    background: alpha(currentColor, 0.09);
+    background: rgba(127, 127, 127, 0.15);
     box-shadow: none;
 }
-button.centaur-window-close:hover { background: alpha(currentColor, 0.16); }
-button.centaur-window-close:active { background: alpha(currentColor, 0.23); }
+button.centaur-window-close:hover { background: rgba(127, 127, 127, 0.23); }
+button.centaur-window-close:active { background: rgba(127, 127, 127, 0.32); }

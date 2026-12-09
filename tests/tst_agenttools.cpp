@@ -29,21 +29,23 @@ class ToolTests : public QObject {
     }
   private slots:
     void creationFrameIsEditableAndOptOutPreservesTheSource() {
-        QJsonObject files{{"app.py","def create_window(builder): return builder.get_object('window')"},
-                          {"app.ui","<interface/>"},{"style.css","/* app style */"}};
-        QJsonObject original{{"designSystem","centaur-basic-v1"},{"width",600},{"height",842},{"files",files}};
-        auto framed=AgentTools::scaffoldCreation(original);
-        QCOMPARE(framed["width"],original["width"]);
-        QCOMPARE(framed["height"],original["height"]);
-        QCOMPARE(framed["designSystem"].toString(),"centaur-window-v1");
-        auto source=framed["files"].toObject();
-        QCOMPARE(source["app.ui"],files["app.ui"]);
+        QJsonObject files{{"app.py", "def create_window(builder): return builder.get_object('window')"},
+                          {"app.ui", "<interface/>"},
+                          {"style.css", "/* app style */"}};
+        QJsonObject original{
+            {"designSystem", "centaur-basic-v1"}, {"width", 600}, {"height", 842}, {"files", files}};
+        auto framed = AgentTools::scaffoldCreation(original);
+        QCOMPARE(framed["width"], original["width"]);
+        QCOMPARE(framed["height"], original["height"]);
+        QCOMPARE(framed["designSystem"].toString(), "centaur-window-v1");
+        auto source = framed["files"].toObject();
+        QCOMPARE(source["app.ui"], files["app.ui"]);
         QVERIFY(source["app.py"].toString().startsWith(files["app.py"].toString()));
         QVERIFY(source["app.py"].toString().contains("window.close()"));
         QVERIFY(source["style.css"].toString().endsWith(files["style.css"].toString()));
-        QCOMPARE(AgentTools::scaffoldCreation(framed),framed);
-        original["designSystem"]="centaur-custom-v1";
-        QCOMPARE(AgentTools::scaffoldCreation(original),original);
+        QCOMPARE(AgentTools::scaffoldCreation(framed), framed);
+        original["designSystem"] = "centaur-custom-v1";
+        QCOMPARE(AgentTools::scaffoldCreation(original), original);
     }
     void rpcGate_data() {
         QTest::addColumn<QString>("mode");
@@ -305,7 +307,8 @@ emit(dict(type="agent_end"))
         const QJsonObject create{{"draft", 0}, {"width", 160}, {"height", 180}, {"files", files}};
         QVERIFY(invoke("create_app", create).isEmpty());
         QCOMPARE(tools.draft()["designSystem"].toString(), "centaur-window-v1");
-        QVERIFY(tools.draft()["files"].toObject()["app.py"].toString().contains("return builder.get_object('window')"));
+        QVERIFY(tools.draft()["files"].toObject()["app.py"].toString().contains(
+            "return builder.get_object('window')"));
         const auto digest = QCryptographicHash::hash(
             QJsonDocument(tools.draft()).toJson(QJsonDocument::Compact), QCryptographicHash::Sha256);
         QImage image(160, 180, QImage::Format_RGB32);

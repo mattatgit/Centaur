@@ -108,6 +108,24 @@ def main():
                         assert face["weight"] == (700 if tight and name in names[1:] else 400), (role, name, widget, face)
                         expected = "InterTight-Variable.ttf" if tight else "Inter-Regular.ttf"
                         assert (face["file"], face["sha256"]) == (expected, fonts[expected]), (role, name, widget, face)
+        accepted = args.out.parent / "live-draft-canvas/simple/accepted-bundle.json"
+        framed = json.loads(accepted.read_bytes())
+        assert framed["designSystem"] == "centaur-window-v1"
+        framed["files"]["app.py"] += "\n" + probe + "\n" + (scripts / "window_probe.py").read_text()
+        witness.write_text(json.dumps(framed))
+        frames = results["window-frame"] = {}
+        for role, command in (
+            ("embedded", [args.view, "--embedded-font-check", args.preview.resolve(), witness]),
+            ("private", [*scope, args.inspection / "bin/standalone-launch", "validate", "org.centaur.App"+"0"*32, witness]),
+        ):
+            row = json.loads(subprocess.check_output(command, env=env, timeout=20))
+            assert row["size"] == [framed["width"], framed["height"]], row
+            assert row["right"] == row["top"] == 4 and row["closeRole"] == "button" and row["contentBelowControl"], row
+            for widget, faces in row["faces"].items():
+                assert faces and all(face["sha256"] == fonts["InterTight-Variable.ttf" if widget == "title" else "Inter-Regular.ttf"]
+                                     for face in faces), (role, widget, faces)
+            frames[role] = row
+        assert frames["private"]["faces"] == frames["embedded"]["faces"]
     (args.out / "resolved.json").write_text(json.dumps(results, indent=2) + "\n")
 
 

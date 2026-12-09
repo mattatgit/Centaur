@@ -201,7 +201,9 @@ def run(args, root, server, initial, case):
         frame_dir = HERE.parents[1] / "templates/window-v1"
         files = expected["files"]
         files["app.py"] += "\n" + (frame_dir / "frame.py").read_text()
-        files["style.css"] = (frame_dir / "frame.css").read_text() + "\n" + files["style.css"]
+        files["style.css"] = (
+            (frame_dir / "frame.css").read_text() + "\n" + files["style.css"]
+        )
         expected["designSystem"] = "centaur-window-v1"
 
     def assessed(old, actual, state, unchanged):
@@ -281,7 +283,10 @@ def run(args, root, server, initial, case):
             ), f"Fixture content was not painted in {path.name}"
     project = next((root / case / "data/projects").iterdir())
     if case == "simple":
-        (out / "accepted-bundle.json").write_bytes((project / "App.gtk.json").read_bytes())
+        assert (out / "reopened").exists(), "Native embedded close and reopen"
+        (out / "accepted-bundle.json").write_bytes(
+            (project / "App.gtk.json").read_bytes()
+        )
     count = int(
         subprocess.check_output(["git", "-C", project, "rev-list", "--count", "HEAD"])
     )
@@ -299,8 +304,15 @@ def run(args, root, server, initial, case):
         if case in ("simple", "notebook"):
             for number in expected_drafts:
                 milestones = [row["stage"] for row in journal if row["draft"] == number]
-                sequence = ("validation_started", "validation_passed", "capture_started",
-                            "capture_ready", "frame_sent", "gtk_received", "gtk_draft_painted")
+                sequence = (
+                    "validation_started",
+                    "validation_passed",
+                    "capture_started",
+                    "capture_ready",
+                    "frame_sent",
+                    "gtk_received",
+                    "gtk_draft_painted",
+                )
                 indexes = [milestones.index(stage) for stage in sequence]
                 assert indexes == sorted(indexes), milestones
             assert "gtk_interactive_painted" in stages, stages

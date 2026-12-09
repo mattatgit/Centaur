@@ -2,6 +2,8 @@
 
 import json
 import resource
+import os
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -9,7 +11,7 @@ from pathlib import Path
 package, data, project, directory = sys.argv[1:]
 out = Path(directory)
 sys.path.insert(0, package + "/share/centaur-gtk4-test")
-from shell import Centaur, GLib, Gtk
+from shell import Centaur, GLib, Gtk, Graphene
 
 
 class CanvasView(Centaur):
@@ -139,10 +141,61 @@ class CanvasView(Centaur):
             return
         if self.test_case == "existing":
             assert self.viewport.describe()["pan_x"] == 42
+        if self.test_case == "simple" and (out / "accepted.png").exists():
+            if self.reopen_preview.get_visible() and not getattr(
+                self, "reopening", False
+            ):
+                self.reopening = True
+                self.reopen_preview.emit("clicked")
+                return
+            if (
+                not getattr(self, "reopening", False)
+                or self.backend.process is None
+                or self.backend.process.poll() is not None
+            ):
+                return
+            if (
+                self.child_report.exists()
+                and self.backend.process.pid != self.closed_pid
+            ):
+                (out / "reopened").touch()
+                (out / "settled").write_text(str(self.first_interactive))
+            return
         painted_at = time.monotonic()
         if self.project.get("revision") == 2 and not self.save_canvas("accepted"):
             return
-        (out / "settled").write_text(str(painted_at))
+        if self.test_case == "simple":
+            self.first_interactive = painted_at
+            self.closed_pid = self.backend.process.pid
+            geometry = self.viewport.describe()
+            point = Graphene.Point().init(
+                geometry["app_x"] + (geometry["app_width"] - 16) * geometry["scale"],
+                geometry["app_y"] + 16 * geometry["scale"],
+            )
+            ok, target = self.viewport.compute_point(self.window, point)
+            assert ok and self.window.get_mapped()
+            import gi
+
+            gi.require_version("GdkX11", "4.0")
+            from gi.repository import GdkX11
+
+            xid = GdkX11.X11Surface.get_xid(self.window.get_surface())
+            subprocess.run(
+                [
+                    os.environ["CENTAUR_TEST_XDOTOOL"],
+                    "mousemove",
+                    "--window",
+                    str(xid),
+                    str(round(target.x)),
+                    str(round(target.y)),
+                    "click",
+                    "1",
+                ],
+                check=True,
+                timeout=2,
+            )
+        else:
+            (out / "settled").write_text(str(painted_at))
 
     def save_canvas(self, name):
         snapshot = Gtk.Snapshot.new()

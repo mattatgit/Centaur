@@ -72,10 +72,21 @@ def capture(xvfb, runtime, identity, source):
                             previous = key
                             if stable >= 3:
                                 if g.depth == 32:
-                                    image = Image.frombytes("RGBa", (g.width, g.height), pixels,
-                                                            "raw", "BGRa").convert("RGBA")
+                                    image = Image.frombytes(
+                                        "RGBa",
+                                        (g.width, g.height),
+                                        pixels,
+                                        "raw",
+                                        "BGRa",
+                                    ).convert("RGBA")
                                 else:
-                                    image = Image.frombytes("RGB", (g.width, g.height), pixels, "raw", "BGRX")
+                                    image = Image.frombytes(
+                                        "RGB",
+                                        (g.width, g.height),
+                                        pixels,
+                                        "raw",
+                                        "BGRX",
+                                    )
                                 png = io.BytesIO()
                                 image.save(png, format="PNG")
                                 if png.tell() > PNG_LIMIT:
