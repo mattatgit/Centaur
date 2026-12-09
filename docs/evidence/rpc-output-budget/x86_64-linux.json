@@ -1,0 +1,139 @@
+{
+  "revision": "d08b0121febe085c76ac7bbe71c77115565e03b1",
+  "system": "x86_64-linux",
+  "workflow": 48231406655,
+  "artifact": 16251130867,
+  "archiveSha256": "dd6d3debc3422bb833bc78feff0ea3528e2bf33d901fe5a325993905d680b0e2",
+  "omp": "/nix/store/r42rqmkv0a5fkrpsb9wgj9wjdxv1hq04-omp-19.3.0/bin/omp",
+  "ompVersion": "19.3.0",
+  "model": "fixture/notebook",
+  "old": {
+    "source": "332b6f0430c15f978bc516a64c695de39cc5b102",
+    "code": "tool_output_limit",
+    "stdoutBytes": 33580669,
+    "revision": 1,
+    "model": "fixture/notebook",
+    "events": 593,
+    "thinkingUpdates": 384
+  },
+  "corrected": {
+    "events": {
+      "agent_end": {
+        "bytes": 93937,
+        "count": 1
+      },
+      "agent_start": {
+        "bytes": 23,
+        "count": 1
+      },
+      "available_commands_update": {
+        "bytes": 15853,
+        "count": 1
+      },
+      "host_tool_call": {
+        "bytes": 23717,
+        "count": 2
+      },
+      "message_end": {
+        "bytes": 94272,
+        "count": 6
+      },
+      "message_start": {
+        "bytes": 9950,
+        "count": 6
+      },
+      "message_update": {
+        "bytes": 282892,
+        "count": 884
+      },
+      "prompt_result": {
+        "bytes": 139,
+        "count": 1
+      },
+      "ready": {
+        "bytes": 169,
+        "count": 1
+      },
+      "response": {
+        "bytes": 637,
+        "count": 4
+      },
+      "session_settled": {
+        "bytes": 27,
+        "count": 1
+      },
+      "tool_execution_end": {
+        "bytes": 378,
+        "count": 2
+      },
+      "tool_execution_start": {
+        "bytes": 23671,
+        "count": 2
+      },
+      "turn_end": {
+        "bytes": 86297,
+        "count": 3
+      },
+      "turn_start": {
+        "bytes": 66,
+        "count": 3
+      }
+    },
+    "messageUpdateSubtypes": {
+      "text_delta": {
+        "bytes": 175,
+        "count": 1
+      },
+      "text_end": {
+        "bytes": 199,
+        "count": 1
+      },
+      "text_start": {
+        "bytes": 174,
+        "count": 1
+      },
+      "thinking_delta": {
+        "bytes": 96384,
+        "count": 384
+      },
+      "thinking_end": {
+        "bytes": 37103,
+        "count": 1
+      },
+      "thinking_start": {
+        "bytes": 242,
+        "count": 1
+      },
+      "toolcall_delta": {
+        "bytes": 100064,
+        "count": 491
+      },
+      "toolcall_end": {
+        "bytes": 47964,
+        "count": 2
+      },
+      "toolcall_start": {
+        "bytes": 587,
+        "count": 2
+      }
+    },
+    "messageUpdates": "delta",
+    "stdoutBytes": 632028,
+    "toolArgumentDeltaBytes": 23515,
+    "unclassifiedBytes": 0
+  },
+  "acceptedRevision": 2,
+  "paintedDrafts": 1,
+  "acceptedInteractive": true,
+  "stageMs": {
+    "controlled_selected": 10,
+    "create_app_received": 3890,
+    "validation_started": 3892,
+    "validation_passed": 4768,
+    "capture_ready": 5931,
+    "gtk_draft_painted": 6010,
+    "final_validation_finished": 6711,
+    "accepted_commit": 6731,
+    "gtk_interactive_painted": 7922
+  }
+}
