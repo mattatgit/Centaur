@@ -42,8 +42,9 @@ class DraftPicture(Gtk.Picture):
 
 
 class DraftCanvas:
-    def __init__(self, overlay):
+    def __init__(self, overlay, geometry_changed=None):
         self.overlay = overlay
+        self.geometry_changed = geometry_changed
         self.viewport = self.frame = self.committed_revision = None
         self.badge = Gtk.Label(
             label="Draft preview", halign=Gtk.Align.START, valign=Gtk.Align.START
@@ -130,7 +131,7 @@ class DraftCanvas:
             self.picture = DraftPicture(can_shrink=True)
             self.picture.set_overflow(Gtk.Overflow.VISIBLE)
             self.picture.set_can_target(False)
-            self.viewport = PreviewViewport(self.picture, width, height)
+            self.viewport = PreviewViewport(self.picture, width, height, self.geometry_changed)
             self.viewport.model.gutter = 0
             self.viewport.model.mode = zoom
             if accepted:
@@ -159,3 +160,5 @@ class DraftCanvas:
             self.overlay.remove_overlay(self.viewport)
         self.viewport = self.frame = self.picture = self.committed_revision = None
         self.badge.set_visible(False)
+        if self.geometry_changed:
+            self.geometry_changed()

@@ -185,9 +185,9 @@ with tempfile.TemporaryDirectory() as tmp:
             assert screenshot.read_bytes()[:8] == bytes.fromhex("89504e470d0a1a0a")
             evaluate(
                 "global.centaurTestPointer.notify_absolute_motion(imports.gi.GLib.get_monotonic_time(),"
-                f"{x + width - 16},{y + 16}); true"
+                f"{x + width - 18},{y + 18}); true"
             )
-            hotspot = [x + width - 16, y + 16]
+            hotspot = [x + width - 18, y + 18]
 
             def pointer_position():
                 return evaluate("global.get_pointer().slice(0,2)")
@@ -230,7 +230,7 @@ with tempfile.TemporaryDirectory() as tmp:
             assert native["closeRequest"]
             assert native["size"] == [width, height] and native["contentClear"]
             assert (
-                native["top"] == native["right"] == 4
+                native["top"] == native["right"] == 6
                 and native["closeRole"] == "button"
             )
             assert "Wayland" in native["display"]

@@ -11,6 +11,19 @@ spec.loader.exec_module(module)
 
 
 class ViewportTests(unittest.TestCase):
+    def test_dot_centres_are_logical_grid_intersections_at_every_zoom_and_pan(self):
+        model = module.ViewportModel(1200, 900)
+        for mode in module.ZOOM_MODES:
+            model.select(mode, 461, 339)
+            model.pan_x, model.pan_y = -19.5, 23.25
+            g = model.geometry(461, 339)
+            for spacing in (2, 8, 13, 64):
+                x, y, pitch = module.grid_lattice(g, spacing)
+                for cx, cy in ((x, y), (x+3*pitch, y+5*pitch)):
+                    u, v = model.app_point(cx, cy, 461, 339)
+                    self.assertAlmostEqual(u/spacing, round(u/spacing))
+                    self.assertAlmostEqual(v/spacing, round(v/spacing))
+
     def test_resize_recentres_without_resizing_app_or_changing_zoom(self):
         model = module.ViewportModel(460, 600)
         for width, height in ((900,700),(1000,800),(340,300)):

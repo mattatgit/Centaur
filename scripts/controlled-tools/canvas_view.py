@@ -178,8 +178,8 @@ class CanvasView(Centaur):
             self.closed_pid = self.backend.process.pid
             geometry = self.viewport.describe()
             point = Graphene.Point().init(
-                geometry["app_x"] + (geometry["app_width"] - 16) * geometry["scale"],
-                geometry["app_y"] + 16 * geometry["scale"],
+                geometry["app_x"] + (geometry["app_width"] - 18) * geometry["scale"],
+                geometry["app_y"] + 18 * geometry["scale"],
             )
             ok, target = self.viewport.compute_point(self.window, point)
             assert ok and self.window.get_mapped()

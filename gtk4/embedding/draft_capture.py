@@ -86,7 +86,7 @@ def capture(xvfb, runtime, identity, source):
                                         pixels,
                                         "raw",
                                         "BGRX",
-                                    )
+                                    ).convert("RGBA")
                                 png = io.BytesIO()
                                 image.save(png, format="PNG")
                                 if png.tell() > PNG_LIMIT:

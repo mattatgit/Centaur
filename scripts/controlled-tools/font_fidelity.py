@@ -120,7 +120,7 @@ def main():
         ):
             row = json.loads(subprocess.check_output(command, env=env, timeout=20))
             assert row["size"] == [framed["width"], framed["height"]], row
-            assert row["right"] == row["top"] == 4 and row["closeRole"] == "button" and row["contentClear"], row
+            assert row["right"] == row["top"] == 6 and row["closeRole"] == "button" and row["contentClear"], row
             for widget, faces in row["faces"].items():
                 assert faces and all(face["sha256"] == fonts["InterTight-Variable.ttf" if widget == "title" else "Inter-Regular.ttf"]
                                      for face in faces), (role, widget, faces)

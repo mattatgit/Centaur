@@ -1,15 +1,24 @@
 /* Centaur window scaffold v1 */
 window.centaur-framed, .centaur-window-frame {
-    border-radius: 8px;
+    border-radius: 12px;
+}
+/* Opt in on the window. Change only its fill, leaving the children opaque. */
+window.centaur-framed.centaur-translucent {
+    background-color: var(--centaur-window-fill, rgba(246, 245, 244, 0.90));
+    color: var(--centaur-window-ink, #202327);
+}
+window.centaur-framed.centaur-translucent.centaur-opaque-fallback {
+    background-color: var(--centaur-window-solid, #f6f5f4);
 }
 button.centaur-window-close {
     min-width: 24px;
     min-height: 24px;
     padding: 0;
     border: none;
-    border-radius: 4px;
-    background: rgba(127, 127, 127, 0.15);
+    border-radius: 6px;
+    color: #303336;
+    background: #e4e5e5;
     box-shadow: none;
 }
-button.centaur-window-close:hover { background: rgba(127, 127, 127, 0.23); }
-button.centaur-window-close:active { background: rgba(127, 127, 127, 0.32); }
+button.centaur-window-close:hover { background: #d9dada; }
+button.centaur-window-close:active { background: #cccece; }

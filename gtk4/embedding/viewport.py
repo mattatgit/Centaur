@@ -4,16 +4,39 @@ import gi
 gi.require_version('Gtk', '4.0')
 gi.require_version('Gsk', '4.0')
 gi.require_version('Graphene', '1.0')
-from gi.repository import Graphene, Gsk, Gtk
-from viewport_model import ViewportModel
+from gi.repository import Gdk, Graphene, Gsk, Gtk
+from viewport_model import ViewportModel, grid_lattice
+
+
+class CanvasDots(Gtk.Widget):
+    def __init__(self, transform, spacing):
+        super().__init__(hexpand=True, vexpand=True, can_target=False)
+        self.transform = transform
+        self.spacing = spacing
+        self.colour = Gdk.RGBA()
+        self.colour.parse('#d9d9d9')
+
+    def do_snapshot(self, snapshot):
+        width, height = self.get_width(), self.get_height()
+        g = self.transform() or dict(app_x=width/2, app_y=height/2, scale=1)
+        x, y, pitch = grid_lattice(g, self.spacing())
+        radius = min(.85 * g['scale'], pitch/4)
+        dot = Graphene.Rect().init(x-radius, y-radius, 2*radius, 2*radius)
+        tile = Graphene.Rect().init(x-pitch/2, y-pitch/2, pitch, pitch)
+        snapshot.push_repeat(Graphene.Rect().init(0, 0, width, height), tile)
+        snapshot.push_rounded_clip(Gsk.RoundedRect().init_from_rect(dot, radius))
+        snapshot.append_color(self.colour, dot)
+        snapshot.pop()
+        snapshot.pop()
 
 
 class PreviewViewport(Gtk.Widget):
     __gtype_name__ = 'CentaurPreviewViewport'
 
-    def __init__(self, child, width, height):
+    def __init__(self, child, width, height, geometry_changed=None):
         super().__init__(hexpand=True, vexpand=True)
         self.paint_witness = None
+        self.geometry_changed = geometry_changed
         self.child = child
         self.model = ViewportModel(width, height)
         self.set_overflow(Gtk.Overflow.HIDDEN)
@@ -43,6 +66,8 @@ class PreviewViewport(Gtk.Widget):
         # GTK uses this same transform for snapshotting and input picking. The
         # compositor's allocation/output stays constant when only zoom changes.
         self.child.allocate(geometry['stage_width'], geometry['stage_height'], -1, transform)
+        if self.geometry_changed:
+            self.geometry_changed()
 
     def do_snapshot(self, snapshot):
         if self.child is not None:

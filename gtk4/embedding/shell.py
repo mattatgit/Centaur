@@ -27,9 +27,9 @@ from gi.repository import Gdk, Gio, GLib, Graphene, Gtk, Pango
 from backend import AppSpec, CasildaBackend
 from bundle import load_bundle
 from service import Service
-from viewport import PreviewViewport
+from viewport import CanvasDots, PreviewViewport
 from draft_canvas import DraftCanvas
-from viewport_model import ZOOM_MODES
+from viewport_model import ZOOM_MODES, grid_lattice
 from annotations import AnnotationSpace, position as annotation_position
 from comment_pointer import CommentPointer,paint_arrow
 from update_ui import UpdateControls
@@ -292,8 +292,11 @@ class Centaur(Gtk.Application):
         wrapper.append(self.panes)
         self.overlay=Gtk.Overlay(hexpand=True,vexpand=True); self.overlay.add_css_class('canvas-panel'); self.overlay.set_overflow(Gtk.Overflow.HIDDEN)
         self.preview_holder=box(True,0); self.preview_holder.set_hexpand(True); self.preview_holder.set_vexpand(True)
-        self.overlay.set_child(self.preview_holder); self.targets['canvas']=self.overlay
-        self.draft_canvas=DraftCanvas(self.overlay)
+        self.canvas_dots=CanvasDots(self.canvas_transform,lambda:self.data.get('grid',{}).get('size',8))
+        self.overlay.set_child(self.canvas_dots)
+        self.overlay.add_overlay(self.preview_holder); self.overlay.set_measure_overlay(self.preview_holder,True)
+        self.targets['canvas']=self.overlay
+        self.draft_canvas=DraftCanvas(self.overlay,self.canvas_dots.queue_draw)
         self.ink=Gtk.DrawingArea(hexpand=True,vexpand=True); self.ink.set_draw_func(self.draw_ink); self.overlay.add_overlay(self.ink)
         draw=Gtk.GestureDrag(button=1); draw.connect('drag-begin',self.ink_begin); draw.connect('drag-update',self.ink_update); draw.connect('drag-end',self.ink_end); self.ink.add_controller(draw)
         pan=Gtk.GestureDrag(button=2)
@@ -1422,7 +1425,7 @@ class Centaur(Gtk.Application):
         snapshot.append_color(Gdk.RGBA(red=1,green=1,blue=1,alpha=1),Graphene.Rect().init(0,0,width,height))
         # Canvas controls now float over the preview. Keep them out
         # of agent context, just as when they lived outside it.
-        for layer in (self.preview_holder,self.ink):
+        for layer in (self.canvas_dots,self.preview_holder,self.ink):
             Gtk.WidgetPaintable.new(layer).snapshot(snapshot,width,height)
         if self.comment.phase=='placed':
             cr=snapshot.append_cairo(Graphene.Rect().init(0,0,width,height))
@@ -1731,6 +1734,7 @@ class Centaur(Gtk.Application):
 
     def sync_grid(self):
         values=self.data.get('grid',{}); self.syncing_grid=True
+        self.canvas_dots.queue_draw()
         selected(self.grid_button,values.get('enabled',False))
         for controls in (self.settings_grid,getattr(self,'popup_grid',{})):
             if not controls: continue
@@ -1771,7 +1775,7 @@ class Centaur(Gtk.Application):
             path=Path(self.data['sourcePath']); bundle=load_bundle(path)
             self.stop_preview()
             backend=self.backend=CasildaBackend()
-            self.viewport=PreviewViewport(backend.widget,bundle['width'],bundle['height'])
+            self.viewport=PreviewViewport(backend.widget,bundle['width'],bundle['height'],self.canvas_dots.queue_draw)
             self.preview_holder.append(self.viewport)
             self.preview_key=key
             runtime=Path(self.runtime.name)/self.project['id']; runtime.mkdir(exist_ok=True)
@@ -1799,6 +1803,7 @@ class Centaur(Gtk.Application):
         if self.viewport:
             self.viewport.release(); self.preview_holder.remove(self.viewport)
         self.backend=self.viewport=None; self.preview_key=None
+        self.canvas_dots.queue_draw()
 
     def ink_begin(self,gesture,x,y):
         if self.draft_canvas.active or self.tool!='draw' or self.mode!='Build' or not self.data.get('connected') or not self.viewport:
@@ -1830,17 +1835,18 @@ class Centaur(Gtk.Application):
                     self.pending_strokes.pop(identity,None)
             self.points=[]; self.ink.queue_draw()
 
-    def draw_ink(self,area,cr,width,height):
+    def canvas_transform(self):
         viewport=self.draft_canvas.viewport if self.draft_canvas.active else self.viewport
-        if not viewport: return
-        g=viewport.describe(); scale=g['scale']
+        return viewport.describe() if viewport else None
+
+    def draw_ink(self,area,cr,width,height):
+        g=self.canvas_transform()
+        if not g: return
         grid=self.data.get('grid',{})
         if grid.get('enabled'):
             colour=Gdk.RGBA(); colour.parse(grid.get('color','#BAE6FF'))
-            step=max(2,grid.get('size',8)*scale); cr.set_source_rgba(colour.red,colour.green,colour.blue,grid.get('opacity',50)/100); cr.set_line_width(.7)
-            x=g['app_x']%step
+            x,y,step=grid_lattice(g,grid.get('size',8)); cr.set_source_rgba(colour.red,colour.green,colour.blue,grid.get('opacity',50)/100); cr.set_line_width(.7)
             while x<width: cr.move_to(x,0); cr.line_to(x,height); x+=step
-            y=g['app_y']%step
             while y<height: cr.move_to(0,y); cr.line_to(width,y); y+=step
             cr.stroke()
         if self.draft_canvas.active: return

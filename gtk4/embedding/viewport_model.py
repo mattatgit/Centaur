@@ -1,7 +1,16 @@
 """Toolkit-independent app dimensions and canvas transform."""
 from dataclasses import dataclass
+from math import ceil
 
 ZOOM_MODES = ('50%', '75%', '100%', '125%', '150%', 'Fit')
+
+
+def grid_lattice(geometry, spacing):
+    """Canvas phase in screen pixels, anchored to logical application (0, 0)."""
+    pitch = spacing * geometry['scale']
+    # At very small Fit scales thin the lattice at whole grid intersections.
+    pitch *= max(1, ceil(2 / pitch))
+    return geometry['app_x'] % pitch, geometry['app_y'] % pitch, pitch
 
 
 @dataclass
