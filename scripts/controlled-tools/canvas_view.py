@@ -94,6 +94,17 @@ class CanvasView(Centaur):
             self.save_canvas("draft-layer", canvas.viewport)
         if self.test_case in ("simple", "existing"):
             self.save_canvas("dots", self.canvas_dots)
+            import cairo
+
+            width, height = self.ink.get_width(), self.ink.get_height()
+            surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, width, height)
+            old = self.data.get("grid", {})
+            try:
+                self.data["grid"] = dict(old, enabled=True)
+                self.draw_ink(self.ink, cairo.Context(surface), width, height)
+            finally:
+                self.data["grid"] = old
+            surface.write_to_png(str(out / "guides.png"))
         self.shown.add(number)
         geometry = canvas.viewport.describe()
         assert self.canvas_snapshot() is None and not self.build_tools.get_sensitive()

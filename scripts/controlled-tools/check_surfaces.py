@@ -37,6 +37,7 @@ def sample_alpha(canvas, case, native_dir, native):
     g = json.loads((root / "paints.jsonl").read_text().splitlines()[0])["geometry"]
     loc = (round(g["app_x"] + 260 * g["scale"]), round(g["app_y"] + 230 * g["scale"]))
     layers = {}
+    compositing_error = {}
     for route in ("draft", "accepted"):
         with Image.open(root / (route + "-layer.png")) as image:
             assert image.mode == "RGBA"
@@ -48,6 +49,29 @@ def sample_alpha(canvas, case, native_dir, native):
                 layers[route],
                 nominal,
             )
+        canvas_path = root / ("canvas-1.png" if route == "draft" else "accepted.png")
+        with (
+            Image.open(canvas / "simple/dots.png") as dots,
+            Image.open(canvas_path) as scene,
+        ):
+            scene = scene.convert("RGB")
+            dots = dots.convert("RGBA")
+            pixel = layers[route]
+            errors = []
+            for dx in range(-12, 13):
+                for dy in range(-12, 13):
+                    pos = loc[0] + dx, loc[1] + dy
+                    dot = dots.getpixel(pos)
+                    backdrop = [
+                        (c * dot[3] + 255 * (255 - dot[3])) / 255 for c in dot[:3]
+                    ]
+                    expected = [
+                        round((c * pixel[3] + b * (255 - pixel[3])) / 255)
+                        for c, b in zip(pixel[:3], backdrop)
+                    ]
+                    errors.append(distance(expected, scene.getpixel(pos)))
+            compositing_error[route] = max(errors)
+            assert max(errors) <= 3, (case, route, "dot layer order", max(errors))
     assert distance(layers["draft"], layers["accepted"]) <= 4, (case, layers)
     with Image.open(native_dir / ("surface-" + case + ".png")) as image:
         native_rgb = image.convert("RGB").getpixel((280, 250))
@@ -60,6 +84,7 @@ def sample_alpha(canvas, case, native_dir, native):
         requestedAlpha=nominal,
         privateRGBA=colour,
         previewLayersRGBA=layers,
+        canvasCompositeMaxError=compositing_error,
         opaqueGlyphPixels=ink_pixels,
         standaloneRGB=native_rgb,
         desktopRGB=desktop,
@@ -71,8 +96,12 @@ def grid_samples(root):
     g = json.loads((root / "paints.jsonl").read_text().splitlines()[0])["geometry"]
     pitch = 8 * g["scale"]
     x0, y0 = g["app_x"] % pitch, g["app_y"] % pitch
-    with Image.open(root / "dots.png") as image:
+    with (
+        Image.open(root / "dots.png") as image,
+        Image.open(root / "guides.png") as guides,
+    ):
         alpha = image.convert("RGBA").getchannel("A")
+        lines = guides.convert("RGBA").getchannel("A")
         # Check near the origin and far away to catch accumulated phase error.
         for frac in (0.1, 0.5, 0.9):
             x = x0 + math.floor((image.width * frac - x0) / pitch) * pitch
@@ -87,6 +116,8 @@ def grid_samples(root):
             )
             assert near.getextrema()[1] > 12
             assert alpha.getpixel((int(x + pitch / 2), int(y + pitch / 2))) == 0
+            assert lines.getpixel((int(x), int(y))) > 8
+            assert lines.getpixel((int(x + pitch / 2), int(y + pitch / 2))) == 0
     return dict(
         zoom=g["mode"],
         pan=[g["pan_x"], g["pan_y"]],

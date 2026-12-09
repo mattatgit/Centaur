@@ -296,7 +296,7 @@ class Centaur(Gtk.Application):
         self.overlay.set_child(self.canvas_dots)
         self.overlay.add_overlay(self.preview_holder); self.overlay.set_measure_overlay(self.preview_holder,True)
         self.targets['canvas']=self.overlay
-        self.draft_canvas=DraftCanvas(self.overlay,self.canvas_dots.queue_draw)
+        self.draft_canvas=DraftCanvas(self.overlay,self.redraw_canvas_guides)
         self.ink=Gtk.DrawingArea(hexpand=True,vexpand=True); self.ink.set_draw_func(self.draw_ink); self.overlay.add_overlay(self.ink)
         draw=Gtk.GestureDrag(button=1); draw.connect('drag-begin',self.ink_begin); draw.connect('drag-update',self.ink_update); draw.connect('drag-end',self.ink_end); self.ink.add_controller(draw)
         pan=Gtk.GestureDrag(button=2)
@@ -1734,7 +1734,7 @@ class Centaur(Gtk.Application):
 
     def sync_grid(self):
         values=self.data.get('grid',{}); self.syncing_grid=True
-        self.canvas_dots.queue_draw()
+        self.redraw_canvas_guides()
         selected(self.grid_button,values.get('enabled',False))
         for controls in (self.settings_grid,getattr(self,'popup_grid',{})):
             if not controls: continue
@@ -1775,7 +1775,7 @@ class Centaur(Gtk.Application):
             path=Path(self.data['sourcePath']); bundle=load_bundle(path)
             self.stop_preview()
             backend=self.backend=CasildaBackend()
-            self.viewport=PreviewViewport(backend.widget,bundle['width'],bundle['height'],self.canvas_dots.queue_draw)
+            self.viewport=PreviewViewport(backend.widget,bundle['width'],bundle['height'],self.redraw_canvas_guides)
             self.preview_holder.append(self.viewport)
             self.preview_key=key
             runtime=Path(self.runtime.name)/self.project['id']; runtime.mkdir(exist_ok=True)
@@ -1803,7 +1803,7 @@ class Centaur(Gtk.Application):
         if self.viewport:
             self.viewport.release(); self.preview_holder.remove(self.viewport)
         self.backend=self.viewport=None; self.preview_key=None
-        self.canvas_dots.queue_draw()
+        self.redraw_canvas_guides()
 
     def ink_begin(self,gesture,x,y):
         if self.draft_canvas.active or self.tool!='draw' or self.mode!='Build' or not self.data.get('connected') or not self.viewport:
@@ -1838,6 +1838,10 @@ class Centaur(Gtk.Application):
     def canvas_transform(self):
         viewport=self.draft_canvas.viewport if self.draft_canvas.active else self.viewport
         return viewport.describe() if viewport else None
+
+    def redraw_canvas_guides(self):
+        self.canvas_dots.queue_draw()
+        self.ink.queue_draw()
 
     def draw_ink(self,area,cr,width,height):
         g=self.canvas_transform()
@@ -1937,9 +1941,6 @@ class Centaur(Gtk.Application):
         closed=bool(self.backend and self.backend.process and self.backend.process.poll()==0 and not self.draft_canvas.active)
         self.reopen_preview.set_visible(closed)
         self.preview_label.set_text('' if closed or self.import_working.get_visible() or self.draft_canvas.active else self.preview_status)
-        geometry=self.viewport.describe() if self.viewport else None
-        if geometry != getattr(self,'ink_geometry',None):
-            self.ink_geometry=geometry; self.ink.queue_draw()
         if self.reports:
             self.reports.mkdir(parents=True,exist_ok=True)
             data={'pid':os.getpid(),'page':self.page,'windowSize':[self.window.get_width(),self.window.get_height()],
