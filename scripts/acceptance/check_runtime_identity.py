@@ -7,6 +7,8 @@ import sys
 import tempfile
 import time
 
+import inspect_framework_runtime as audit
+
 
 def run(candidate, old, launcher, omp, out):
     manifest = json.loads((candidate / "share/centaur-gtk4-test/runtime-components.json").read_bytes())
@@ -34,6 +36,9 @@ def run(candidate, old, launcher, omp, out):
         lock = legacy / "session.lock"
         old_pid = int(lock.read_text().splitlines()[0])
         old_image = os.readlink(f"/proc/{old_pid}/exe")
+        audit.PROFILE = legacy.resolve()
+        observed_runtime = audit.host_runtime(old_pid)
+        assert isinstance(observed_runtime, dict) and observed_runtime["version"] == "19.3.0", observed_runtime
         marker = legacy / "projects/preserved.txt"
         marker.write_bytes(b"previous workspace")
         try:
@@ -52,6 +57,22 @@ def run(candidate, old, launcher, omp, out):
             subprocess.run([old / "bin/centaur-host", "--data-dir", legacy, "--stop"], env=env,
                            check=True, timeout=10, stdout=subprocess.DEVNULL)
 
+        wrong_flags = profile("same-package-wrong-mode")
+        with subprocess.Popen([candidate / "bin/centaur-host", "--data-dir", wrong_flags], env=env,
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as other:
+            try:
+                deadline=time.monotonic()+8
+                while not (wrong_flags/"session.lock").exists():
+                    if other.poll() is not None or time.monotonic()>deadline:
+                        raise RuntimeError("Test Host did not start")
+                    time.sleep(.05)
+                rejected_flags=preflight()
+                assert not rejected_flags["ready"] and "incompatible" in rejected_flags["message"]
+                assert other.poll() is None and not (wrong_flags/"diagnostics").exists()
+            finally:
+                other.terminate()
+                other.wait(timeout=5)
+
         fresh = profile("matching")
         try:
             accepted = preflight()
@@ -69,6 +90,7 @@ def run(candidate, old, launcher, omp, out):
             assert not list((fresh/"projects").iterdir())
             out.parent.mkdir(parents=True,exist_ok=True)
             out.write_text(json.dumps(dict(legacyHostSurvived=True, oldHost=old_image, refused=rejected["message"],
+                                           verifiedOldHostOMP=observed_runtime, wrongHostFlagsRefused=True,
                                            reusedMatchingHost=True, preflight=accepted),indent=2)+"\n")
             print("Existing older Host refused and preserved. Matched frontend, bridge and Host passed twice.")
         finally:

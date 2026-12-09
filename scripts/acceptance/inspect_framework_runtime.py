@@ -8,6 +8,7 @@ import re
 import socket
 import stat
 import struct
+import tempfile
 import time
 
 PROFILE = (Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
@@ -83,13 +84,27 @@ def host_runtime(pid):
     # Existing Host sends its snapshot on connection. Send no commands, start
     # no Host, and return only the allowlisted runtime fields of its response.
     name = "centaur-" + hashlib.sha256(os.fsencode(PROFILE)).hexdigest()[:24]
-    candidates = [l.split()[-1] for l in Path("/proc/net/unix").read_text().splitlines()
-                  if l.split() and Path(l.split()[-1]).name == name]
-    for candidate in candidates:
+    # Qt can bind a temporary socket then rename it to the public name. Linux
+    # continues to show the original bind pathname in /proc/net/unix.
+    directories = [Path("/tmp"), Path(tempfile.gettempdir())]
+    try:
+        for pair in (Path("/proc") / str(pid) / "environ").read_bytes().split(b"\0"):
+            key, _, value = pair.partition(b"=")
+            if key == b"TMPDIR" and value.startswith(b"/"):
+                directories.append(Path(os.fsdecode(value)))
+    except OSError:
+        pass
+    candidates = [str(directory / name) for directory in directories]
+    try:
+        candidates.extend(l.split()[-1] for l in Path("/proc/net/unix").read_text().splitlines()
+                          if l.split() and Path(l.split()[-1]).name == name)
+    except OSError:
+        pass
+    for candidate in dict.fromkeys(candidates):
         try:
             with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as peer:
                 peer.settimeout(2)
-                peer.connect(candidate)
+                peer.connect("\0" + candidate[1:] if candidate.startswith("@") else candidate)
                 remote_pid, uid, _ = struct.unpack("3i", peer.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
                 if (remote_pid, uid) != (pid, os.getuid()):
                     continue
