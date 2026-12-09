@@ -190,6 +190,9 @@ Session::Session(const QString &root, QObject *parent, int agentDeadlineMs, int 
         m_agentProject=id;
         agentError("I couldn't complete this change in time.", "recovery_deadline");
     });
+    connect(&m_agent, &Agent::creationStage, this, [this](const QString &run, const char *stage, int draft) {
+        m_creationTrace.record(run,stage,draft);
+    });
     m_agent.toolBaseCurrent = [this](const QString &run) {
         if (m_agentProject.isEmpty() || run!=m_expectedAgentRun) return false;
         const auto state = m_workspace.load(m_agentProject);
@@ -210,15 +213,23 @@ Session::Session(const QString &root, QObject *parent, int agentDeadlineMs, int 
         return !m_captureRecipients.isEmpty();
     };
     connect(&m_agent, &Agent::localDraftFrame, this, [this](const QJsonObject &frame) {
+        const auto run=frame["run"].toString();
+        const auto draft=frame["draft"].toInt();
         if (!m_agent.toolBaseCurrent(frame["run"].toString()) || frame["project"]!=m_agentProject ||
-            frame["request"]!=m_activities.value(m_agentProject)["requestId"]) return;
+            frame["request"]!=m_activities.value(m_agentProject)["requestId"]) {
+            m_creationTrace.record(run,"delivery_stale",draft);
+            return;
+        }
+        bool delivered=false;
         for (auto *peer : m_canvasViews.keys(m_agentProject))
             if (m_captureRecipients.contains(peer) && m_captureRecipients.value(peer)==m_canvasTokens.value(peer)
                     && peer->bytesToWrite()<512*1024) {
                 auto local=frame;
                 local["subscription"]=m_canvasTokens.value(peer);
                 reply(peer,local);
+                delivered=true;
             }
+        m_creationTrace.record(run,delivered ? "frame_sent" : "delivery_skipped",draft);
     });
     m_agent.admitToolPrompt = [this](const QString &run) {
         if (!m_agent.toolBaseCurrent(run)) return false;
@@ -384,9 +395,11 @@ Session::Session(const QString &root, QObject *parent, int agentDeadlineMs, int 
             }
             const auto finishedRun=m_activities.value(id)["runId"].toString();
             endActivity(id);
-            if (persist(id, state) && committedHere && candidate.contains("controlledBase")) {
+            const bool persisted=persist(id,state);
+            if (persisted && committedHere) m_creationTrace.record(finishedRun,"accepted_commit");
+            if (persisted && committedHere && (candidate.contains("controlledBase") || m_creationTrace.tracks(finishedRun))) {
                 const auto bytes=QJsonDocument(candidate["gtk"].toObject()).toJson(QJsonDocument::Compact);
-                const QJsonObject event{{"type","localDraftCommitted"},{"run",finishedRun},{"project",id},
+                const QJsonObject event{{"type","localDraftCommitted"},{"creation",m_creationTrace.tracks(finishedRun)},{"run",finishedRun},{"project",id},
                     {"revision",state["revision"]},{"sourceSha256",QString::fromLatin1(
                         QCryptographicHash::hash(bytes,QCryptographicHash::Sha256).toHex())}};
                 for (auto *peer : m_canvasViews.keys(id)) reply(peer,event);
@@ -1505,6 +1518,8 @@ void Session::nextRequest() {
         if (!persist(id, state)) return;
         m_agentProject = id; m_agentAuthor = m_activeRequest["author"].toString(); m_agentEpoch = state["epoch"].toInt();
         beginActivity(id,m_activeRequest);
+        if (state["creationPending"].toBool() && state["appFormat"]=="gtk4-v1")
+            m_creationTrace.begin(m_workspace.root(),m_expectedAgentRun);
         activityTiming("contextStart",m_expectedAgentRun);
         auto request = state; request.remove("networkAcks"); request.remove("agentQueue"); request.remove("activeRequest");
         request.remove("directions");

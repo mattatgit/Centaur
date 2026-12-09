@@ -636,10 +636,20 @@ void Agent::startPrepared(const QString &projectPath,const QJsonObject &state,co
     const bool editable=(mode=="draft" || autoCheck) && checker.isAbsolute() && checker.isFile() && checker.isExecutable();
     qint64 imageBytes=0;
     for (const auto &image:images) imageBytes+=QFileInfo(image).size();
-    const bool controlled = (mode=="read-only" || editable) && toolBaseCurrent && admitToolPrompt &&
-        selected["version"]=="19.3.0" && state["appFormat"]=="gtk4-v1" && (!state["creationPending"].toBool() || liveCreation) &&
-        state["import"].toObject().isEmpty() && !state.contains("editCorrection") && !state.contains("approvedResolution") &&
-        (images.isEmpty() || (editable && imageBytes<=200*1024)) && toolBaseCurrent(m_runId);
+    const auto directReason=[&]() -> const char * {
+        if (state["creationPending"].toBool() && !liveCreation) return "direct_creation_mode";
+        if (mode!="read-only" && !editable) return "direct_checker_or_mode";
+        if (!toolBaseCurrent || !admitToolPrompt) return "direct_coordinator";
+        if (selected["version"]!="19.3.0") return "direct_runtime_version";
+        if (state["appFormat"]!="gtk4-v1") return "direct_format";
+        if (!state["import"].toObject().isEmpty() || state.contains("editCorrection") || state.contains("approvedResolution"))
+            return "direct_request_type";
+        if (!images.isEmpty() && (!editable || imageBytes>200*1024)) return "direct_image_limit";
+        if (!toolBaseCurrent(m_runId)) return "direct_base_changed";
+        return nullptr;
+    }();
+    const bool controlled=!directReason;
+    emit creationStage(m_runId,controlled ? "controlled_selected" : directReason);
     const bool inspect=state.contains("inspectionModel");
     if (inspect && (!controlled || !autoCheck || model.isEmpty() || state["inspectionModel"]!=model)) {
         failRun("inspection_unavailable","This request needs the authorised model and private app checker."); return;
@@ -815,6 +825,7 @@ bool Agent::readToolEvent(const QJsonObject &event) {
         if (m_inspection || !toolBaseCurrent(m_runId)) return invalid();
         if (event["toolName"]=="see_app" && m_reportedModel!=m_requestedModel) return invalid();
         const bool wasChecking=m_tools->checking() || m_tools->capturing();
+        if (event["toolName"]=="create_app") emit creationStage(m_runId,"create_app_received",m_tools->draftNumber()+1);
         const auto result=m_tools->dispatch(event,m_runId);
         if (!m_tools->caption.isEmpty()) observe(m_tools->caption,true);
         if (m_cancelled) return true;
@@ -871,6 +882,7 @@ void Agent::startToolCheck(const QJsonObject &validatedReply) {
     const auto run=m_runId;
     const bool capture=m_tools->capturing();
     const bool local=!validatedReply.isEmpty();
+    emit creationStage(run,local ? "capture_started" : capture ? "inspection_started" : "validation_started",m_tools->draftNumber());
     if (!capture && !local) process->setStandardOutputFile(QProcess::nullDevice());
     process->setStandardErrorFile(QProcess::nullDevice());
     const auto digest=QCryptographicHash::hash(bytes,QCryptographicHash::Sha256);
@@ -886,10 +898,12 @@ void Agent::startToolCheck(const QJsonObject &validatedReply) {
         if (local) {
             m_tools->displayingCanvas=false;
             const auto frame=m_tools->canvasFrame(png,digest);
+            emit creationStage(run,frame.isEmpty() ? "capture_rejected" : "capture_ready",m_tools->draftNumber());
             if (!frame.isEmpty()) emit localDraftFrame(frame);
             writeToolFrame(validatedReply);
             return;
         }
+        if (!capture) emit creationStage(run,code==0 ? "validation_passed" : "validation_rejected",m_tools->draftNumber());
         const auto response=capture ? m_tools->captured(png,digest) : m_tools->checked(code);
         if (response.isEmpty()) failRun("tool_check_limit","The controlled request exceeded its result limit.");
         else if (capture && response["result"].toObject()["content"].toArray().size()==2) inspectFrame(response);
@@ -897,7 +911,10 @@ void Agent::startToolCheck(const QJsonObject &validatedReply) {
             m_tools->displayingCanvas=true;
             m_lastCanvasDigest=digest;
             startToolCheck(response);
-        } else writeToolFrame(response);
+        } else {
+            if (!capture && code==0) emit creationStage(run,digest==m_lastCanvasDigest ? "capture_duplicate" : "capture_no_view",m_tools->draftNumber());
+            writeToolFrame(response);
+        }
     };
     connect(process,&QProcess::errorOccurred,this,[done](QProcess::ProcessError error) {
         if (error==QProcess::FailedToStart) done(1);
@@ -910,6 +927,7 @@ void Agent::startToolCheck(const QJsonObject &validatedReply) {
     process->start(m_checkerPath,arguments);
     QTimer::singleShot(10000,process,[this,process,run,local,validatedReply] {
         if (m_checker==process && run==m_runId) {
+            emit creationStage(run,local ? "capture_timeout" : "check_timeout",m_tools->draftNumber());
             cancelToolCheck();
             if (local) { m_tools->displayingCanvas=false; writeToolFrame(validatedReply); return; }
             failRun("tool_check_deadline","The private app check exceeded its time limit.");

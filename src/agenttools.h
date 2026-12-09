@@ -12,6 +12,7 @@ class AgentTools {
     QJsonArray definitions() const;
     QJsonObject dispatch(const QJsonObject &frame, const QString &activeRun);
     QJsonObject canvasFrame(const QByteArray &png, const QByteArray &digest) const;
+    int draftNumber() const { return m_version; }
     bool editable() const { return m_editable; }
     QJsonObject draft() const { return m_bundle; }
     bool checking() const { return !m_checkId.isEmpty(); }

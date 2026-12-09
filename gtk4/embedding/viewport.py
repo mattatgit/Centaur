@@ -13,6 +13,7 @@ class PreviewViewport(Gtk.Widget):
 
     def __init__(self, child, width, height):
         super().__init__(hexpand=True, vexpand=True)
+        self.paint_witness = None
         self.child = child
         self.model = ViewportModel(width, height)
         self.set_overflow(Gtk.Overflow.HIDDEN)
@@ -46,6 +47,19 @@ class PreviewViewport(Gtk.Widget):
     def do_snapshot(self, snapshot):
         if self.child is not None:
             self.snapshot_child(self.child, snapshot)
+            witness = self.paint_witness
+            clock = self.get_frame_clock()
+            if witness and clock and self.get_mapped():
+                self.paint_witness = None
+                def after_paint(frame_clock):
+                    frame_clock.disconnect(handler)
+                    if self.child and self.get_mapped():
+                        witness()
+                handler = clock.connect('after-paint', after_paint)
+
+    def on_next_paint(self, witness):
+        self.paint_witness = witness
+        self.queue_draw()
 
     def set_zoom(self, mode):
         self.model.select(mode, self.get_width(), self.get_height())

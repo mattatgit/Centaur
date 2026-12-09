@@ -279,9 +279,26 @@ def run(args, root, server, initial, case):
     assert count == (2 if success else 1)
     state = (project / ".centaur/state.json").read_text()
     assert '"localDraftFrame"' not in state and '"png"' not in state
+    journal = None
+    if new:
+        files = list((root / case / "data/diagnostics/creations").glob("*.jsonl"))
+        assert len(files) == 1 and files[0].stat().st_size < 16500
+        journal = [json.loads(line) for line in files[0].read_text().splitlines()]
+        assert all(set(row) == {"stage", "ms", "draft"} for row in journal)
+        stages = [row["stage"] for row in journal]
+        assert stages.index("controlled_selected") < stages.index("create_app_received")
+        if case in ("simple", "notebook"):
+            for number in expected_drafts:
+                milestones = [row["stage"] for row in journal if row["draft"] == number]
+                sequence = ("validation_started", "validation_passed", "capture_started",
+                            "capture_ready", "frame_sent", "gtk_received", "gtk_draft_painted")
+                indexes = [milestones.index(stage) for stage in sequence]
+                assert indexes == sorted(indexes), milestones
+            assert "gtk_interactive_painted" in stages, stages
     times = [round((p["monotonic"] - start[0]) * 1000) for p in paints]
     return {
         "case": case,
+        "creationEvents": journal,
         "firstUsefulMs": times[0] if times else None,
         "paintedMs": times,
         "intervalsMs": [b - a for a, b in itertools.pairwise(times)],

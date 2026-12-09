@@ -1,4 +1,5 @@
 #pragma once
+#include "creationtrace.h"
 #include "workspace.h"
 #include "agent.h"
 #include "collaboration.h"
@@ -70,6 +71,7 @@ private:
     QJsonArray m_runDirections;
     QHash<QString,QJsonObject> m_activities;
     QHash<QString,QByteArray> m_activitySources;
+    CreationTrace m_creationTrace;
     QString m_expectedAgentRun;
     QString m_recoveryProject, m_requestImage;
     QByteArray m_requestDigest;

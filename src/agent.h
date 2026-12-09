@@ -47,6 +47,7 @@ signals:
     void idle();
     void completed(const QJsonObject &reply);
     void failed(const QString &message);
+    void creationStage(const QString &run, const char *stage, int draft = 0);
     void localDraftFrame(const QJsonObject &frame);
     void modelReported(const QString &model);
     void progress(const QJsonObject &event);

@@ -57,7 +57,10 @@ QByteArray AgentPrompt::assemble(const QJsonObject &state, const QString &source
                 sections.append(
                     "This project has no application source. Use create_app on draft 0 with the "
                     "three real application files and logical dimensions. Establish the requested "
-                    "application's useful main screen early. Refine it with edit_app as needed. "
+                    "application's first useful screen as soon as you can implement its core interaction. "
+                    "For a writing app this can be a styled, editable writing area. When independent work "
+                    "remains, call create_app before implementing secondary behaviour or polishing the layout. "
+                    "Continue that work with edit_app against the validated draft. Skip placeholder screens. "
                     "A complete small app can be submitted after its first successful check.");
             if (inspection)
                 sections.append(section("tasks/private-inspection"));

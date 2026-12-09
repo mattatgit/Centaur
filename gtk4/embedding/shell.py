@@ -47,6 +47,7 @@ from ui import (ASSETS, SIDEBAR, COMPACT_SIDEBAR, HEADER, CHAT_WIDTH, CHAT_MIN,
 class Centaur(Gtk.Application):
     def __init__(self, root, report_dir=None, update_session=None):
         super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.NON_UNIQUE)
+        self.creation_preview = None
         self.root = root
         self.reports = report_dir
         self.update_session = update_session
@@ -726,18 +727,39 @@ class Centaur(Gtk.Application):
         self.ink.queue_draw()
         self.comment_overlay.queue_draw()
 
+    def creation_event(self, run, stage, draft=0):
+        # The Host creates and rotates these bounded journals for new apps only.
+        if not isinstance(run,str) or not re.fullmatch(r'[a-f0-9-]{36}',run): return
+        path=self.root/'diagnostics'/'creations'/(run+'.jsonl')
+        try:
+            fd=os.open(path,os.O_WRONLY|os.O_APPEND|os.O_NOFOLLOW)
+            with os.fdopen(fd,'wb') as log:
+                if os.fstat(fd).st_size<16384:
+                    log.write((json.dumps(dict(ms=time.monotonic_ns()//1000000,stage=stage,draft=draft))+'\n').encode())
+        except OSError:
+            pass
+
     def receive(self,data):
         if data.get('type')=='localDraftCommitted':
             if self.draft_canvas: self.draft_canvas.committed(data)
+            if data.get('project')==self.canvas_subscription and data.get('creation'):
+                self.creation_preview=(data['project'],data['revision'],data['run'])
             return
         if data.get('type')=='localDraftFrame':
             activity=self.project.get('agentActivity') or {}
+            run,draft=data.get('run'),data.get('draft')
+            self.creation_event(run,'gtk_received',draft)
             if (self.draft_canvas and self.page=='workspace' and not self.stopping_request
                     and self.data.get('connected') and not self.data.get('remote')
                     and data.get('subscription')==self.canvas_token
                     and data.get('project')==self.canvas_subscription==self.project.get('id')
                     and self.draft_canvas.show_frame(data,activity,self.project.get('revision'),self.viewport,
                                                      ZOOM_MODES[self.zoom.get_selected()])):
+                frame=self.draft_canvas.frame
+                def painted():
+                    if self.page=='workspace' and self.draft_canvas.frame is frame:
+                        self.creation_event(run,'gtk_draft_painted',draft)
+                self.draft_canvas.viewport.on_next_paint(painted)
                 self.cancel_comment()
                 self.points=[]
                 self.build_tools.set_sensitive(False)
@@ -747,6 +769,7 @@ class Centaur(Gtk.Application):
                 self.ink.queue_draw()
                 self.empty_canvas.set_visible(False)
                 self.import_working.set_visible(False)
+            else: self.creation_event(run,'gtk_frame_rejected',draft)
             return
         if data.get('type') in ('joined','joinFailed'):
             if self.active_form and self.active_form is getattr(self,'join_dialog',None):
@@ -1881,6 +1904,13 @@ class Centaur(Gtk.Application):
                     self.preview_timing['readyObservedMs']=round((time.monotonic()-self.preview_timing['started'])*1000)
                 if self.draft_canvas.ready_for(self.preview_key):
                     self.clear_canvas_draft()
+                observed=self.creation_preview
+                if observed and observed[:2]==self.preview_key and self.page=='workspace':
+                    self.creation_preview=None
+                    def accepted_painted():
+                        if self.preview_key==observed[:2] and self.page=='workspace' and not self.draft_canvas.active:
+                            self.creation_event(observed[2],'gtk_interactive_painted')
+                    self.viewport.on_next_paint(accepted_painted)
                 self.preview_status=''; self.capture_thumbnail()
         self.preview_label.set_text('' if self.import_working.get_visible() or self.draft_canvas.active else self.preview_status)
         geometry=self.viewport.describe() if self.viewport else None
