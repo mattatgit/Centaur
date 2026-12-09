@@ -74,6 +74,19 @@ jobs:
             coreutils=$(nix build --no-link --print-out-paths --inputs-from . gtk-nixpkgs#coreutils)
             "$package/bin/bwrap" --unshare-all --cap-drop ALL --ro-bind /nix/store /nix/store -- "$coreutils/bin/true"
           fi
+      - name: Open and close the accepted scaffold on a private GNOME desktop
+        if: success() && github.ref == 'refs/heads/codex/live-draft-canvas-phase3b1'
+        run: |
+          runtime=$(nix build --no-link --print-out-paths .#gtk4-preview.standalone)
+          sudo loginctl enable-linger "$(id -un)"
+          sudo systemctl start "user@$(id -u).service"
+          # Supply the NixOS systemd-run location on this temporary Ubuntu runner.
+          sudo mkdir -p /run/current-system/sw/bin
+          sudo ln -sf "$(command -v systemd-run)" /run/current-system/sw/bin/systemd-run
+          sudo apt-get -o Acquire::Retries=2 update -q
+          sudo apt-get -o Acquire::Retries=2 install -y --no-install-recommends gnome-shell libgl1-mesa-dri
+          dbus-run-session -- timeout 95s python3 scripts/controlled-tools/desktop_frame.py "$runtime" \
+            tests/fixtures/window-frame/App.gtk.json "$RUNNER_TEMP/measured/window-frame"
       - name: Build the candidate Host and run bounded tool tests
         run: |
           nix build -L .#gtk4-preview -o candidate
@@ -99,7 +112,7 @@ jobs:
             ompRoot = builtins.dirOf (builtins.dirOf (builtins.getEnv "OMP"));
             baselineRoot = builtins.getEnv "BASELINE";
           }' -o driver
-          mkdir "$RUNNER_TEMP/vm" "$RUNNER_TEMP/measured"
+          mkdir -p "$RUNNER_TEMP/vm" "$RUNNER_TEMP/measured"
           driver=$(realpath driver)
           cd "$RUNNER_TEMP/vm"
           "$driver/bin/nixos-test-driver" -o "$RUNNER_TEMP/measured"
@@ -114,7 +127,7 @@ jobs:
           viewer=$(nix build --no-link --print-out-paths .#gtk4-preview.inspectionView)
           render=$(nix build --no-link --print-out-paths .#gtk4-preview.precisionProbe)
           sudo systemctl start "user@$(id -u).service"
-          mkdir "$RUNNER_TEMP/measured"
+          mkdir -p "$RUNNER_TEMP/measured"
           sudo unshare --net -- bash -ec '
             ip link set lo up
             user=$1 python=$2 scripts=$3 candidate=$4 omp=$5 checker=$6 xvfb=$7 baseline=$8 out=$9
@@ -127,21 +140,21 @@ jobs:
           ' sh "$(id -un)" "$python/bin/python3" "$PWD/scripts/controlled-tools" "$PWD/candidate/bin" \
             "$OMP" "$PWD/checker/bin/centaur-check-draft" "$xvfb/bin/xvfb-run" "$BASELINE/bin" "$RUNNER_TEMP/measured/comparison.jsonl" \
             "$checks/bin/centaur-refinement-check" "$render/bin/centaur-fixture-render" "$viewer/bin/centaur-inspection-view"
-      - name: Open and close the accepted scaffold on a private GNOME desktop
-        if: success() && github.ref == 'refs/heads/codex/live-draft-canvas-phase3b1'
+      - name: Match native desktop evidence to the exact accepted app and painted preview
+        if: github.ref == 'refs/heads/codex/live-draft-canvas-phase3b1'
         run: |
-          runtime=$(nix build --no-link --print-out-paths .#gtk4-preview.standalone)
-          sudo loginctl enable-linger "$(id -un)"
-          sudo systemctl start "user@$(id -u).service"
-          # Supply the NixOS systemd-run location on this temporary Ubuntu runner.
-          sudo mkdir -p /run/current-system/sw/bin
-          sudo ln -sf "$(command -v systemd-run)" /run/current-system/sw/bin/systemd-run
-          sudo apt-get -o Acquire::Retries=2 update -q
-          sudo apt-get -o Acquire::Retries=2 install -y --no-install-recommends gnome-shell libgl1-mesa-dri
-          fixture="$RUNNER_TEMP/measured/live-draft-canvas/simple/accepted-bundle.json"
-          if [[ ! -f "$fixture" ]]; then fixture="$RUNNER_TEMP/measured/refinement/live-draft-canvas/simple/accepted-bundle.json"; fi
-          dbus-run-session -- timeout 80s python3 scripts/controlled-tools/desktop_frame.py "$runtime" \
-            "$fixture" "$RUNNER_TEMP/measured/window-frame"
+          python3 - "$RUNNER_TEMP/measured" <<'PYTHON'
+          import hashlib, json, sys
+          from pathlib import Path
+          root = Path(sys.argv[1])
+          native = json.loads((root / 'window-frame/result.json').read_bytes())
+          source, = root.rglob('live-draft-canvas/simple/accepted-bundle.json')
+          assert native['sourceSha256'] == hashlib.sha256(source.read_bytes()).hexdigest()
+          report, = root.rglob('font-fidelity/resolved.json')
+          frame = json.loads(report.read_bytes())['window-frame']
+          for field in ('faces', 'size', 'top', 'right', 'contentClear', 'closeRole'):
+              assert native['standaloneProbe'][field] == frame['embedded'][field] == frame['private'][field], field
+          PYTHON
       - name: Identify the synthetic worker failure on ARM
         if: failure() && matrix.system == 'aarch64-linux'
         run: |

@@ -16,11 +16,12 @@ helpers = runpy.run_path(
 )
 evaluate, wait = helpers["shell_eval"], helpers["wait"]
 identity = "org.centaur.App" + "1" * 32
-actor = (
-    "global.get_window_actors().find(a => "
+actors = (
+    "global.get_window_actors().filter(a => "
     f"a.meta_window.get_wm_class() === '{identity}' || "
     f"a.meta_window.get_gtk_application_id() === '{identity}')"
 )
+actor = actors + ".find(a => a.meta_window.get_frame_rect().width > 0)"
 bundle = json.loads(source.read_bytes())
 assert bundle["designSystem"] == "centaur-window-v1"
 digest = hashlib.sha256(source.read_bytes()).hexdigest()
@@ -79,6 +80,10 @@ with tempfile.TemporaryDirectory() as tmp:
         client = None
         try:
             wait(lambda: evaluate("global.stage.width") == 1000, "GNOME did not start")
+            wait(
+                lambda: evaluate("!Main.layoutManager._startingUp"),
+                "GNOME is still starting",
+            )
             evaluate("Main.overview.hide(); true")
             evaluate(
                 "new Gio.Settings({schema_id:'org.gnome.desktop.interface'})"
@@ -95,13 +100,18 @@ with tempfile.TemporaryDirectory() as tmp:
                         f"Standalone launcher exited with {client.returncode}"
                     )
                 bounds = evaluate(
-                    f"(() => {{let a={actor}; if (!a || !a.is_mapped()) return null; "
+                    f"(() => {{let a={actor}; if (!a) return null; "
                     "let w=a.meta_window; "
                     "let r=w.get_frame_rect(); return [r.x,r.y,r.width,r.height]})()"
                 )
                 return bounds if bounds and min(bounds[2:]) > 0 else None
 
             x, y, width, height = wait(geometry, "Standalone window unavailable")
+            evaluate(f"Main.activateWindow({actor}.meta_window); true")
+            wait(
+                lambda: evaluate("!Main.overview.visible"),
+                "Desktop overview remained open",
+            )
             assert [width, height] == [bundle["width"], bundle["height"]], (
                 width,
                 height,
@@ -171,22 +181,11 @@ with tempfile.TemporaryDirectory() as tmp:
                 timeout=20,
             )
             native = json.loads(output)
-            references = json.loads(
-                (source.parents[2] / "font-fidelity/resolved.json").read_bytes()
-            )["window-frame"]
-            for key in (
-                "size",
-                "top",
-                "right",
-                "closeRole",
-                "contentClear",
-                "faces",
-            ):
-                assert native[key] == references["embedded"][key], (
-                    key,
-                    native[key],
-                    references["embedded"][key],
-                )
+            assert native["size"] == [width, height] and native["contentClear"]
+            assert (
+                native["top"] == native["right"] == 4
+                and native["closeRole"] == "button"
+            )
             assert "Wayland" in native["display"]
             (evidence / "result.json").write_text(
                 json.dumps(
@@ -200,6 +199,36 @@ with tempfile.TemporaryDirectory() as tmp:
                     indent=2,
                 )
             )
+        except Exception:
+            # Only the disposable compositor and the synthetic local fixture run here.
+            state = evaluate("""({
+                overview: Main.overview.visible,
+                windows: global.get_window_actors().map(a => {
+                    let w=a.meta_window, r=w.get_frame_rect();
+                    return [w.get_wm_class(), w.get_gtk_application_id(), w.get_title(),
+                            a.is_mapped(), w.get_window_type(), r.x, r.y, r.width, r.height];
+                })
+            })""")
+            print("Private desktop at failure:", state, flush=True)
+            subprocess.run(
+                [
+                    "gdbus",
+                    "call",
+                    "--session",
+                    "--dest",
+                    "org.gnome.Shell.Screenshot",
+                    "--object-path",
+                    "/org/gnome/Shell/Screenshot",
+                    "--method",
+                    "org.gnome.Shell.Screenshot.Screenshot",
+                    "false",
+                    "false",
+                    str((evidence / "desktop-at-failure.png").resolve()),
+                ],
+                timeout=8,
+                check=False,
+            )
+            raise
         finally:
             if client and client.poll() is None:
                 client.terminate()
