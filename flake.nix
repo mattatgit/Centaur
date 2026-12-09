@@ -131,6 +131,9 @@
               --candidate "${candidate}" --checker "${candidate.draftChecker}/bin/centaur-check-draft" \
               --refinement-probe "${candidate.precisionProbe}/bin/centaur-fixture-render" "$@"
           '';
+          live-draft-audit = pkgs.writeShellScriptBin "live-draft-audit" ''
+            exec ${pkgs.python3}/bin/python3 -I ${./scripts/acceptance/inspect_framework_runtime.py}
+          '';
           live-draft-canvas = let
             candidate = self.packages.${system}.gtk4-preview;
           in pkgs.writeShellScriptBin "live-draft-canvas" ''
