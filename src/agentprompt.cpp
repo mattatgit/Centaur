@@ -56,7 +56,9 @@ QByteArray AgentPrompt::assemble(const QJsonObject &state, const QString &source
             if (state["creationPending"].toBool())
                 sections.append(
                     "This project has no application source. Use create_app on draft 0 with the "
-                    "three real application files and logical dimensions. Establish the requested "
+                    "real app.ui and logical dimensions. Include style.css for the intended visual character. "
+                    "Omit app.py if the native widgets already provide the first interaction; Centaur supplies "
+                    "a minimal create_window(builder) entry point you may edit. Establish the requested "
                     "application's first useful screen as soon as you can implement its core interaction. "
                     "For a writing app this can be a styled, editable writing area. When independent work "
                     "remains, call create_app before implementing secondary behaviour or polishing the layout. "

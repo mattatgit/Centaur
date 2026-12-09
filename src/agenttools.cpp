@@ -97,7 +97,7 @@ QJsonArray AgentTools::definitions() const {
                {"reason", "authors"});
     if (m_creation) {
         const auto files = schema({{"app.py", string}, {"app.ui", string}, {"style.css", string}},
-                                  {"app.py", "app.ui", "style.css"});
+                                  {"app.ui"});
         add("create_app", "Establish the first private GTK4 draft and validate it.",
             schema({{"draft", version}, {"width", number}, {"height", number}, {"files", files},
                     {"windowTreatment", QJsonObject{{"type","string"},{"enum",QJsonArray{"default","custom"}}}}},
@@ -216,11 +216,17 @@ QJsonObject AgentTools::dispatch(const QJsonObject &frame, const QString &active
         if ((!treatment.isUndefined() && treatment!="custom" && treatment!="default") ||
             m_version || a.size() != (treatment.isUndefined() ? 4 : 5) || ++m_edits > 6)
             return response(id, failure("first_draft_required"));
+        auto files=a["files"].toObject();
+        // GtkBuilder widgets already support their native interaction. A first
+        // useful screen can use the ordinary builder entry point immediately.
+        if (!files.contains("app.py"))
+            files["app.py"]="def create_window(builder):\n    return builder.get_object('window')\n";
+        if (!files.contains("style.css")) files["style.css"]="";
         QJsonObject bundle{{"format", "gtk4-v1"},
                                  {"width", a["width"]},
                                  {"height", a["height"]},
                                  {"designSystem", treatment=="custom" ? "centaur-custom-v1" : "centaur-basic-v1"},
-                                 {"files", a["files"]}};
+                                 {"files", files}};
         const QJsonObject proposal{{"kind", "proposal"},
                                    {"message", "Private creation draft"},
                                    {"conflict", QJsonValue::Null},

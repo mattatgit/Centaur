@@ -301,10 +301,11 @@ emit(dict(type="agent_end"))
             frame["toolName"] = name;
             return tools.dispatch(frame, "run");
         };
-        const QJsonObject files{{"app.py", "python"}, {"app.ui", "xml"}, {"style.css", "style"}};
+        const QJsonObject files{{"app.ui", "xml"}};
         const QJsonObject create{{"draft", 0}, {"width", 160}, {"height", 180}, {"files", files}};
         QVERIFY(invoke("create_app", create).isEmpty());
         QCOMPARE(tools.draft()["designSystem"].toString(), "centaur-window-v1");
+        QVERIFY(tools.draft()["files"].toObject()["app.py"].toString().contains("return builder.get_object('window')"));
         const auto digest = QCryptographicHash::hash(
             QJsonDocument(tools.draft()).toJson(QJsonDocument::Compact), QCryptographicHash::Sha256);
         QImage image(160, 180, QImage::Format_RGB32);
