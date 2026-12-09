@@ -16,7 +16,11 @@ helpers = runpy.run_path(
 )
 evaluate, wait = helpers["shell_eval"], helpers["wait"]
 identity = "org.centaur.App" + "1" * 32
-actor = f"global.get_window_actors().find(a => a.meta_window.get_wm_class() === '{identity}')"
+actor = (
+    "global.get_window_actors().find(a => "
+    f"a.meta_window.get_wm_class() === '{identity}' || "
+    f"a.meta_window.get_gtk_application_id() === '{identity}')"
+)
 bundle = json.loads(source.read_bytes())
 assert bundle["designSystem"] == "centaur-window-v1"
 digest = hashlib.sha256(source.read_bytes()).hexdigest()
@@ -76,7 +80,7 @@ with tempfile.TemporaryDirectory() as tmp:
         try:
             wait(lambda: evaluate("global.stage.width") == 1000, "GNOME did not start")
             evaluate(
-                "(await import('resource:///org/gnome/shell/ui/main.js')).overview.hide(); true"
+                "import('resource:///org/gnome/shell/ui/main.js').then(m => m.overview.hide()); true"
             )
             client = subprocess.Popen(
                 [runtime / "bin/standalone-launch", "open", identity],
@@ -127,11 +131,13 @@ with tempfile.TemporaryDirectory() as tmp:
                 ".create_virtual_device(imports.gi.Clutter.InputDeviceType.POINTER_DEVICE); true"
             )
             evaluate(
-                f"global.centaurTestPointer.notify_absolute_motion(0,{x + width - 16},{y + 16}); true"
+                "global.centaurTestPointer.notify_absolute_motion(imports.gi.GLib.get_monotonic_time(),"
+                f"{x + width - 16},{y + 16}); true"
             )
             for state in ("PRESSED", "RELEASED"):
                 evaluate(
-                    "global.centaurTestPointer.notify_button(0,1,imports.gi.Clutter.ButtonState."
+                    "global.centaurTestPointer.notify_button(imports.gi.GLib.get_monotonic_time(),"
+                    "1,imports.gi.Clutter.ButtonState."
                     + state
                     + "); true"
                 )
