@@ -36,12 +36,12 @@ def run(candidate, old, launcher, omp, out):
         lock = legacy / "session.lock"
         old_pid = int(lock.read_text().splitlines()[0])
         old_image = os.readlink(f"/proc/{old_pid}/exe")
-        audit.PROFILE = legacy.resolve()
-        observed_runtime = audit.host_runtime(old_pid)
-        assert isinstance(observed_runtime, dict) and observed_runtime["version"] == "19.3.0", observed_runtime
         marker = legacy / "projects/preserved.txt"
         marker.write_bytes(b"previous workspace")
         try:
+            audit.PROFILE = legacy.resolve()
+            observed_runtime = audit.host_runtime(old_pid)
+            assert isinstance(observed_runtime, dict) and observed_runtime["version"] == "19.3.0", observed_runtime
             with subprocess.Popen([old / "bin/centaur-gtk4-bridge", "--data-dir", legacy], env=env,
                                   stdin=subprocess.PIPE, stdout=subprocess.DEVNULL) as window:
                 try:

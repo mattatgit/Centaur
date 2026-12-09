@@ -57,6 +57,20 @@ Controller::Controller(QString root, QObject *parent) : QObject(parent),
 }
 Controller::~Controller() { stopPreview(); }
 void Controller::start(bool background) {
+    if (background && m_session.requiresRuntimeMatch()) {
+        // Recheck on the actual UI connection, even after a successful preflight.
+        // A rejected local Host must not initiate remembered Guest connections.
+        connect(&m_session, &Session::connectionChanged, this, [this, restored=false]() mutable {
+            if (restored || !m_session.connected()) return;
+            restored = true;
+            restoreSharedProjects();
+        });
+    } else {
+        restoreSharedProjects();
+    }
+    m_session.start(background);
+}
+void Controller::restoreSharedProjects() {
     const QDir shared(dataRoot() + "/shared");
     for (const auto &id : shared.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
         QFile file(shared.filePath(id + "/connection.json"));
@@ -68,7 +82,6 @@ void Controller::start(bool background) {
             connection["displayName"] = m_preferences.value("author", m_author).toString();
         auto *project = new SharedProject(dataRoot(), connection, this); addShared(project); project->start();
     }
-    m_session.start(background);
 }
 QString Controller::author() const { return remoteProject() ? m_shared.value(m_projectId)->author() : m_author; }
 QString Controller::collaborationRole() const {

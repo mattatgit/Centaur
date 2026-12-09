@@ -152,6 +152,7 @@ private:
     void command(QJsonObject data);
     bool route(const QString &id, QJsonObject data);
     void refresh();
+    void restoreSharedProjects();
     void addShared(SharedProject *project);
     void discardShared(const QString &id);
     QString projectPath() const;

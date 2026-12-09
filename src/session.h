@@ -23,6 +23,7 @@ public:
     void start(bool background = false);
     bool connected() const { return m_host || (m_client.state() == QLocalSocket::ConnectedState && (!m_requireIdentity || m_peerVerified)); }
     void send(QJsonObject command);
+    bool requiresRuntimeMatch() const { return m_requireIdentity; }
     bool isHost() const { return m_host; }
     bool updateBlocked() const;
     QString root() const { return m_workspace.root(); }
