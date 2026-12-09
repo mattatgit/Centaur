@@ -1,5 +1,15 @@
 # Phase 3B.1 · Host live draft canvas
 
+## Architecture closure and production defaults
+
+Architecture accepted the engineering through `d08b0121febe085c76ac7bbe71c77115565e03b1` after the owner's successful ARM64 VM creation trial. The Host received the first complete `create_app` call at 51.150 s, GTK painted the sole draft at 52.563 s and the accepted app became interactive at 66.622 s. Most of the elapsed time preceded that first complete call. The trial showed one draft and did not establish progressive visual refinement.
+
+V0.4.3 uses direct creation and direct patches in ordinary sessions. New applications using the default design get an editable window scaffold with rounded corners and a close control. Existing saved applications keep their source. The canvas supports rounded shadows, surface transparency, reopening a closed preview and an aligned dot grid.
+
+Controlled creation and presentation of checked drafts require the experimental launcher. Model inspection of a private rendering also requires separate request-scoped authority. The production UI has no mode selector. The runtime identity safeguards and bounded RPC transport remain in place for experimental sessions.
+
+Earlier meaningful submissions and refinement, the visibility of the Draft preview indicator, initial window dimensions relative to the canvas, and collaborator-visible drafts remain open. The following sections preserve the experimental procedure and earlier measurements.
+
 The experimental branch starts at the accepted [Phase 3A evidence checkpoint](PRIVATE_DRAFT_INSPECTION.md). A person creating a GTK4 app can see its first useful screen while the Host continues the request. The canvas labels each non-interactive image **Draft preview**. An existing app stays interactive until a checked image is available.
 
 ## Review launcher

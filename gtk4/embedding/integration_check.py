@@ -269,12 +269,24 @@ if cfg.get('fixtureProgressGate'):
         assert card[2:]==[304,256] and all(abs(card[n]+card[n+2]/2-canvas[n]-canvas[n+2]/2)<=1 for n in (0,1))
         assert not hs()['project']['messages'] and not hs().get('childPid')
         driver.screenshot(hw,folder/'ui-new-project-empty-canvas.png')
+        journals = roots[0] / 'diagnostics/creations'
+        previous_runs = set(journals.glob('*.jsonl'))
         proposal(sample_app())
         message(hs,hw,'@centaur Create our family board.')
         until(lambda:(hs().get('child') or {}).get('ready') and 'empty-canvas' not in hs()['targets'],'First generated app did not replace the empty canvas')
         project=hs()['project']; project_id=project['id']
         source=roots[0]/'projects'/project_id/'App.gtk.json'
         original=json.loads(source.read_text()); changed=json.loads(source.read_text())
+        creation_log, = set(journals.glob('*.jsonl')) - previous_runs
+        stages = [json.loads(line)['stage'] for line in creation_log.read_text().splitlines()]
+        required = ['direct_canvas_disabled', 'final_validation_started', 'final_validation_finished', 'accepted_commit']
+        assert [s for s in stages if s in required] == required, stages
+        assert not {'controlled_selected', 'frame_sent', 'gtk_draft_painted'}.intersection(stages), stages
+        assert original['designSystem'] == 'centaur-window-v1'
+        summary['checks'].append('production-first-creation-direct-validated-scaffold-and-interactive-preview')
+        (folder/'production-creation.json').write_text(json.dumps({
+            'stages': stages, 'designSystem': original['designSystem'], 'interactive': True,
+        }, indent=2) + '\n')
         thumbnail=source.parent/'.centaur/thumbnail.png'
         until(thumbnail.exists,'Native preview thumbnail was not captured')
         with Image.open(thumbnail) as image:
