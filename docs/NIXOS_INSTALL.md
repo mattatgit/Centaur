@@ -28,14 +28,14 @@ If the helper stops for review, keep its output and stop at that step. If the ma
 
 ## 2. Install the current preview
 
-This command installs the signed **V0.4.1** release into your regular GTK4 profile. Nix selects the precompiled package for your computer. If you already use Centaur GTK4, use **Settings → App** in your regular installation. [Updating an existing installation](#update-from-centaur)
+This command installs the signed **V0.4.2** release into your regular GTK4 profile. Nix selects the precompiled package for your computer. If you already use Centaur GTK4, use **Settings → App** in your regular installation. [Updating an existing installation](#update-from-centaur)
 
 ```sh
 mkdir -p "$HOME/.local/state/nix/profiles" &&
   nix --extra-experimental-features 'nix-command flakes' build \
     --no-link --profile "$HOME/.local/state/nix/profiles/centaur-gtk4" \
     --max-jobs 0 --builders '' --option fallback false --option require-sigs true \
-    'github:mattatgit/Centaur/257d73e3fa4a2ba2f8def883ff42dd4ac6cd07e4#gtk4-preview'
+    'github:mattatgit/Centaur/09b62fbe1a6d4e7543d7fa10265efcc8c75bc3ba#gtk4-preview'
 ```
 
 A missing signed package stops the installation. [ARM64 update feed](https://github.com/mattatgit/Centaur/releases/tag/gtk4-preview) · [x86-64 update feed](https://github.com/mattatgit/Centaur/releases/tag/gtk4-preview-x86_64-linux)
@@ -82,13 +82,13 @@ Open **Centaur GTK4** from your application menu, or run the following command f
 
 Updates use the same data folder and preserve projects, conversations and settings. OMP credentials stay with OMP. Your desktop shortcut continues to open the updated profile.
 
-After relaunch, look for **V0.4.1** in the sidebar and in **Settings → App**. The green dot clears when that update has finished. For diagnostics, this command also reports the build identifier.
+After relaunch, look for **V0.4.2** in the sidebar and in **Settings → App**. The green dot clears when that update has finished. For diagnostics, this command also reports the build identifier.
 
 ```sh
 "$HOME/.local/state/nix/profiles/centaur-gtk4/bin/centaur-gtk4" --version
 ```
 
-[V0.4.1 release verification](CURRENT.md#v041-app-updater-and-sidebar-version-chip)
+[V0.4.2 release verification](CURRENT.md#v042-agent-prompt-and-structure-cleanup)
 
 ## Troubleshooting
 
