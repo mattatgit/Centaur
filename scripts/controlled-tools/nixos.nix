@@ -1,11 +1,12 @@
 # All external packages are realised and signature-checked before this test evaluates.
-{ centaur, system, ompRoot, baselineRoot }:
+{ centaur, system, ompRoot, baselineRoot, fullHostRoot }:
 let
   pkgs = centaur.inputs.nixpkgs.legacyPackages.${system};
   candidate = centaur.packages.${system}.gtk4-preview;
   checker = candidate.draftChecker;
   omp = builtins.storePath ompRoot;
   baseline = builtins.storePath baselineRoot;
+  fullHost = builtins.storePath fullHostRoot;
   run = pkgs.writeShellScript "centaur-agent-gates" ''
     set -eu
     cd /tmp
@@ -17,7 +18,7 @@ let
     mkdir /tmp/refinement
     bash ${centaur}/scripts/controlled-tools/refinement_suite.sh ${candidate.refinementPython}/bin/python3 ${centaur}/scripts/controlled-tools \
       ${candidate}/bin ${omp}/bin/omp ${checker}/bin/centaur-check-draft ${baseline}/bin \
-      ${candidate.refinementCheck}/bin/centaur-refinement-check ${candidate.precisionProbe}/bin/centaur-fixture-render /tmp/refinement ${candidate.inspectionView}/bin/centaur-inspection-view
+      ${candidate.refinementCheck}/bin/centaur-refinement-check ${candidate.precisionProbe}/bin/centaur-fixture-render /tmp/refinement ${candidate.inspectionView}/bin/centaur-inspection-view ${fullHost}/bin
     xvfb-run -a python3 ${centaur}/scripts/controlled-tools/compare.py --baseline ${baseline}/bin \
       --candidate ${candidate}/bin --omp ${omp}/bin/omp --checker ${checker}/bin/centaur-check-draft \
       --out /tmp/comparison.jsonl

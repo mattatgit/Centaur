@@ -99,6 +99,7 @@ QJsonObject Agent::diagnostics() const {
         {"events",m_eventCount},{"streamUpdates",m_deltaCount},{"retries",m_retryCount},
         {"textUpdates",m_textUpdates},{"thinkingUpdates",m_thinkingUpdates},{"responseTextBytes",m_responseTextBytes},
         {"turns",m_turnCount},{"ompToolExecutions",m_nativeToolStarts},{"controlledTools",m_tools ? m_tools->metrics() : QJsonObject()},
+        {"rpcTransport",m_tools ? m_tools->transport.report(m_tools->deltaUpdates,m_stdoutBytes) : QJsonObject()},
         {"timingsMs",m_timings},{"lastEvent",m_lastEvent},{"lastEventMs",m_lastEventMs},{"lastProviderActivityMs",m_lastProviderMs},
         {"agentEndObserved",m_agentEnded},{"providerOutcome",m_providerOutcome},
         {"model",m_reportedModel.isEmpty() ? m_requestedModel : m_reportedModel}};
@@ -192,7 +193,10 @@ void Agent::readOutput() {
 void Agent::readLine(const QByteArray &line) {
     const auto event = QJsonDocument::fromJson(line).object();
     const auto type = event["type"].toString();
-    if (m_tools && readToolEvent(event)) return;
+    if (m_tools) {
+        m_tools->transport.add(event,line.size()+1); // Includes the JSONL delimiter.
+        if (readToolEvent(event)) return;
+    }
     if (type.isEmpty()) {
         if (!m_structuredOutput) m_textOutput += line + '\n';
         return;
@@ -791,6 +795,12 @@ bool Agent::readToolEvent(const QJsonObject &event) {
     };
     if (type.isEmpty() || type=="rpc_chunk" || type=="rpc_frame_error" || event["truncated"].toBool()) return invalid();
     if (m_tools->ended && (type.startsWith("message_") || type.startsWith("turn_"))) return invalid();
+    if (type=="message_update") {
+        const auto message=event["message"].toObject();
+        const auto update=event["assistantMessageEvent"].toObject();
+        if (!m_tools->prompted || !m_tools->deltaUpdates || message.size()!=1 || !message.contains("role") ||
+            !update["type"].isString() || update.contains("partial")) return invalid();
+    }
     if (type=="message_end") {
         ++m_tools->streamedMessages;
         const auto message=event["message"].toObject();
@@ -801,9 +811,14 @@ bool Agent::readToolEvent(const QJsonObject &event) {
             if (m_tools->negotiated || event["command"]!="negotiate_protocol" || event["success"]!=true ||
                 event["data"].toObject()["protocolVersion"]!=2) return invalid();
             m_tools->negotiated=true;
+            writeToolFrame(RpcStream::request(m_runId+"/stream"));
+        } else if (event["id"]==m_runId+"/stream" || event["command"]=="set_event_filter") {
+            if (!m_tools->negotiated || m_tools->deltaUpdates ||
+                !RpcStream::acknowledged(event,m_runId+"/stream")) return invalid();
+            m_tools->deltaUpdates=true;
             writeToolFrame({{"id",m_tools->registrationId()},{"type","set_host_tools"},{"tools",m_tools->definitions()}});
         } else if (event["id"]==m_tools->registrationId()) {
-            if (!m_tools->negotiated || m_tools->registered || event["command"]!="set_host_tools" || event["success"]!=true ||
+            if (!m_tools->deltaUpdates || m_tools->registered || event["command"]!="set_host_tools" || event["success"]!=true ||
                 event["data"].toObject()["toolNames"].toArray()!=QJsonArray::fromStringList(m_tools->names())) return invalid();
             m_tools->registered=true;
             if (m_tools->inspectionAllowed()) {

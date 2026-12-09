@@ -109,6 +109,10 @@ jobs:
           launcher=$(nix build --no-link --print-out-paths .#live-draft-canvas)
           python3 scripts/acceptance/check_runtime_identity.py "$(realpath candidate)" "$BASELINE" \
             "$launcher/bin/live-draft-canvas" "$OMP" "$RUNNER_TEMP/measured/runtime-preflight.json"
+      - name: Build the held Host for the full-snapshot output-budget comparison
+        run: |
+          full_host=$(nix build --no-link --print-out-paths github:mattatgit/Centaur/332b6f0430c15f978bc516a64c695de39cc5b102#gtk4-preview.services)
+          echo "FULL_HOST=$full_host" >> "$GITHUB_ENV"
       - name: Compare six workflows in hardware-accelerated x86-64 NixOS
         if: matrix.system == 'x86_64-linux'
         run: |
@@ -117,6 +121,7 @@ jobs:
             system = builtins.currentSystem;
             ompRoot = builtins.dirOf (builtins.dirOf (builtins.getEnv "OMP"));
             baselineRoot = builtins.getEnv "BASELINE";
+            fullHostRoot = builtins.getEnv "FULL_HOST";
           }' -o driver
           mkdir -p "$RUNNER_TEMP/vm" "$RUNNER_TEMP/measured"
           driver=$(realpath driver)
@@ -140,12 +145,12 @@ jobs:
             runuser -u "$user" -- "$python" -I "$scripts/check.py" --bin-dir "$candidate" --omp "$omp" --checker "$checker"
             runuser -u "$user" -- "$python" -I "$scripts/compare.py" --verify-live-validator \
               --candidate "$candidate" --omp "$omp" --checker "$checker" --baseline "$baseline" --out "$(dirname "$out")/validator-preflight.jsonl"
-            runuser -u "$user" -- bash "$scripts/refinement_suite.sh" "$python" "$scripts" "$candidate" "$omp" "$checker" "$baseline" "${10}" "${11}" "$(dirname "$out")" "${12}"
+            runuser -u "$user" -- bash "$scripts/refinement_suite.sh" "$python" "$scripts" "$candidate" "$omp" "$checker" "$baseline" "${10}" "${11}" "$(dirname "$out")" "${12}" "${13}"
             exec runuser -u "$user" -- "$xvfb" -a "$python" -I "$scripts/compare.py" \
               --candidate "$candidate" --omp "$omp" --checker "$checker" --baseline "$baseline" --out "$out"
           ' sh "$(id -un)" "$python/bin/python3" "$PWD/scripts/controlled-tools" "$PWD/candidate/bin" \
             "$OMP" "$PWD/checker/bin/centaur-check-draft" "$xvfb/bin/xvfb-run" "$BASELINE/bin" "$RUNNER_TEMP/measured/comparison.jsonl" \
-            "$checks/bin/centaur-refinement-check" "$render/bin/centaur-fixture-render" "$viewer/bin/centaur-inspection-view"
+            "$checks/bin/centaur-refinement-check" "$render/bin/centaur-fixture-render" "$viewer/bin/centaur-inspection-view" "$FULL_HOST/bin"
       - name: Match native desktop evidence to the exact accepted app and painted preview
         if: github.ref == 'refs/heads/codex/live-draft-canvas-phase3b1'
         run: |

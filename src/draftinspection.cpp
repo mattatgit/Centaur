@@ -1,4 +1,5 @@
 #include "draftinspection.h"
+#include "rpcstream.h"
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QTimer>
@@ -24,7 +25,7 @@ DraftInspection::DraftInspection(QObject *parent) : QProcess(parent) {
     });
 #endif
     setStandardErrorFile(QProcess::nullDevice());
-    connect(this, &QProcess::started, this, [this] { send({{"type", "get_state"}, {"id", "model"}}); });
+    connect(this, &QProcess::started, this, [this] { send(RpcStream::request("stream")); });
     connect(this, &QProcess::readyReadStandardOutput, this, &DraftInspection::consume);
     connect(this, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
         if (error == QProcess::FailedToStart && m_complete)
@@ -103,9 +104,16 @@ void DraftInspection::consume() {
             stop();
             return;
         }
-        if (type == "response" && event["id"] == "model") {
+        if (type == "response" && (event["id"] == "stream" || event["command"] == "set_event_filter")) {
+            if (m_deltaUpdates || !RpcStream::acknowledged(event, "stream")) {
+                stop();
+                return;
+            }
+            m_deltaUpdates = true;
+            send({{"type", "get_state"}, {"id", "model"}});
+        } else if (type == "response" && event["id"] == "model") {
             const auto model = event["data"].toObject()["model"].toObject();
-            if (m_sent || event["command"] != "get_state" || event["success"] != true ||
+            if (!m_deltaUpdates || m_sent || event["command"] != "get_state" || event["success"] != true ||
                 model["provider"].toString() + "/" + model["id"].toString() != m_model ||
                 !model["input"].toArray().contains("image")) {
                 stop();

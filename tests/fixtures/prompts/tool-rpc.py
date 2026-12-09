@@ -30,13 +30,25 @@ send(
     success=True,
     data={"protocolVersion": 2},
 )
+mode = os.environ["CENTAUR_RPC_FIXTURE"]
+selection = receive()
+assert selection == dict(type="set_event_filter", id=negotiation["id"].rsplit("/", 1)[0] + "/stream",
+                         events=None, messageUpdates="delta")
+filters = dict(events=None, messageUpdates="delta")
+if mode == "filter-full":
+    filters["messageUpdates"] = "full"
+if mode == "filter-missing":
+    del filters["messageUpdates"]
+if mode == "filter-suppressed":
+    filters["events"] = []
+send(id="wrong" if mode == "filter-id" else selection["id"], type="response",
+     command="set_event_filter", success=mode != "filter-rejected", data=filters)
 registration = receive()
 assert (
     "--no-tools" in sys.argv
     and "--no-context-files" in sys.argv
     and "--no-extensions" in sys.argv
 )
-mode = os.environ["CENTAUR_RPC_FIXTURE"]
 names = ["read_app_files"]
 if mode.startswith("draft-"):
     names += ["app_history", "edit_app", "check_app", "submit_change"]
@@ -58,6 +70,25 @@ frame = {
     "toolName": "read_app_files",
     "arguments": {"file": "style.css"},
 }
+def stream(kind, value):
+    send(type="message_update", message={"role": "assistant"},
+         assistantMessageEvent={"type": kind, "delta": value})
+if mode == "wire-malformed":
+    print("{", flush=True)
+elif mode == "wire-budget":
+    for _ in range(520):
+        stream("text_delta", "x" * 65536)
+elif mode == "wire-frame":
+    print("x" * (16 * 1024 * 1024 + 1), flush=True)
+elif mode == "wire-partial-call":
+    stream("toolcall_delta", '{"partial":')
+    sys.exit(0)
+elif mode == "wire-full-snapshot":
+    send(type="message_update", message={"role": "assistant", "content": []},
+         assistantMessageEvent={"type": "thinking_delta", "partial": {}})
+elif mode == "normal":
+    stream("toolcall_delta", "private-argument")
+    stream("private-unknown-subtype", "private-payload")
 send(**frame)
 reply = receive()
 answer = {"kind": "question", "message": "Finished."}

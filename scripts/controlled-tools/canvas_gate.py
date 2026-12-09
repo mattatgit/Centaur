@@ -25,6 +25,17 @@ BRIEF = "Build the Field notes writing application for the local canvas experime
 FINISHED = "Prepared Field notes."
 
 
+def first_create_stream(delta):
+    # Fixed, meaningless content, generated only on this loopback test connection.
+    for _ in range(384):
+        yield {"reasoning_content": "x" * 96}, None
+    call = delta["tool_calls"][0]
+    yield {"tool_calls": [dict(call, function=dict(name="create_app", arguments=""))]}, None
+    arguments = call["function"]["arguments"]
+    for start in range(0, len(arguments), 48):
+        yield {"tool_calls": [dict(index=0, function=dict(arguments=arguments[start:start+48]))]}, None
+
+
 class Provider(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -70,17 +81,20 @@ class Provider(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
-        for part, reason in [
-            ({"role": "assistant"}, None),
-            (delta, None),
-            ({}, finish),
-        ]:
+        streaming = self.server.budget_case and delta.get("tool_calls", [{}])[0].get("function", {}).get("name") == "create_app"
+        pieces = first_create_stream(delta) if streaming else [(delta, None)]
+        for part, reason in itertools.chain([({"role": "assistant"}, None)], pieces, [({}, finish)]):
             packet = {
                 "id": "fixture",
                 "model": "notebook",
                 "choices": [{"index": 0, "delta": part, "finish_reason": reason}],
             }
-            self.wfile.write(("data: " + json.dumps(packet) + "\n\n").encode())
+            try:
+                self.wfile.write(("data: " + json.dumps(packet) + "\n\n").encode())
+            except (BrokenPipeError, ConnectionResetError):
+                return  # The old Host is expected to stop OMP partway through this stream.
+            if streaming:
+                time.sleep(.003)
         self.wfile.write(b"data: [DONE]\n\n")
 
 
@@ -91,6 +105,10 @@ def run(args, root, server, initial, case):
         [args.view, "--private-display", "--canvas", args.bin_dir.resolve().parent], out
     )
     new = case != "existing"
+    server.budget_case = case == "stream-delta"
+    if server.budget_case:
+        initial = copy.deepcopy(initial)
+        initial["files"]["style.css"] += "\n/*" + ("sample " * 3000) + "*/\n"
     if case.startswith("surface-"):
         initial = surfaces["reading_surface"](initial, case.removeprefix("surface-"))
     if case == "existing":
@@ -264,6 +282,29 @@ def run(args, root, server, initial, case):
         )
         wrapper.chmod(0o700)
         os.environ["CENTAUR_AGENT_DRAFT_CHECKER"] = str(wrapper)
+    old_result = None
+    if server.budget_case:
+        old_args = copy.copy(args)
+        old_args.bin_dir = args.full_host
+        def budget_stop(original, actual, state, unchanged):
+            return unchanged and state["revision"] == 1 and any(
+                m.get("agentDiagnostics", {}).get("code") == "tool_output_limit" for m in state["messages"]
+            )
+        old_fixture = dict(text=BRIEF, state={"creationPending": True}, noSavedSource=True, assess=budget_stop)
+        old = sample(old_args, root, "stream-full", old_fixture, replay_direct=False, timeout_seconds=75)
+        assert old["verified"] and server.exchanges == 1, old
+        old_root = root / "stream-full/data"
+        project, = (old_root / "projects").iterdir()
+        state = json.loads((project / ".centaur/state.json").read_bytes())
+        failure, = (m["agentDiagnostics"] for m in state["messages"] if m.get("agentDiagnostics", {}).get("code") == "tool_output_limit")
+        trace, = (old_root / "diagnostics/creations").glob("*.jsonl")
+        stages = [json.loads(line)["stage"] for line in trace.read_bytes().splitlines()]
+        assert "controlled_selected" in stages and "create_app_received" not in stages
+        assert failure["stdoutBytes"] > 32 * 1024 * 1024 and failure["thinkingUpdates"] > 0
+        old_result = dict(source="332b6f0430c15f978bc516a64c695de39cc5b102", code=failure["code"],
+                          stdoutBytes=failure["stdoutBytes"], revision=state["revision"], model=failure["model"],
+                          events=failure["events"], thinkingUpdates=failure["thinkingUpdates"])
+        server.exchanges = 0
     result = sample(args, root, case, fixture, replay_direct=False, timeout_seconds=75)
     print(case, result, flush=True)
     assert result["verified"], result
@@ -351,10 +392,14 @@ def run(args, root, server, initial, case):
         files = list((root / case / "data/diagnostics/creations").glob("*.jsonl"))
         assert len(files) == 1 and files[0].stat().st_size < 16500
         journal = [json.loads(line) for line in files[0].read_text().splitlines()]
-        assert all(set(row) == {"stage", "ms", "draft"} for row in journal)
+        for row in journal:
+            allowed = {"stage", "ms", "draft"}
+            if row["stage"] in ("rpc_finished", "request_cancelled"):
+                allowed.add("rpcTransport")
+            assert set(row) <= allowed and {"stage", "ms", "draft"} <= set(row)
         stages = [row["stage"] for row in journal]
         assert stages.index("controlled_selected") < stages.index("create_app_received")
-        if case in ("simple", "notebook"):
+        if case in ("simple", "notebook", "stream-delta"):
             for number in expected_drafts:
                 milestones = [row["stage"] for row in journal if row["draft"] == number]
                 sequence = (
@@ -369,6 +414,20 @@ def run(args, root, server, initial, case):
                 indexes = [milestones.index(stage) for stage in sequence]
                 assert indexes == sorted(indexes), milestones
             assert "gtk_interactive_painted" in stages, stages
+    if server.budget_case:
+        transport, = (row["rpcTransport"] for row in journal if row["stage"] == "rpc_finished")
+        subs = transport["messageUpdateSubtypes"]
+        assert transport["messageUpdates"] == "delta" and transport["unclassifiedBytes"] == 0
+        assert sum(row["bytes"] for row in transport["events"].values()) == transport["stdoutBytes"]
+        assert sum(row["count"] for row in subs.values()) == transport["events"]["message_update"]["count"]
+        assert subs["thinking_delta"]["count"] >= 384 and subs["toolcall_delta"]["count"] > 400
+        assert transport["toolArgumentDeltaBytes"] >= 21000 and transport["stdoutBytes"] < old_result["stdoutBytes"]
+        assert transport["events"]["host_tool_call"]["count"] == 2 and transport["events"]["prompt_result"]["count"] == 1
+        actual_model = json.loads(state)["agentModel"]
+        assert actual_model == old_result["model"] == args.model
+        (out / "transport.json").write_text(json.dumps(dict(ompVersion="19.3.0", model=actual_model,
+            old=old_result, corrected=transport, acceptedRevision=2, paintedDrafts=len(paints),
+            acceptedInteractive=(out/"settled").exists()), indent=2) + "\n")
     times = [round((p["monotonic"] - start[0]) * 1000) for p in paints]
     return {
         "case": case,
@@ -390,7 +449,7 @@ def run(args, root, server, initial, case):
 
 def main():
     parser = argparse.ArgumentParser()
-    for key in ("bin-dir", "omp", "checker", "view", "out"):
+    for key in ("bin-dir", "omp", "checker", "view", "out", "full-host"):
         parser.add_argument("--" + key, type=Path, required=True)
     args = parser.parse_args()
     args.out.mkdir(parents=True)
@@ -449,6 +508,7 @@ def main():
         try:
             rows = []
             for case in (
+                "stream-delta",
                 "simple",
                 "notebook",
                 "existing",

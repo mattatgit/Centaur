@@ -2,7 +2,7 @@
 set -eu -o pipefail
 python=$1 scripts=$2 candidate=$3 omp=$4 checker=$5 baseline=$6 checks=$7 render=$8 output=$9
 "$python" -I -m unittest discover -s "$scripts/../../tests" -p test_benchmark_model_identity.py
-"$python" -I "$scripts/canvas_gate.py" --bin-dir "$candidate" --omp "$omp" --checker "$checker" --view "${10}" --out "$output/live-draft-canvas"
+"$python" -I "$scripts/canvas_gate.py" --bin-dir "$candidate" --omp "$omp" --checker "$checker" --view "${10}" --full-host "${11}" --out "$output/live-draft-canvas"
 "$checks" --font-fidelity --view "${10}" --preview "$candidate/centaur-gtk4-preview" --render "$render" --out "$output/font-fidelity"
 "$python" -I "$scripts/inspection_gate.py" --bin-dir "$candidate" --omp "$omp" --checker "$checker" --view "${10}" --out "$output/private-inspection"
 "$checks" --out "$output/isolation-and-timing.json"

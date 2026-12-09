@@ -19,7 +19,7 @@ class DraftInspection final : public QProcess {
     QString m_model, m_note;
     QByteArray m_buffer;
     qsizetype m_bytes = 0;
-    bool m_sent = false, m_ended = false, m_stopped = false;
+    bool m_deltaUpdates = false, m_sent = false, m_ended = false, m_stopped = false;
     std::function<bool()> m_authorised;
     std::function<void(QString)> m_complete;
 };

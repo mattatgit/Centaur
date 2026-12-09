@@ -201,7 +201,8 @@ Session::Session(const QString &root, QObject *parent, int agentDeadlineMs, int 
         agentError("I couldn't complete this change in time.", "recovery_deadline");
     });
     connect(&m_agent, &Agent::creationStage, this, [this](const QString &run, const char *stage, int draft) {
-        m_creationTrace.record(run,stage,draft);
+        const auto transport = qstrcmp(stage,"request_cancelled")==0 ? m_agent.diagnostics()["rpcTransport"].toObject() : QJsonObject();
+        m_creationTrace.record(run,stage,draft,transport);
     });
     m_agent.toolBaseCurrent = [this](const QString &run) {
         if (m_agentProject.isEmpty() || run!=m_expectedAgentRun) return false;
@@ -264,6 +265,9 @@ Session::Session(const QString &root, QObject *parent, int agentDeadlineMs, int 
     });
     connect(&m_agent, &Agent::progress, this, [this](const QJsonObject &event) {
         if (m_agentProject.isEmpty() || event["runId"]!=m_expectedAgentRun) return;
+        const auto transport=event["rpcTransport"].toObject();
+        if (!transport.isEmpty() && (event["phase"]=="complete" || event["phase"]=="failed"))
+            m_creationTrace.record(m_expectedAgentRun,"rpc_finished",0,transport);
         advanceActivity(m_agentProject,m_corrections ? "correcting" : event["phase"].toString(),event);
     });
     connect(&m_agent, &Agent::idle, this, [this] { publish(); QTimer::singleShot(0, this, &Session::nextRequest); });

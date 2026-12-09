@@ -1,5 +1,6 @@
 #pragma once
 #include "agentprompt.h"
+#include "rpcstream.h"
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QSet>
@@ -27,6 +28,8 @@ class AgentTools {
     QString registrationId() const { return m_run + "/register"; }
     QString promptId() const { return m_run + "/prompt"; }
     QJsonObject metrics() const;
+    RpcStream::Totals transport;
+    bool deltaUpdates = false;
     int streamedMessages = 0;
     bool lastAssistantStopped = false, negotiated = false;
     bool registered = false, prompted = false, admitted = false, ended = false, settled = false;

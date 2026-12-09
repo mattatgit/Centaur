@@ -84,7 +84,9 @@ class ToolTests : public QObject {
     void rpcGate_data() {
         QTest::addColumn<QString>("mode");
         for (const auto name : {"normal", "cancel", "second", "duplicate", "length", "incomplete",
-                                "unrelated", "failed", "late", "after-end", "fragment"})
+                                "unrelated", "failed", "late", "after-end", "fragment", "filter-full", "filter-missing",
+                                "filter-rejected", "filter-suppressed", "filter-id", "wire-malformed", "wire-budget",
+                                "wire-frame", "wire-partial-call", "wire-full-snapshot"})
             QTest::newRow(name) << QString(name);
     }
     void rpcGate() {
@@ -104,10 +106,11 @@ class ToolTests : public QObject {
         qputenv("CENTAUR_AGENT", program.toUtf8());
         qputenv("CENTAUR_AGENT_TOOLS", "read-only");
         qputenv("CENTAUR_RPC_FIXTURE", mode.toUtf8());
-        Agent agent(nullptr, 3000);
+        Agent agent(nullptr, 15000);
         bool current = true;
         agent.toolBaseCurrent = [&](const QString &key) { return current && key == "test-run"; };
-        agent.admitToolPrompt = agent.toolBaseCurrent;
+        bool admitted = false;
+        agent.admitToolPrompt = [&](const QString &key) { admitted = true; return agent.toolBaseCurrent(key); };
         bool read = false;
         connect(&agent, &Agent::progress, &agent, [&](const QJsonObject &event) {
             if (event["phase"] != "reading_style.css")
@@ -124,8 +127,28 @@ class ToolTests : public QObject {
             {"app.ui", "xml"}, {"app.py", "python"}, {"style.css", "original-private-marker"}};
         const auto source = QJsonDocument(QJsonObject{{"format", "gtk4-v1"}, {"files", files}}).toJson();
         agent.ask(tmp.path(), state, QString::fromUtf8(source), {}, "test-run");
-        QTRY_VERIFY_WITH_TIMEOUT(!agent.busy(), 5000);
-        QVERIFY(read);
+        QTRY_VERIFY_WITH_TIMEOUT(!agent.busy(), 17000);
+        QCOMPARE(admitted, !mode.startsWith("filter-"));
+        QCOMPARE(read, !mode.startsWith("filter-") && !mode.startsWith("wire-"));
+        const auto metrics = agent.diagnostics();
+        const auto transport = metrics["rpcTransport"].toObject();
+        if (mode == "normal") {
+            QCOMPARE(transport["messageUpdates"].toString(), "delta");
+            QCOMPARE(transport["toolArgumentDeltaBytes"].toInt(), 16);
+            QCOMPARE(transport["unclassifiedBytes"].toInt(), 0);
+            const auto updates = transport["messageUpdateSubtypes"].toObject();
+            QCOMPARE(updates["toolcall_delta"].toObject()["count"].toInt(), 1);
+            QCOMPARE(updates["other"].toObject()["count"].toInt(), 1);
+            QVERIFY(!QJsonDocument(transport).toJson().contains("private-"));
+        } else if (mode == "wire-budget") {
+            QCOMPARE(metrics["code"].toString(), "tool_output_limit");
+        } else if (mode == "wire-frame") {
+            QCOMPARE(metrics["code"].toString(), "agent_output_limit");
+        } else if (mode == "wire-partial-call") {
+            QCOMPARE(metrics["code"].toString(), "tool_request_incomplete");
+        } else if (mode.startsWith("filter-") || mode.startsWith("wire-")) {
+            QCOMPARE(metrics["code"].toString(), "tool_protocol");
+        }
         QCOMPARE(success.size(), mode == "normal" ? 1 : 0);
         QCOMPARE(failed.size(), mode == "normal" || mode == "cancel" ? 0 : 1);
         qunsetenv("CENTAUR_AGENT");
@@ -149,6 +172,9 @@ import json, pathlib, sys
 mode, marker = sys.argv[1:]
 def emit(value):
     print(json.dumps(value), flush=True)
+selection = json.loads(input())
+assert selection == dict(type="set_event_filter", id="stream", events=None, messageUpdates="delta")
+emit(dict(type="response", id="stream", command="set_event_filter", success=True, data=dict(events=None, messageUpdates="delta")))
 state = json.loads(input())
 assert state["type"] == "get_state"
 emit(dict(type="response", id="model", command="get_state", success=True, data=dict(model=dict(

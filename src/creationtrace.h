@@ -45,7 +45,7 @@ class CreationTrace {
         record(run, "request_started");
     }
     bool tracks(const QString &run) const { return !run.isEmpty() && run == m_run; }
-    void record(const QString &run, const char *stage, int draft = 0) const {
+    void record(const QString &run, const char *stage, int draft = 0, const QJsonObject &transport = {}) const {
         if (m_path.isEmpty() || run != m_run)
             return;
         QFile file(m_path);
@@ -53,8 +53,10 @@ class CreationTrace {
             return;
         QElapsedTimer clock;
         clock.start();
-        const QJsonObject event{{"stage", stage}, {"ms", clock.msecsSinceReference()}, {"draft", draft}};
-        file.write(QJsonDocument(event).toJson(QJsonDocument::Compact) + '\n');
+        QJsonObject event{{"stage", stage}, {"ms", clock.msecsSinceReference()}, {"draft", draft}};
+        if (!transport.isEmpty()) event["rpcTransport"] = transport;
+        const auto line = QJsonDocument(event).toJson(QJsonDocument::Compact) + '\n';
+        if (file.size() + line.size() <= 16384) file.write(line);
     }
 
   private:

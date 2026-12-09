@@ -140,7 +140,7 @@ class InvocationActivity:
         message = event.get("message") or {}
         if kind == "response" and event.get("success") is True:
             command = event.get("command")
-            if command in ("negotiate_protocol", "set_host_tools", "get_state", "prompt"):
+            if command in ("negotiate_protocol", "set_event_filter", "set_host_tools", "get_state", "prompt"):
                 self.timings.setdefault(command, ms)
         if kind in ("agent_start", "turn_start"):
             self.timings.setdefault(kind, ms)
