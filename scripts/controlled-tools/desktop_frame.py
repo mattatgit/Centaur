@@ -1,0 +1,78 @@
+"""Open the exact accepted synthetic release in a private GNOME session."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import runpy
+import subprocess
+import sys
+import tempfile
+
+runtime, source, evidence = map(Path, sys.argv[1:])
+runtime = runtime.resolve(strict=True)
+helpers = runpy.run_path(str(Path(__file__).resolve().parents[1] / "check-gtk4-gnome-launcher.py"))
+evaluate, wait = helpers["shell_eval"], helpers["wait"]
+identity = "org.centaur.App" + "1" * 32
+actor = f"global.get_window_actors().find(a => a.meta_window.get_wm_class() === '{identity}')"
+bundle = json.loads(source.read_bytes())
+assert bundle["designSystem"] == "centaur-window-v1"
+digest = hashlib.sha256(source.read_bytes()).hexdigest()
+evidence.mkdir(parents=True, exist_ok=True)
+with tempfile.TemporaryDirectory() as tmp:
+    root = Path(tmp)
+    socket_dir = root / "session"
+    socket_dir.mkdir(mode=0o700)
+    app = root / "data/centaur-apps" / identity
+    slot = app / digest
+    slot.mkdir(parents=True)
+    (slot / "App.gtk.json").write_bytes(source.read_bytes())
+    (slot / "offer.json").write_text(json.dumps(dict(name="Field notes", version=1, revision=digest)))
+    (slot / "application.desktop").write_text("[Desktop Entry]\nName=Field notes\n")
+    (slot / "runtime").symlink_to(runtime)
+    (app / "current").symlink_to(slot)
+    (app / "lock").touch()
+    env = dict(os.environ, HOME=tmp, XDG_DATA_HOME=str(root / "data"), XDG_RUNTIME_DIR=str(socket_dir),
+               GSETTINGS_BACKEND="memory", GTK_A11Y="none", GSK_RENDERER="cairo",
+               LIBGL_ALWAYS_SOFTWARE="1", XDG_SESSION_TYPE="wayland")
+    env.pop("DISPLAY", None)
+    env.pop("WAYLAND_DISPLAY", None)
+    with (evidence / "compositor.log").open("w") as log:
+        shell = subprocess.Popen(["gnome-shell", "--headless", "--wayland", "--no-x11", "--unsafe-mode",
+                                  "--wayland-display=wayland-4", "--virtual-monitor=1000x800"],
+                                 env=env, stdout=log, stderr=subprocess.STDOUT)
+        client = None
+        try:
+            wait(lambda: evaluate("global.stage.width") == 1000, "GNOME did not start")
+            evaluate("(await import('resource:///org/gnome/shell/ui/main.js')).overview.hide(); true")
+            client = subprocess.Popen([runtime / "bin/standalone-launch", "open", identity],
+                                      env=dict(env, WAYLAND_DISPLAY="wayland-4"))
+            def geometry():
+                if client.poll() is not None:
+                    raise AssertionError(f"Standalone launcher exited with {client.returncode}")
+                return evaluate(f"(() => {{let w={actor}?.meta_window; if (!w) return null; "
+                                "let r=w.get_frame_rect(); return [r.x,r.y,r.width,r.height]})()")
+            x, y, width, height = wait(geometry, "Standalone window unavailable")
+            assert [width, height] == [bundle["width"], bundle["height"]], (width, height)
+            screenshot = (evidence / "standalone.png").resolve()
+            subprocess.run(["gdbus", "call", "--session", "--dest", "org.gnome.Shell.Screenshot",
+                            "--object-path", "/org/gnome/Shell/Screenshot", "--method",
+                            "org.gnome.Shell.Screenshot.ScreenshotArea", "--",
+                            str(x-20), str(y-20), str(width+40), str(height+40), "false", str(screenshot)],
+                           check=True, timeout=10)
+            assert screenshot.read_bytes()[:8] == bytes.fromhex("89504e470d0a1a0a")
+            evaluate("global.centaurTestPointer=imports.gi.Clutter.get_default_backend().get_default_seat()"
+                     ".create_virtual_device(imports.gi.Clutter.InputDeviceType.POINTER_DEVICE); true")
+            evaluate(f"global.centaurTestPointer.notify_absolute_motion(0,{x+width-16},{y+16}); true")
+            for state in ("PRESSED", "RELEASED"):
+                evaluate("global.centaurTestPointer.notify_button(0,1,imports.gi.Clutter.ButtonState."
+                         + state + "); true")
+            assert client.wait(timeout=8) == 0
+            assert not evaluate(f"Boolean({actor})")
+            (evidence / "result.json").write_text(json.dumps(dict(sourceSha256=digest,
+                logicalWindow=[width,height],closeButton="clicked",compositor="GNOME Wayland"), indent=2))
+        finally:
+            if client and client.poll() is None:
+                client.terminate()
+                client.wait(timeout=4)
+            shell.terminate()
+            shell.wait(timeout=10)

@@ -127,6 +127,21 @@ jobs:
           ' sh "$(id -un)" "$python/bin/python3" "$PWD/scripts/controlled-tools" "$PWD/candidate/bin" \
             "$OMP" "$PWD/checker/bin/centaur-check-draft" "$xvfb/bin/xvfb-run" "$BASELINE/bin" "$RUNNER_TEMP/measured/comparison.jsonl" \
             "$checks/bin/centaur-refinement-check" "$render/bin/centaur-fixture-render" "$viewer/bin/centaur-inspection-view"
+      - name: Open and close the accepted scaffold on a private GNOME desktop
+        if: success() && github.ref == 'refs/heads/codex/live-draft-canvas-phase3b1'
+        run: |
+          runtime=$(nix build --no-link --print-out-paths .#gtk4-preview.standalone)
+          sudo loginctl enable-linger "$(id -un)"
+          sudo systemctl start "user@$(id -u).service"
+          # Supply the NixOS systemd-run location on this temporary Ubuntu runner.
+          sudo mkdir -p /run/current-system/sw/bin
+          sudo ln -sf "$(command -v systemd-run)" /run/current-system/sw/bin/systemd-run
+          sudo apt-get -o Acquire::Retries=2 update -q
+          sudo apt-get -o Acquire::Retries=2 install -y --no-install-recommends gnome-shell libgl1-mesa-dri
+          fixture="$RUNNER_TEMP/measured/live-draft-canvas/simple/accepted-bundle.json"
+          if [[ ! -f "$fixture" ]]; then fixture="$RUNNER_TEMP/measured/refinement/live-draft-canvas/simple/accepted-bundle.json"; fi
+          dbus-run-session -- timeout 80s python3 scripts/controlled-tools/desktop_frame.py "$runtime" \
+            "$fixture" "$RUNNER_TEMP/measured/window-frame"
       - name: Identify the synthetic worker failure on ARM
         if: failure() && matrix.system == 'aarch64-linux'
         run: |
