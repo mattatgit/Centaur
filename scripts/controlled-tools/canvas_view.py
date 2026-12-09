@@ -93,7 +93,15 @@ class CanvasView(Centaur):
         if self.test_case.startswith("surface-"):
             self.save_canvas("draft-layer", canvas.viewport)
         if self.test_case in ("simple", "existing"):
-            self.save_canvas("dots", self.canvas_dots)
+            dots = self.canvas_dots
+            if not self.save_canvas("dots", dots):
+                (out / "dot-diagnostics.json").write_text(json.dumps({
+                    "size": [dots.get_width(), dots.get_height()],
+                    "mapped": dots.get_mapped(),
+                    "visible": dots.get_visible(),
+                    "tile": dots.tile_geometry,
+                    "transform": self.canvas_transform(),
+                }))
             import cairo
 
             width, height = self.ink.get_width(), self.ink.get_height()

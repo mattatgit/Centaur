@@ -1,33 +1,48 @@
 """GTK viewport; native embedding/lifecycle remains in the backend."""
+import math
+
+import cairo
 import gi
 
 gi.require_version('Gtk', '4.0')
 gi.require_version('Gsk', '4.0')
 gi.require_version('Graphene', '1.0')
-from gi.repository import Gdk, Graphene, Gsk, Gtk
+from gi.repository import Graphene, Gsk, Gtk
 from viewport_model import ViewportModel, grid_lattice
 
 
-class CanvasDots(Gtk.Widget):
+class CanvasDots(Gtk.DrawingArea):
     def __init__(self, transform, spacing):
         super().__init__(hexpand=True, vexpand=True, can_target=False)
         self.transform = transform
         self.spacing = spacing
-        self.colour = Gdk.RGBA()
-        self.colour.parse('#d9d9d9')
+        self.tile = None
+        self.tile_geometry = None
+        self.set_draw_func(self.draw_dots)
 
-    def do_snapshot(self, snapshot):
-        width, height = self.get_width(), self.get_height()
+    def draw_dots(self, area, cr, width, height):
         g = self.transform() or dict(app_x=width/2, app_y=height/2, scale=1)
         x, y, pitch = grid_lattice(g, self.spacing())
-        radius = min(.85 * g['scale'], pitch/4)
-        dot = Graphene.Rect().init(x-radius, y-radius, 2*radius, 2*radius)
-        tile = Graphene.Rect().init(x-pitch/2, y-pitch/2, pitch, pitch)
-        snapshot.push_repeat(Graphene.Rect().init(0, 0, width, height), tile)
-        snapshot.push_rounded_clip(Gsk.RoundedRect().init_from_rect(dot, radius))
-        snapshot.append_color(self.colour, dot)
-        snapshot.pop()
-        snapshot.pop()
+        # Rasterise one antialiased circle. The pattern transform keeps the
+        # logical pitch exact, including fractional Fit zoom and pan offsets.
+        side = max(2, round(pitch * self.get_scale_factor()))
+        radius = min(.85 * g['scale'] / pitch, .25) * side
+        if self.tile_geometry != (side, radius):
+            surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, side, side)
+            brush = cairo.Context(surface)
+            brush.set_source_rgb(217/255, 217/255, 217/255)
+            brush.arc(side/2, side/2, radius, 0, 2*math.pi)
+            brush.fill()
+            self.tile = cairo.SurfacePattern(surface)
+            self.tile.set_extend(cairo.EXTEND_REPEAT)
+            self.tile.set_filter(cairo.FILTER_BILINEAR)
+            self.tile_geometry = side, radius
+        cr.save()
+        cr.translate(x-pitch/2, y-pitch/2)
+        cr.scale(pitch/side, pitch/side)
+        cr.set_source(self.tile)
+        cr.paint()
+        cr.restore()
 
 
 class PreviewViewport(Gtk.Widget):
