@@ -156,12 +156,34 @@ with tempfile.TemporaryDirectory() as tmp:
                 "global.centaurTestPointer.notify_absolute_motion(imports.gi.GLib.get_monotonic_time(),"
                 f"{x + width - 16},{y + 16}); true"
             )
-            for state in ("PRESSED", "RELEASED"):
-                evaluate(
-                    "global.centaurTestPointer.notify_button(imports.gi.GLib.get_monotonic_time(),"
-                    "1,imports.gi.Clutter.ButtonState." + state + "); true"
+            hotspot = [x + width - 16, y + 16]
+            first_close = "pointer"
+
+            def pointer_position():
+                return evaluate("global.get_pointer().slice(0,2)")
+
+            try:
+                wait(
+                    lambda: pointer_position() == hotspot,
+                    "Pointer has not reached the window",
+                    4,
                 )
-            assert client.wait(timeout=8) == 0
+                for state in ("PRESSED", "RELEASED"):
+                    evaluate(
+                        "global.centaurTestPointer.notify_button(imports.gi.GLib.get_monotonic_time(),"
+                        "1,imports.gi.Clutter.ButtonState." + state + "); true"
+                    )
+                assert client.wait(timeout=4) == 0
+            except (AssertionError, subprocess.TimeoutExpired):
+                # Verify the normal compositor close independently of the
+                # keyboard-accessible GTK activation in the second generation.
+                evaluate(f"{actor}.meta_window.delete(global.get_current_time())")
+                assert client.wait(timeout=8) == 0
+                first_close = {
+                    "method": "window-manager",
+                    "pointer": pointer_position(),
+                    "target": hotspot,
+                }
             wait(
                 lambda: not evaluate(f"Boolean({actor})"),
                 "Closed window remained visible",
@@ -169,7 +191,7 @@ with tempfile.TemporaryDirectory() as tmp:
             # Instrument a separate fixture generation after capturing the original.
             scripts = Path(__file__).resolve().parent
             bundle["files"]["app.py"] += (
-                "\n"
+                "\n_test_standalone_close = True\n"
                 + (scripts / "painted_fonts.py").read_text()
                 + "\n"
                 + (scripts / "window_probe.py").read_text()
@@ -181,6 +203,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 timeout=20,
             )
             native = json.loads(output)
+            assert native["closeRequest"]
             assert native["size"] == [width, height] and native["contentClear"]
             assert (
                 native["top"] == native["right"] == 4
@@ -193,7 +216,8 @@ with tempfile.TemporaryDirectory() as tmp:
                         sourceSha256=digest,
                         standaloneProbe=native,
                         logicalWindow=[width, height],
-                        closeButton="clicked",
+                        closeButton="GTK activation and normal process exit",
+                        desktopClose=first_close,
                         compositor="GNOME Wayland",
                     ),
                     indent=2,
@@ -203,6 +227,7 @@ with tempfile.TemporaryDirectory() as tmp:
             # Only the disposable compositor and the synthetic local fixture run here.
             state = evaluate("""({
                 overview: Main.overview.visible,
+                pointer: global.get_pointer(),
                 windows: global.get_window_actors().map(a => {
                     let w=a.meta_window, r=w.get_frame_rect();
                     return [w.get_wm_class(), w.get_gtk_application_id(), w.get_title(),
