@@ -141,48 +141,54 @@ with tempfile.TemporaryDirectory() as tmp:
                 )
                 return bounds if bounds and min(bounds[2:]) > 0 else None
 
-            x, y, width, height = wait(geometry, "Standalone window unavailable")
-            evaluate(f"Main.activateWindow({actor}.meta_window); true")
-            wait(
-                lambda: evaluate("!Main.overview.visible"),
-                "Desktop overview remained open",
-            )
-            assert [width, height] == [bundle["width"], bundle["height"]], (
-                width,
-                height,
-            )
-            # Keep the compositor's entire shadow inside the private monitor.
-            target = [(1000 - width) // 2, (800 - height) // 2]
-            evaluate(f"{actor}.meta_window.move_frame(false,{target[0]},{target[1]})")
-            wait(
-                lambda: (geometry() or [])[:2] == target,
-                "Window did not reach the review position",
-            )
-            x, y = target
-            screenshot = (evidence / "standalone.png").resolve()
-            subprocess.run(
-                [
-                    "gdbus",
-                    "call",
-                    "--session",
-                    "--dest",
-                    "org.gnome.Shell.Screenshot",
-                    "--object-path",
-                    "/org/gnome/Shell/Screenshot",
-                    "--method",
-                    "org.gnome.Shell.Screenshot.ScreenshotArea",
-                    "--",
-                    str(x - 20),
-                    str(y - 20),
-                    str(width + 40),
-                    str(height + 40),
-                    "false",
-                    str(screenshot),
-                ],
-                check=True,
-                timeout=10,
-            )
-            assert screenshot.read_bytes()[:8] == bytes.fromhex("89504e470d0a1a0a")
+            def capture_mapped(filename):
+                x, y, width, height = wait(geometry, "Standalone window unavailable")
+                evaluate(f"Main.activateWindow({actor}.meta_window); true")
+                wait(
+                    lambda: evaluate("!Main.overview.visible"),
+                    "Desktop overview remained open",
+                )
+                assert [width, height] == [bundle["width"], bundle["height"]], (
+                    width,
+                    height,
+                )
+                # Keep the compositor's entire shadow inside the private monitor.
+                target = [(1000 - width) // 2, (800 - height) // 2]
+                evaluate(
+                    f"{actor}.meta_window.move_frame(false,{target[0]},{target[1]})"
+                )
+                wait(
+                    lambda: (geometry() or [])[:2] == target,
+                    "Window did not reach the review position",
+                )
+                x, y = target
+                screenshot = (evidence / filename).resolve()
+                subprocess.run(
+                    [
+                        "gdbus",
+                        "call",
+                        "--session",
+                        "--dest",
+                        "org.gnome.Shell.Screenshot",
+                        "--object-path",
+                        "/org/gnome/Shell/Screenshot",
+                        "--method",
+                        "org.gnome.Shell.Screenshot.ScreenshotArea",
+                        "--",
+                        str(x - 20),
+                        str(y - 20),
+                        str(width + 40),
+                        str(height + 40),
+                        "false",
+                        str(screenshot),
+                    ],
+                    check=True,
+                    timeout=10,
+                )
+                assert screenshot.read_bytes()[:8] == bytes.fromhex("89504e470d0a1a0a")
+                return x, y, width, height
+
+            x, y, width, height = capture_mapped("standalone.png")
             evaluate(
                 "global.centaurTestPointer.notify_absolute_motion(imports.gi.GLib.get_monotonic_time(),"
                 f"{x + width - 18},{y + 18}); true"
@@ -234,10 +240,33 @@ with tempfile.TemporaryDirectory() as tmp:
                 and native["closeRole"] == "button"
             )
             assert "Wayland" in native["display"]
+            variants = runpy.run_path(str(scripts / "surface_fixture.py"))
+            variant_digests = {}
+            for index, case in enumerate(variants["CASES"], start=3):
+                variant = variants["reading_surface"](
+                    json.loads(source.read_bytes()), case
+                )
+                encoded = json.dumps(
+                    variant, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+                ).encode()
+                variant_digests[case] = hashlib.sha256(encoded).hexdigest()
+                stage(encoded, index)
+                client = subprocess.Popen(
+                    [runtime / "bin/standalone-launch", "open", identity],
+                    env=dict(env, WAYLAND_DISPLAY="wayland-4"),
+                )
+                capture_mapped("surface-" + case + ".png")
+                evaluate(f"{actor}.meta_window.delete(global.get_current_time())")
+                assert client.wait(timeout=8) == 0
+                wait(
+                    lambda: not evaluate(f"Boolean({actor})"),
+                    "Test variant did not close",
+                )
             (evidence / "result.json").write_text(
                 json.dumps(
                     dict(
                         sourceSha256=digest,
+                        surfaceVariants=variant_digests,
                         standaloneProbe=native,
                         logicalWindow=[width, height],
                         closeButton="GTK activation and normal process exit",

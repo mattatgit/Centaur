@@ -20,6 +20,7 @@ HERE = Path(__file__).resolve().parent
 sample = runpy.run_path(str(HERE / "check.py"))["sample"]
 Observer = runpy.run_path(str(HERE / "inspection_live.py"))["ActivityObserver"]
 notebook = runpy.run_path(str(HERE / "visual_fixture.py"))["notebook"]
+surfaces = runpy.run_path(str(HERE / "surface_fixture.py"))
 BRIEF = "Build the Field notes writing application for the local canvas experiment."
 FINISHED = "Prepared Field notes."
 
@@ -90,6 +91,8 @@ def run(args, root, server, initial, case):
         [args.view, "--private-display", "--canvas", args.bin_dir.resolve().parent], out
     )
     new = case != "existing"
+    if case.startswith("surface-"):
+        initial = surfaces["reading_surface"](initial, case.removeprefix("surface-"))
     if case == "existing":
         initial = dict(initial, width=1160)
     args.editor.write_text(json.dumps(initial))
@@ -103,12 +106,19 @@ def run(args, root, server, initial, case):
             )
         )
 
-    if case == "simple":
+    if case == "simple" or case.startswith("surface-"):
         args0 = steps[0][1]
-        args0["files"] = {k: v for k, v in initial["files"].items() if k != "app.py"}
-        expected["files"]["app.py"] = (
+        minimal = (
             "def create_window(builder):\n    return builder.get_object('window')\n"
         )
+        if case == "surface-fallback":
+            args0["files"]["app.py"] = surfaces["HIGH_CONTRAST"] + minimal
+            expected["files"]["app.py"] = args0["files"]["app.py"]
+        else:
+            args0["files"] = {
+                k: v for k, v in initial["files"].items() if k != "app.py"
+            }
+            expected["files"]["app.py"] = minimal
 
     def change(operations):
         edits = []
@@ -275,7 +285,7 @@ def run(args, root, server, initial, case):
     evidence = [out / f"canvas-{row['draft']}.png" for row in paints]
     if success:
         evidence.append(out / "accepted.png")
-    for path in evidence:
+    for path in evidence if not case.startswith("surface-") else ():
         with Image.open(path) as screenshot:
             # The fixture's title background must be present on the actual canvas.
             assert (
@@ -289,6 +299,10 @@ def run(args, root, server, initial, case):
                 > 50
             ), f"Fixture content was not painted in {path.name}"
     project = next((root / case / "data/projects").iterdir())
+    if case.startswith("surface-"):
+        (out / "accepted-bundle.json").write_bytes(
+            (project / "App.gtk.json").read_bytes()
+        )
     if case == "simple":
         assert (out / "reopened").exists(), "Native embedded close and reopen"
         with Image.open(out / "private-window.png") as capture:
@@ -444,6 +458,7 @@ def main():
                 "stop-after",
                 "invalid-first",
                 "final-failure",
+                *("surface-" + name for name in surfaces["CASES"]),
             ):
                 rows.append(run(args, root, server, initial, case))
                 (args.out / "measurements.json").write_text(json.dumps(rows, indent=2))

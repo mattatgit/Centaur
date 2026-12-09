@@ -155,6 +155,8 @@ jobs:
           for field in ('faces', 'size', 'top', 'right', 'contentClear', 'closeRole'):
               assert native['standaloneProbe'][field] == frame['embedded'][field] == frame['private'][field], field
           PYTHON
+          python=$(nix build --no-link --print-out-paths .#gtk4-preview.refinementPython)
+          "$python/bin/python3" scripts/controlled-tools/check_surfaces.py "$RUNNER_TEMP/measured"
       - name: Identify the synthetic worker failure on ARM
         if: failure() && matrix.system == 'aarch64-linux'
         run: |

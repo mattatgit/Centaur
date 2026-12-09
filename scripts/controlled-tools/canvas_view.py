@@ -22,7 +22,7 @@ class CanvasView(Centaur):
         super().receive(event)
         if (
             event.get("type") == "localDraftFrame"
-            and self.test_case == "simple"
+            and (self.test_case == "simple" or self.test_case.startswith("surface-"))
             and self.draft_canvas.active
         ):
             (out / "private-window.png").write_bytes(
@@ -90,6 +90,10 @@ class CanvasView(Centaur):
         painted_at = time.monotonic()
         if not self.save_canvas(f"canvas-{number}"):
             return
+        if self.test_case.startswith("surface-"):
+            self.save_canvas("draft-layer", canvas.viewport)
+        if self.test_case in ("simple", "existing"):
+            self.save_canvas("dots", self.canvas_dots)
         self.shown.add(number)
         geometry = canvas.viewport.describe()
         assert self.canvas_snapshot() is None and not self.build_tools.get_sensitive()
@@ -173,6 +177,8 @@ class CanvasView(Centaur):
         painted_at = time.monotonic()
         if self.project.get("revision") == 2 and not self.save_canvas("accepted"):
             return
+        if self.test_case.startswith("surface-"):
+            self.save_canvas("accepted-layer", self.viewport)
         if self.test_case == "simple":
             self.first_interactive = painted_at
             self.closed_pid = self.backend.process.pid
@@ -206,14 +212,18 @@ class CanvasView(Centaur):
         else:
             (out / "settled").write_text(str(painted_at))
 
-    def save_canvas(self, name):
+    def save_canvas(self, name, widget=None):
         snapshot = Gtk.Snapshot.new()
         width, height = self.overlay.get_width(), self.overlay.get_height()
-        Gtk.WidgetPaintable.new(self.overlay).snapshot(snapshot, width, height)
+        Gtk.WidgetPaintable.new(widget or self.overlay).snapshot(
+            snapshot, width, height
+        )
         node = snapshot.to_node()
         if node is None:
             return False
-        image = self.window.get_renderer().render_texture(node, None)
+        image = self.window.get_renderer().render_texture(
+            node, Graphene.Rect().init(0, 0, width, height)
+        )
         if not image.save_to_png(str(out / f"{name}.png")):
             raise RuntimeError("Canvas evidence was not saved")
         return True
