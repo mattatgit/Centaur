@@ -7,7 +7,11 @@ FILL = (246, 245, 244)
 INK = (36, 52, 72)
 HIGH_CONTRAST = (
     "from gi.repository import Gtk\n"
-    "Gtk.Settings.get_default().set_property('gtk-theme-name', 'HighContrast')\n"
+    "_settings = Gtk.Settings.get_default()\n"
+    "if _settings.find_property('gtk-interface-contrast'):\n"
+    "    _settings.set_property('gtk-interface-contrast', Gtk.InterfaceContrast.MORE)\n"
+    "else:\n"
+    "    _settings.set_property('gtk-theme-name', 'HighContrast')\n"
 )
 
 
